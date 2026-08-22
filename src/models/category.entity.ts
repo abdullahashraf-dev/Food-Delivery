@@ -1,0 +1,52 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinColumn,
+  JoinTable,
+  ManyToMany,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { Item } from './item.entity';
+import { Menu } from './menu.entity';
+
+@Entity({ name: 'category' })
+export class Category {
+  @PrimaryGeneratedColumn({ name: 'category_id', type: 'int' })
+  categoryId: number;
+
+  @Column({ name: 'menu_id', type: 'int' })
+  menuId: number;
+
+  @ManyToOne(() => Menu, (menu) => menu.categories, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'menu_id' })
+  menu: Menu;
+
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  title: string | null;
+
+  @Column({ name: 'is_active', type: 'boolean' })
+  isActive: boolean;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
+  updatedAt: Date | null;
+
+  @ManyToMany(() => Item, (item) => item.categories)
+  @JoinTable({
+    name: 'category_items',
+    joinColumn: {
+      name: 'category_id',
+      referencedColumnName: 'categoryId',
+    },
+    inverseJoinColumn: {
+      name: 'item_id',
+      referencedColumnName: 'itemId',
+    },
+  })
+  items: Item[];
+}
