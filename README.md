@@ -6,9 +6,11 @@ Express + TypeScript API for a food delivery app. Layered MVC: routes → contro
 
 - Node.js 20+, Express, TypeScript
 - pnpm
-- PostgreSQL + TypeORM
+- PostgreSQL + PostGIS + TypeORM
 - Joi for environment validation (fails fast on boot)
-- Docker Compose for the API and Postgres
+- Docker Compose for the API and PostGIS
+
+PostGIS is required because `restaurant.geoLocation` is a `geography` column. Address locations stay JSON and do not need PostGIS.
 
 ## Project structure
 
@@ -18,7 +20,10 @@ src/
   server.ts           Process entry: env → database → listen
   config/             Joi-validated env
   controllers/
-  database/           TypeORM DataSource + migrations
+  database/
+    data-source.ts    TypeORM DataSource
+    migrations/       Schema migrations
+    seeds/            Dev seed (restaurants, items, cart customer)
   dtos/
   enums/
   errors/
@@ -32,7 +37,7 @@ src/
 
 ## Setup
 
-Copy env, then start the whole stack in Docker:
+Copy env, then start the stack in Docker:
 
 ```bash
 cp .env.example .env
@@ -42,15 +47,63 @@ docker compose up --build
 Published on the host:
 
 - API: [http://localhost:3000](http://localhost:3000)
-- Postgres: `localhost:5433` (host `5432` is often already taken)
+- Postgres/PostGIS: `localhost:5433` (host `5432` is often already taken)
 
-The API container talks to Postgres on the Compose network (`postgres:5432`).
+The API container talks to Postgres on the Compose network (`postgres:5432`). Your laptop is not on that network; use the published host port instead.
 
-Without Docker (API on the host, still needs Postgres):
+## Database schema and seed
+
+After Postgres is healthy, apply migrations and seed restaurants/items for cart work.
+
+From the **host** (GUI, `pnpm` CLI), the published port is `5433`:
+
+```bash
+DATABASE_PORT=5433 pnpm migration:run
+DATABASE_PORT=5433 pnpm seed
+```
+
+`.env` `DATABASE_PORT=5432` is for a local Postgres or for the API container (overridden to `postgres:5432`). Override to `5433` when you run TypeORM from the host against Docker.
+
+Useful scripts:
+
+```bash
+pnpm migration:run      # apply pending migrations
+pnpm migration:revert   # revert last migration
+pnpm migration:show     # list migration status
+pnpm seed               # upsert roles, customer, restaurants, menu items
+```
+
+Seed is idempotent. It creates:
+
+| What | Value |
+|---|---|
+| Customer | `customer@food.local` / password `password` |
+| Cart | empty cart for that user (`total_items=0`) |
+| Smash Burger | burgers, sides, drinks |
+| Napoli Pizza | pizzas, sides, drinks |
+
+## Browse the database (no terminal)
+
+Connect any GUI (SQLTools, DBeaver, pgAdmin, TablePlus) to the **published** port:
+
+| Field | Value |
+|---|---|
+| Host | `localhost` |
+| Port | `5433` |
+| Database | `food_delivery` |
+| User | `food_delivery` |
+| Password | `food_delivery` |
+| SSL | off |
+
+Do not use hostname `postgres` from your machine; that name only resolves inside Docker.
+
+## Run the API on the host
+
+Postgres still needs to be running (Docker is fine):
 
 ```bash
 pnpm install
-pnpm dev
+DATABASE_PORT=5433 pnpm dev
 ```
 
 Health checks:
@@ -58,4 +111,4 @@ Health checks:
 - `GET /api/v1/health` — process is up
 - `GET /api/v1/health/ready` — process + database
 
-The process **exits on startup** if `.env` is missing or invalid. JWT secrets are validated now so auth can be added later without changing the env contract.
+The process **exits on startup** if `.env` is missing or invalid. JWT secrets are validated so auth can be added later without changing the env contract.
