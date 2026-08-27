@@ -24,7 +24,10 @@ src/
     data-source.ts    TypeORM DataSource
     migrations/       Schema migrations
     seeds/            Dev seed (restaurants, items, cart customer)
-  docs/                OpenAPI spec + Swagger UI setup
+  docs/
+    openapi.ts        OpenAPI spec
+    swagger.ts        Swagger UI setup
+    use-cases/        Cart flowcharts + sequence diagrams (Mermaid)
   dtos/
   enums/
   errors/
@@ -116,3 +119,14 @@ Health checks:
 - `GET /api/v1/health/ready` — process + database
 
 The process **exits on startup** if `.env` is missing or invalid. JWT secrets are validated so auth can be added later without changing the env contract.
+
+## Use cases
+
+Guest cart flows (add, view, edit, delete, clear)
+
+- [Use cases](src/docs/use-cases/README.md)
+- [Add item](src/docs/use-cases/cart/add-item/add_item-flowchart.md) · [sequence](src/docs/use-cases/cart/add-item/add_item-sequence-diagram.md)
+- [View cart](src/docs/use-cases/cart/view-cart/view-cart-flowchart.md) · [sequence](src/docs/use-cases/cart/view-cart/view-cart-sequence-diagram.md)
+- [Edit item](src/docs/use-cases/cart/edit-item/edit-item-flowchart.md) · [sequence](src/docs/use-cases/cart/edit-item/edit-item-sequence-diagram.md)
+- [Delete item](src/docs/use-cases/cart/delete-item/delete-item-flowchart.md) · [sequence](src/docs/use-cases/cart/delete-item/delete-item-sequence-diagram.md)
+- [Clear cart](src/docs/use-cases/cart/clear-cart/clear-cart-flowchart.md) · [sequence](src/docs/use-cases/cart/clear-cart/clear-cart-sequence-diagram.md)
