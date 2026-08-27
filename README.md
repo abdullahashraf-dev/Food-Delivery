@@ -24,6 +24,7 @@ src/
     data-source.ts    TypeORM DataSource
     migrations/       Schema migrations
     seeds/            Dev seed (restaurants, items, cart customer)
+  docs/                OpenAPI spec + Swagger UI setup
   dtos/
   enums/
   errors/
@@ -47,6 +48,8 @@ docker compose up --build
 Published on the host:
 
 - API: [http://localhost:3000](http://localhost:3000)
+- Swagger UI: [http://localhost:3000/api/v1/docs](http://localhost:3000/api/v1/docs)
+- OpenAPI JSON: [http://localhost:3000/api/v1/docs.json](http://localhost:3000/api/v1/docs.json)
 - Postgres/PostGIS: `localhost:5433` (host `5432` is often already taken)
 
 The API container talks to Postgres on the Compose network (`postgres:5432`). Your laptop is not on that network; use the published host port instead.
