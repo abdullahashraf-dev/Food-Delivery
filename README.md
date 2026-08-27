@@ -53,18 +53,17 @@ The API container talks to Postgres on the Compose network (`postgres:5432`). Yo
 
 ## Database schema and seed
 
-After Postgres is healthy, apply migrations and seed restaurants/items for cart work.
-
-From the **host** (GUI, `pnpm` CLI), the published port is `5433`:
+After Postgres is healthy, apply migrations and seed from the **API container** (Compose already sets `DATABASE_HOST=postgres` and `DATABASE_PORT=5432`):
 
 ```bash
-DATABASE_PORT=5433 pnpm migration:run
-DATABASE_PORT=5433 pnpm seed
+docker compose exec api pnpm migrate
+docker compose exec api pnpm seed
+docker compose exec api pnpm exec tsx ./node_modules/typeorm/cli.js migration:generate -d src/database/data-source.ts src/database/migrations/AddSomething
 ```
 
-`.env` `DATABASE_PORT=5432` is for a local Postgres or for the API container (overridden to `postgres:5432`). Override to `5433` when you run TypeORM from the host against Docker.
+Rebuild the API image after changing `package.json` scripts (`docker compose up --build`).
 
-Useful scripts:
+Useful scripts (run inside the container):
 
 ```bash
 pnpm migration:run      # apply pending migrations
@@ -103,8 +102,10 @@ Postgres still needs to be running (Docker is fine):
 
 ```bash
 pnpm install
-DATABASE_PORT=5433 pnpm dev
+pnpm dev
 ```
+
+Set `DATABASE_PORT` in `.env` to the published Postgres port (`5433` if you use Compose from the host).
 
 Health checks:
 
