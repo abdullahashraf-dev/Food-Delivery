@@ -12,6 +12,7 @@ async function bootstrap(): Promise<void> {
   app.listen(env.port, env.host, () => {
     logger.info(`Server listening on ${env.host}:${env.port} (${env.nodeEnv})`);
     logger.info(`Health: http://localhost:${env.port}${env.apiPrefix}/health`);
+    logger.info(`Swagger: http://localhost:${env.port}${env.apiPrefix}/docs`);
   });
 }
 

@@ -3,13 +3,25 @@ import express, { Application } from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config';
+import { setupSwagger } from './docs/swagger';
 import { errorHandlerMiddleware, notFoundMiddleware } from './middlewares';
 import { router } from './routes';
 
 export const createApp = (): Application => {
   const app = express();
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:'],
+        },
+      },
+    }),
+  );
   app.use(
     cors({
       origin:
@@ -25,6 +37,7 @@ export const createApp = (): Application => {
     app.use(morgan('dev'));
   }
 
+  setupSwagger(app);
   app.use(env.apiPrefix, router);
   app.use(notFoundMiddleware);
   app.use(errorHandlerMiddleware);
