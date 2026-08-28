@@ -35,4 +35,12 @@ export class AppError extends Error {
   static notFound(message = 'Resource not found'): AppError {
     return new AppError(message, HttpStatus.NOT_FOUND);
   }
+
+  static conflict(message: string, details?: unknown): AppError {
+    return new AppError(message, HttpStatus.CONFLICT, details);
+  }
+
+  static unprocessable(message: string, details?: unknown): AppError {
+    return new AppError(message, HttpStatus.UNPROCESSABLE_ENTITY, details);
+  }
 }
