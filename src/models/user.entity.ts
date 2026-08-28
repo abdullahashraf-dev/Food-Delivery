@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 import { Address } from './address.entity';
 import { Auditing } from './auditing.entity';
-import { Cart } from './cart.entity';
+import { Cart } from './cart/cart.entity';
 import { Order } from './order.entity';
 import { PreferredPaymentMethod } from './preferred-payment-method.entity';
 import { Rating } from './rating.entity';

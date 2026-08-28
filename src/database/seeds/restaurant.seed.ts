@@ -1,7 +1,7 @@
 import { RestaurantStatus } from '../../enums';
-import { Cart } from '../../models/cart.entity';
+import { Cart } from '../../models/cart/cart.entity';
 import { Category } from '../../models/category.entity';
-import { Item } from '../../models/item.entity';
+import { Item } from '../../models/cart/item.entity';
 import { Menu } from '../../models/menu.entity';
 import { Restaurant } from '../../models/restaurant.entity';
 import { Role } from '../../models/role.entity';

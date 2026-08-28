@@ -9,7 +9,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Item } from './item.entity';
+import { Item } from './cart/item.entity';
 import { Menu } from './menu.entity';
 
 @Entity({ name: 'category' })
