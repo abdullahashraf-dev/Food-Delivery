@@ -6,7 +6,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { Item } from './item.entity';
+import { Item } from './cart/item.entity';
 import { Order } from './order.entity';
 
 @Entity({ name: 'order_item' })

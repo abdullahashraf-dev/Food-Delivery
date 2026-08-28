@@ -11,9 +11,9 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { RestaurantStatus } from '../enums';
-import { CartItem } from './cart-item.entity';
+import { CartItem } from './cart/cart-item.entity';
 import { GeoJsonPoint } from './geo-json-point';
-import { Item } from './item.entity';
+import { Item } from './cart/item.entity';
 import { Menu } from './menu.entity';
 import { Order } from './order.entity';
 import { Rating } from './rating.entity';

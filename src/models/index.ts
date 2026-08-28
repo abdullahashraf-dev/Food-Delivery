@@ -1,10 +1,10 @@
 export { Address } from './address.entity';
 export { Auditing } from './auditing.entity';
-export { CartItem } from './cart-item.entity';
-export { Cart } from './cart.entity';
+export { CartItem } from './cart/cart-item.entity';
+export { Cart } from './cart/cart.entity';
 export { Category } from './category.entity';
 export { GeoJsonPoint } from './geo-json-point';
-export { Item } from './item.entity';
+export { Item } from './cart/item.entity';
 export { Menu } from './menu.entity';
 export { OrderItem } from './order-item.entity';
 export { OrderTracking } from './order-tracking.entity';
