@@ -1,0 +1,29 @@
+name: Feature
+description: Something new to build
+title: "feat(): "
+labels: []
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What should we build?
+      placeholder: Implement GET /cart for a guest cart.
+    validations:
+      required: true
+  - type: textarea
+    id: spec
+    attributes:
+      label: Spec
+      description: Endpoint, headers, success and error cases.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Done when
+      description: Checklist a reviewer can tick.
+      value: |
+        - [ ]
+    validations:
+      required: true

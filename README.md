@@ -2,6 +2,8 @@
 
 Express + TypeScript API for a food delivery app. Layered MVC: routes → controllers → services → repositories → models.
 
+**How we work:** open a GitHub Issue, branch from `main`, open a Pull Request. Details in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Stack
 
 - Node.js 20+, Express, TypeScript

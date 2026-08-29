@@ -1,0 +1,27 @@
+name: Bug
+description: Something that is broken
+title: "fix(): "
+labels: []
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: What happens, and what should happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      value: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Extra
+      description: Endpoint, status code, logs — if you have them.
