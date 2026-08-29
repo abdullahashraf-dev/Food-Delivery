@@ -11,8 +11,14 @@ export class CartService {
     return { message: 'Add item to cart' };
   }
 
-  removeItem(): { message: string } {
-    return { message: 'Remove item from cart' };
+  async removeItem(guestToken: string, itemId: number): Promise<CartResponseDto> {
+    const cart = await this.getCartOrFail(guestToken);
+    const line = await this.getCartLineOrFail(cart.cartId, itemId);
+
+    await cartRepository.removeLine(line.cartItemId);
+    await cartRepository.recalculateTotals(cart.cartId);
+
+    return this.buildCartResponse(cart);
   }
 
   clearCart(): { message: string } {

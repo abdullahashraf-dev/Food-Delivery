@@ -14,8 +14,16 @@ export class CartController {
     res.status(HttpStatus.OK).json(ok(cartService.addItem()));
   });
 
-  public removeItem: RequestHandler = asyncHandler(async (_req: Request, res: Response) => {
-    res.status(HttpStatus.OK).json(ok(cartService.removeItem()));
+  public removeItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, headers } = validated<
+      EditCartItemParamsDto,
+      unknown,
+      GuestCartHeadersDto
+    >(req);
+
+    const cart = await cartService.removeItem(headers.guestToken, params.itemId);
+
+    res.status(HttpStatus.OK).json(ok(cart, 'Cart item removed'));
   });
 
   public clearCart: RequestHandler = asyncHandler(async (_req: Request, res: Response) => {

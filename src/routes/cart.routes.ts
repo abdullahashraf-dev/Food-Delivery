@@ -71,7 +71,16 @@ route({
   path: '/items/:itemId',
   tag: 'Cart',
   summary: 'Remove item from cart',
-  responses: { 200: { description: 'Item removed (stub)', message: true } },
+  description: 'Removes one line from the cart by menu item id.',
+  headerParams: [guestTokenHeader],
+  headers: GuestCartHeadersDto,
+  mapHeaders: readGuestToken,
+  params: EditCartItemParamsDto,
+  responses: {
+    200: { description: 'Updated cart', schema: CartResponseDto },
+    400: { description: 'Missing guest token, or invalid item id' },
+    404: { description: 'Cart not found, or item not in cart' },
+  },
   handler: cartController.removeItem,
 });
 
