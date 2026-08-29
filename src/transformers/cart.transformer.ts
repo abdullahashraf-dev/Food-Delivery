@@ -12,6 +12,13 @@ export const toCartItemResponse = (line: CartLine): CartItemResponseDto => ({
   totalPrice: round(line.totalPrice),
 });
 
+export const emptyCartResponse = (guestToken: string | null): CartResponseDto => ({
+  guestToken,
+  restaurantId: null,
+  items: [],
+  subtotal: 0,
+});
+
 export const toCartResponse = (cart: Cart, lines: CartLine[]): CartResponseDto => {
   const items = lines.map(toCartItemResponse);
 
