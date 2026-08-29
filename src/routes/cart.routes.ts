@@ -5,6 +5,7 @@ import {
   EditCartItemDto,
   EditCartItemParamsDto,
   GuestCartHeadersDto,
+  OptionalGuestCartHeadersDto,
   GUEST_CART_TOKEN_HEADER,
 } from '../dtos';
 import { AppError, CART_ERRORS } from '../errors';
@@ -20,6 +21,11 @@ const readGuestToken = (req: Request): { guestToken: string } => {
   return { guestToken };
 };
 
+const readOptionalGuestToken = (req: Request): { guestToken?: string } => {
+  const guestToken = req.header(GUEST_CART_TOKEN_HEADER);
+  return guestToken === undefined ? {} : { guestToken };
+};
+
 const guestTokenHeader = {
   name: GUEST_CART_TOKEN_HEADER,
   description: 'Guest cart token',
@@ -33,7 +39,15 @@ route({
   path: '/',
   tag: 'Cart',
   summary: 'View cart',
-  responses: { 200: { description: 'Cart contents (stub)', message: true } },
+  description:
+    'Returns the current guest cart. A missing or unknown token returns an empty cart.',
+  headerParams: [{ ...guestTokenHeader, required: false }],
+  headers: OptionalGuestCartHeadersDto,
+  mapHeaders: readOptionalGuestToken,
+  responses: {
+    200: { description: 'Cart contents', schema: CartResponseDto },
+    400: { description: 'Invalid guest token' },
+  },
   handler: cartController.viewCart,
 });
 

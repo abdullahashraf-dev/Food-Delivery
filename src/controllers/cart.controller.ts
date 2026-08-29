@@ -3,6 +3,7 @@ import {
   EditCartItemDto,
   EditCartItemParamsDto,
   GuestCartHeadersDto,
+  OptionalGuestCartHeadersDto,
 } from '../dtos';
 import { HttpStatus } from '../enums';
 import { asyncHandler, validated } from '../middlewares';
@@ -38,8 +39,11 @@ export class CartController {
     res.status(HttpStatus.OK).json(ok(cart, 'Cart item updated'));
   });
 
-  public viewCart: RequestHandler = asyncHandler(async (_req: Request, res: Response) => {
-    res.status(HttpStatus.OK).json(ok(cartService.viewCart()));
+  public viewCart: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { headers } = validated<unknown, unknown, OptionalGuestCartHeadersDto>(req);
+    const cart = await cartService.viewCart(headers.guestToken);
+
+    res.status(HttpStatus.OK).json(ok(cart));
   });
 }
 

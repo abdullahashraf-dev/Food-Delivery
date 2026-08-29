@@ -4,7 +4,7 @@ import { AppError, CART_ERRORS } from '../errors';
 import { Cart, CartItem } from '../models';
 import { cartRepository } from '../repositories';
 import { logger } from '../shared';
-import { toCartResponse } from '../transformers';
+import { emptyCartResponse, toCartResponse } from '../transformers';
 
 export class CartService {
   addItem(): { message: string } {
@@ -33,8 +33,18 @@ export class CartService {
     return this.buildCartResponse(cart);
   }
 
-  viewCart(): { message: string } {
-    return { message: 'View cart' };
+  async viewCart(guestToken?: string): Promise<CartResponseDto> {
+    if (!guestToken) {
+      return emptyCartResponse(null);
+    }
+
+    const cart = await cartRepository.findByGuestToken(guestToken);
+
+    if (!cart) {
+      return emptyCartResponse(guestToken);
+    }
+
+    return this.buildCartResponse(cart);
   }
 
   private async getCartOrFail(guestToken: string): Promise<Cart> {
