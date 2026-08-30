@@ -84,8 +84,17 @@ export class CartService {
     return { message: 'Remove item from cart' };
   }
 
-  clearCart(): { message: string } {
-    return { message: 'Clear cart' };
+  async clearCart(guestToken: string): Promise<{ items: any[]; subtotal: number }> {
+    const cart = await this.getCartByGuestToken(guestToken);
+    if (!cart) {
+      return { items: [], subtotal: 0 };
+    }
+    // Delete all items belonging to this cart
+    await this.cartItemRepository.delete({ cartId: cart.cartId });
+    // Reset totals and persist
+    cart.totalItems = 0;
+    await this.cartRepository.save(cart);
+    return { items: [], subtotal: 0 };
   }
 
   async editItem(
