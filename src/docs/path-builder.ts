@@ -1,11 +1,11 @@
-import { getApiProperties } from './api-property.decorator';
 import {
-  DtoClass,
+  DtoSchema,
   HeaderParamDoc,
   RegisteredRoute,
   ResponseDoc,
   getRegisteredRoutes,
 } from './route-registry';
+import { schemaId, toOpenApiSchema } from './schema-generator';
 
 type JsonObject = Record<string, unknown>;
 
@@ -15,20 +15,21 @@ const toOpenApiPath = (basePath: string, path: string): string => {
   return full.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
 };
 
-const pathParameters = (params: DtoClass | undefined): JsonObject[] => {
+const pathParameters = (params: DtoSchema | undefined): JsonObject[] => {
   if (!params) {
     return [];
   }
 
-  return Object.entries(getApiProperties(params)).map(([name, options]) => ({
+  const json = toOpenApiSchema(params);
+  const properties = (json.properties as Record<string, JsonObject> | undefined) ?? {};
+  const required = new Set((json.required as string[] | undefined) ?? []);
+
+  return Object.entries(properties).map(([name, schema]) => ({
     name,
     in: 'path',
-    required: true,
-    description: options.description,
-    schema: {
-      ...(options.type ? { type: options.type } : {}),
-      ...(options.format ? { format: options.format } : {}),
-    },
+    required: required.has(name),
+    description: schema.description,
+    schema,
   }));
 };
 
@@ -41,7 +42,7 @@ const headerParameters = (headers: HeaderParamDoc[] = []): JsonObject[] =>
     schema: { type: 'string', ...(header.format ? { format: header.format } : {}) },
   }));
 
-const requestBody = (body: DtoClass | undefined): JsonObject | undefined => {
+const requestBody = (body: DtoSchema | undefined): JsonObject | undefined => {
   if (!body) {
     return undefined;
   }
@@ -50,7 +51,7 @@ const requestBody = (body: DtoClass | undefined): JsonObject | undefined => {
     required: true,
     content: {
       'application/json': {
-        schema: { $ref: `#/components/schemas/${body.name}` },
+        schema: { $ref: `#/components/schemas/${schemaId(body)}` },
       },
     },
   };
@@ -63,7 +64,7 @@ const responseSchemaRef = (response: ResponseDoc): JsonObject => {
         { $ref: '#/components/schemas/SuccessEnvelope' },
         {
           type: 'object',
-          properties: { data: { $ref: `#/components/schemas/${response.schema.name}` } },
+          properties: { data: { $ref: `#/components/schemas/${schemaId(response.schema)}` } },
         },
       ],
     };

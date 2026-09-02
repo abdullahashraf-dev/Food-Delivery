@@ -22,20 +22,17 @@
   },
   "license": "ISC",
   "dependencies": {
-    "class-transformer": "^0.5.1",
-    "class-validator": "^0.14.4",
-    "class-validator-jsonschema": "^5.1.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "helmet": "^8.3.0",
     "http-status-codes": "^2.3.0",
-    "joi": "^18.2.5",
     "morgan": "^1.11.0",
     "pg": "^8.23.0",
     "reflect-metadata": "^0.2.2",
     "swagger-ui-express": "^5.0.1",
-    "typeorm": "^1.1.0"
+    "typeorm": "^1.1.0",
+    "zod": "^4.5.4"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
