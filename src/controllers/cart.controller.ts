@@ -1,11 +1,11 @@
 import { Request, Response, RequestHandler } from 'express';
+import { ReasonPhrases, StatusCodes } from 'http-status-codes';
 import {
   EditCartItemDto,
   EditCartItemParamsDto,
   GuestCartHeadersDto,
   OptionalGuestCartHeadersDto,
 } from '../dtos';
-import { HttpStatus } from '../enums';
 import { asyncHandler, validated } from '../middlewares';
 import { cartService } from '../services';
 import { ok } from '../shared';
@@ -22,12 +22,12 @@ export class CartController {
     const body = req.body ?? {};
     const { itemId, restaurantId, quantity } = body;
     if (!itemId || !restaurantId || !Number.isInteger(Number(quantity)) || Number(quantity) <= 0) {
-      return res.status(HttpStatus.BAD_REQUEST).json({ message: 'invalid request haaaaaaaaaaaaa' });
+      return res.status(StatusCodes.BAD_REQUEST).json({ message: ReasonPhrases.BAD_REQUEST });
     }
     /*const { itemId, restaurantId, quantity } = req.body;
     const qty = Number(quantity);
     if (!itemId || !restaurantId || !Number.isInteger(qty) || qty <= 0) {
-      return res.status(HttpStatus.BAD_REQUEST).json({ message: 'invalid request' });
+      return res.status(StatusCodes.BAD_REQUEST).json({ message: ReasonPhrases.BAD_REQUEST });
     }*/
 
 
@@ -37,7 +37,7 @@ export class CartController {
     }
 
     const addedItem = await cartService.addItem(cart.cartId.toString(), itemId);
-    res.status(HttpStatus.OK).json(ok({ guestToken, cartId: cart.cartId, item: addedItem }));
+    res.status(StatusCodes.OK).json(ok({ guestToken, cartId: cart.cartId, item: addedItem }));
   });
 
   public removeItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
@@ -49,13 +49,13 @@ export class CartController {
 
     const cart = await cartService.removeItem(headers.guestToken, params.itemId);
 
-    res.status(HttpStatus.OK).json(ok(cart, 'Cart item removed'));
+    res.status(StatusCodes.OK).json(ok(cart, 'Cart item removed'));
   });
 
   public clearCart: RequestHandler = asyncHandler(async (_req: Request, res: Response) => {
     const guestToken = _req.header('x-guest-cart-token');
     if (!guestToken) {// is this code really usefull?
-      return res.status(HttpStatus.OK).json(
+      return res.status(StatusCodes.OK).json(
         ok({
           message: 'Cart cleared successfully',
           cart: { items: [], subtotal: 0 },
@@ -63,7 +63,7 @@ export class CartController {
       );
     }
     const result = await cartService.clearCart(guestToken);
-    res.status(HttpStatus.OK).json(
+    res.status(StatusCodes.OK).json(
       ok({
         message: 'Cart cleared successfully',
         cart: result,
@@ -84,14 +84,14 @@ export class CartController {
       body.quantity,
     );
 
-    res.status(HttpStatus.OK).json(ok(cart, 'Cart item updated'));
+    res.status(StatusCodes.OK).json(ok(cart, 'Cart item updated'));
   });
 
   public viewCart: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { headers } = validated<unknown, unknown, OptionalGuestCartHeadersDto>(req);
     const cart = await cartService.viewCart(headers.guestToken);
 
-    res.status(HttpStatus.OK).json(ok(cart));
+    res.status(StatusCodes.OK).json(ok(cart));
   });
 }
 
