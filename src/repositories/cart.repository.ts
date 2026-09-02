@@ -2,10 +2,9 @@ import { Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { Cart, CartItem } from '../models';
 
-export interface CartLine {
+export interface CartItemResponse {
   cartItemId: number;
   itemId: number;
-  restaurantId: number;
   name: string;
   price: number;
   quantity: number;
@@ -25,8 +24,12 @@ export class CartRepository {
     return this.carts.findOne({ where: { guestToken } });
   }
 
-  async findLineByItemId(cartId: number, itemId: number): Promise<CartItem | null> {
-    return this.cartItems.findOne({ where: { cartId, itemId } });
+  async getCartByGuestTokenWithItem(guestToken: string, itemId: number): Promise<Cart | null> {
+    return this.carts
+      .createQueryBuilder('cart')
+      .leftJoinAndSelect('cart.cartItems', 'cartItem', 'cartItem.itemId = :itemId', { itemId })
+      .where('cart.guestToken = :guestToken', { guestToken })
+      .getOne();
   }
 
   async updateLineQuantity(cartItemId: number, quantity: number): Promise<void> {
@@ -40,20 +43,13 @@ export class CartRepository {
     await this.cartItems.delete({ cartItemId });
   }
 
-  async recalculateTotals(cartId: number): Promise<void> {
-    const totalItems = await this.cartItems.sum('quantity', { cartId });
-
-    await this.carts.update({ cartId }, { totalItems: totalItems ?? 0 });
-  }
-
-  async findCartLines(cartId: number): Promise<CartLine[]> {
+  async findCartItems(cartId: number): Promise<CartItemResponse[]> {
     const rows = await this.cartItems
       .createQueryBuilder('cartItem')
       .innerJoin('cartItem.item', 'item')
       .select([
         'cartItem.cartItemId AS "cartItemId"',
         'cartItem.itemId AS "itemId"',
-        'cartItem.restaurantId AS "restaurantId"',
         'cartItem.quantity AS "quantity"',
         'cartItem.price AS "price"',
         'cartItem.totalPrice AS "totalPrice"',
@@ -66,7 +62,6 @@ export class CartRepository {
     return rows.map((row) => ({
       cartItemId: Number(row.cartItemId),
       itemId: Number(row.itemId),
-      restaurantId: Number(row.restaurantId),
       name: String(row.name),
       price: Number(row.price),
       quantity: Number(row.quantity),
