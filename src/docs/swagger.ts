@@ -1,6 +1,7 @@
 import { Application, Request, Response } from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { env } from '../config';
+import '../routes';
 import { buildOpenApiDocument } from './openapi';
 
 export const setupSwagger = (app: Application): void => {
