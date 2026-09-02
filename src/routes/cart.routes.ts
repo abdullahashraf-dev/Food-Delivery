@@ -1,110 +1,194 @@
-import { Request } from 'express';
+import { Request, Router } from 'express';
 import { cartController } from '../controllers';
+import { registry } from '../docs/registry';
 import {
+  AddCartItemDto,
+  AddCartItemResponseDto,
   CartResponseDto,
+  ClearCartResponseDto,
   EditCartItemDto,
   EditCartItemParamsDto,
+  ErrorResponseDto,
   GuestCartHeadersDto,
+  GuestCartTokenOpenApiHeaders,
   OptionalGuestCartHeadersDto,
+  OptionalGuestCartTokenOpenApiHeaders,
   GUEST_CART_TOKEN_HEADER,
+  successResponse,
 } from '../dtos';
-import { AppError, CART_ERRORS } from '../errors';
-import { documentedRouter } from './documented-router';
+import { validateRequest } from '../middlewares';
 
-const readGuestToken = (req: Request): { guestToken: string } => {
-  const guestToken = req.header(GUEST_CART_TOKEN_HEADER);
+const mapGuestToken = (req: Request) => ({
+  guestToken: req.header(GUEST_CART_TOKEN_HEADER),
+});
 
-  if (!guestToken) {
-    throw AppError.badRequest(CART_ERRORS.GUEST_TOKEN_REQUIRED);
-  }
-
-  return { guestToken };
-};
-
-const readOptionalGuestToken = (req: Request): { guestToken?: string } => {
+const mapOptionalGuestToken = (req: Request) => {
   const guestToken = req.header(GUEST_CART_TOKEN_HEADER);
   return guestToken === undefined ? {} : { guestToken };
 };
 
-const guestTokenHeader = {
-  name: GUEST_CART_TOKEN_HEADER,
-  description: 'Guest cart token',
-  format: 'uuid',
-};
+const cartRoutes = Router();
 
-const { router: cartRoutes, route } = documentedRouter('/cart');
-
-route({
+registry.registerPath({
   method: 'get',
-  path: '/',
-  tag: 'Cart',
+  path: '/cart',
+  tags: ['Cart'],
   summary: 'View cart',
-  description:
-    'Returns the current guest cart. A missing or unknown token returns an empty cart.',
-  headerParams: [{ ...guestTokenHeader, required: false }],
-  headers: OptionalGuestCartHeadersDto,
-  mapHeaders: readOptionalGuestToken,
-  responses: {
-    200: { description: 'Cart contents', schema: CartResponseDto },
-    400: { description: 'Invalid guest token' },
+  description: 'Returns the guest cart, or an empty cart when no token is sent.',
+  request: {
+    headers: OptionalGuestCartTokenOpenApiHeaders,
   },
-  handler: cartController.viewCart,
+  responses: {
+    200: {
+      description: 'Cart contents',
+      content: { 'application/json': { schema: successResponse(CartResponseDto) } },
+    },
+    400: {
+      description: 'Invalid guest token',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
 });
 
-route({
+cartRoutes.get(
+  '/',
+  validateRequest({ headers: OptionalGuestCartHeadersDto }, mapOptionalGuestToken),
+  cartController.viewCart,
+);
+
+registry.registerPath({
   method: 'post',
-  path: '/items',
-  tag: 'Cart',
+  path: '/cart/items',
+  tags: ['Cart'],
   summary: 'Add item to cart',
-  responses: { 200: { description: 'Item added (stub)', message: true } },
-  handler: cartController.addItem,
+  request: {
+    headers: OptionalGuestCartTokenOpenApiHeaders,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: AddCartItemDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Item added',
+      content: { 'application/json': { schema: successResponse(AddCartItemResponseDto) } },
+    },
+    400: {
+      description: 'Invalid request',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
 });
 
-route({
+cartRoutes.post(
+  '/items',
+  validateRequest({ body: AddCartItemDto, headers: OptionalGuestCartHeadersDto }, mapOptionalGuestToken),
+  cartController.addItem,
+);
+
+registry.registerPath({
   method: 'patch',
-  path: '/items/:itemId',
-  tag: 'Cart',
-  summary: 'Edit cart item quantity',
-  description:
-    'Sets the quantity of a cart line. A quantity of 0 removes the line from the cart.',
-  headerParams: [guestTokenHeader],
-  headers: GuestCartHeadersDto,
-  mapHeaders: readGuestToken,
-  params: EditCartItemParamsDto,
-  body: EditCartItemDto,
-  responses: {
-    200: { description: 'Updated cart', schema: CartResponseDto },
-    400: { description: 'Missing guest token, or invalid item id or quantity' },
-    404: { description: 'Cart not found, or item not in cart' },
+  path: '/cart/items/{itemId}',
+  tags: ['Cart'],
+  summary: 'Edit cart item',
+  request: {
+    params: EditCartItemParamsDto,
+    headers: GuestCartTokenOpenApiHeaders,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: EditCartItemDto } },
+    },
   },
-  handler: cartController.editItem,
+  responses: {
+    200: {
+      description: 'Cart item updated',
+      content: { 'application/json': { schema: successResponse(CartResponseDto) } },
+    },
+    400: {
+      description: 'Invalid request',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Cart or item not found',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
 });
 
-route({
+cartRoutes.patch(
+  '/items/:itemId',
+  validateRequest(
+    {
+      params: EditCartItemParamsDto,
+      body: EditCartItemDto,
+      headers: GuestCartHeadersDto,
+    },
+    mapGuestToken,
+  ),
+  cartController.editItem,
+);
+
+registry.registerPath({
   method: 'delete',
-  path: '/items/:itemId',
-  tag: 'Cart',
-  summary: 'Remove item from cart',
-  description: 'Removes one line from the cart by menu item id.',
-  headerParams: [guestTokenHeader],
-  headers: GuestCartHeadersDto,
-  mapHeaders: readGuestToken,
-  params: EditCartItemParamsDto,
-  responses: {
-    200: { description: 'Updated cart', schema: CartResponseDto },
-    400: { description: 'Missing guest token, or invalid item id' },
-    404: { description: 'Cart not found, or item not in cart' },
+  path: '/cart/items/{itemId}',
+  tags: ['Cart'],
+  summary: 'Remove cart item',
+  request: {
+    params: EditCartItemParamsDto,
+    headers: GuestCartTokenOpenApiHeaders,
   },
-  handler: cartController.removeItem,
+  responses: {
+    200: {
+      description: 'Cart item removed',
+      content: { 'application/json': { schema: successResponse(CartResponseDto) } },
+    },
+    400: {
+      description: 'Invalid request',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Cart or item not found',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
 });
 
-route({
+cartRoutes.delete(
+  '/items/:itemId',
+  validateRequest(
+    {
+      params: EditCartItemParamsDto,
+      headers: GuestCartHeadersDto,
+    },
+    mapGuestToken,
+  ),
+  cartController.removeItem,
+);
+
+registry.registerPath({
   method: 'delete',
-  path: '/',
-  tag: 'Cart',
+  path: '/cart',
+  tags: ['Cart'],
   summary: 'Clear cart',
-  responses: { 200: { description: 'Cart cleared (stub)', message: true } },
-  handler: cartController.clearCart,
+  request: {
+    headers: OptionalGuestCartTokenOpenApiHeaders,
+  },
+  responses: {
+    200: {
+      description: 'Cart cleared',
+      content: { 'application/json': { schema: successResponse(ClearCartResponseDto) } },
+    },
+    400: {
+      description: 'Invalid guest token',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
 });
+
+cartRoutes.delete(
+  '/',
+  validateRequest({ headers: OptionalGuestCartHeadersDto }, mapOptionalGuestToken),
+  cartController.clearCart,
+);
 
 export { cartRoutes };

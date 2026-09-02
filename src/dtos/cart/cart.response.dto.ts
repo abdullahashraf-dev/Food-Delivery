@@ -1,31 +1,17 @@
-import { ApiProperty } from '../../docs/api-property.decorator';
+import '../../docs/extend-zod';
+import { z } from 'zod';
 import { CartItemResponseDto } from './cart-item.response.dto';
 
-export class CartResponseDto {
-  @ApiProperty({
-    type: 'string',
-    format: 'uuid',
-    nullable: true,
-    description: 'Guest cart token',
-    example: '3f1a0f2c-0f6f-4f7a-9a1a-4d2f6b8c1e90',
+export const CartResponseDto = z
+  .object({
+    guestToken: z
+      .uuid()
+      .nullable()
+      .openapi({ example: '550e8400-e29b-41d4-a716-446655440000' }),
+    restaurantId: z.number().int().nullable().openapi({ example: 1 }),
+    items: z.array(CartItemResponseDto),
+    subtotal: z.number().openapi({ example: 25 }),
   })
-  guestToken: string | null;
+  .openapi('CartResponse');
 
-  @ApiProperty({
-    type: 'integer',
-    nullable: true,
-    description: 'Restaurant the cart is locked to, null when empty',
-    example: 1,
-  })
-  restaurantId: number | null;
-
-  @ApiProperty({
-    type: 'array',
-    itemType: () => CartItemResponseDto,
-    description: 'Cart lines',
-  })
-  items: CartItemResponseDto[];
-
-  @ApiProperty({ type: 'number', description: 'Sum of line totals', example: 28.5 })
-  subtotal: number;
-}
+export type CartResponseDto = z.infer<typeof CartResponseDto>;
