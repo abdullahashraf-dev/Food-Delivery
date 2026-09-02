@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import './docs/extend-zod';
 import { env } from './config/env';
 import { createApp } from './app';
 import { initializeDatabase } from './database';

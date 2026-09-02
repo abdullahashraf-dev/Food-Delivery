@@ -1,29 +1,44 @@
+import { Router } from 'express';
 import { healthController } from '../controllers';
-import { documentedRouter } from './documented-router';
+import { registry } from '../docs/registry';
+import { ErrorResponseDto, LivenessDataDto, ReadinessDataDto, successResponse } from '../dtos';
 
-const { router: healthRoutes, route } = documentedRouter('/health');
+const healthRoutes = Router();
 
-route({
+registry.registerPath({
   method: 'get',
-  path: '/',
-  tag: 'Health',
+  path: '/health',
+  tags: ['Health'],
   summary: 'Liveness',
   description: 'Process is up.',
-  responses: { 200: { description: 'Service is alive', message: true } },
-  handler: healthController.getLiveness,
+  responses: {
+    200: {
+      description: 'Service is alive',
+      content: { 'application/json': { schema: successResponse(LivenessDataDto) } },
+    },
+  },
 });
 
-route({
+healthRoutes.get('/', healthController.getLiveness);
+
+registry.registerPath({
   method: 'get',
-  path: '/ready',
-  tag: 'Health',
+  path: '/health/ready',
+  tags: ['Health'],
   summary: 'Readiness',
   description: 'Process and database are ready.',
   responses: {
-    200: { description: 'Service is ready', message: true },
-    503: { description: 'Database is down' },
+    200: {
+      description: 'Service is ready',
+      content: { 'application/json': { schema: successResponse(ReadinessDataDto) } },
+    },
+    503: {
+      description: 'Database is down',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
   },
-  handler: healthController.getReadiness,
 });
+
+healthRoutes.get('/ready', healthController.getReadiness);
 
 export { healthRoutes };
