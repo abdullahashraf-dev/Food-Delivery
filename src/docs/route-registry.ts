@@ -1,8 +1,9 @@
 import { RequestHandler } from 'express';
+import { z } from 'zod';
 
 export type HttpMethod = 'get' | 'post' | 'patch' | 'put' | 'delete';
 
-export type DtoClass = new () => object;
+export type DtoSchema = z.ZodType;
 
 export interface HeaderParamDoc {
   name: string;
@@ -13,7 +14,7 @@ export interface HeaderParamDoc {
 
 export interface ResponseDoc {
   description: string;
-  schema?: DtoClass;
+  schema?: DtoSchema;
   message?: boolean;
 }
 
@@ -23,8 +24,8 @@ export interface RouteDefinition {
   tag: string;
   summary: string;
   description?: string;
-  params?: DtoClass;
-  body?: DtoClass;
+  params?: DtoSchema;
+  body?: DtoSchema;
   headerParams?: HeaderParamDoc[];
   responses: Record<number, ResponseDoc>;
   handler: RequestHandler;
@@ -42,21 +43,3 @@ export const registerRoute = (route: RegisteredRoute): void => {
 };
 
 export const getRegisteredRoutes = (): readonly RegisteredRoute[] => routes;
-
-export const getReferencedDtos = (): DtoClass[] => {
-  const seen = new Set<DtoClass>();
-
-  for (const route of routes) {
-    if (route.body) {
-      seen.add(route.body);
-    }
-
-    for (const response of Object.values(route.responses)) {
-      if (response.schema) {
-        seen.add(response.schema);
-      }
-    }
-  }
-
-  return [...seen];
-};

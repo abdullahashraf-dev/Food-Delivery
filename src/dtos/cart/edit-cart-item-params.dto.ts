@@ -1,16 +1,11 @@
-import { Type } from 'class-transformer';
-import { IsInt, Min } from 'class-validator';
-import { ApiProperty } from '../../docs/api-property.decorator';
+import { z } from 'zod';
 import { CART_ERRORS } from '../../errors';
 
-export class EditCartItemParamsDto {
-  @ApiProperty({
-    type: 'integer',
-    description: 'Menu item id of the cart line to edit',
-    example: 1,
-  })
-  @Type(() => Number)
-  @IsInt({ message: CART_ERRORS.INVALID_ITEM_ID })
-  @Min(1, { message: CART_ERRORS.INVALID_ITEM_ID })
-  itemId: number;
-}
+export const EditCartItemParamsDto = z.object({
+  itemId: z.coerce
+    .number({ error: CART_ERRORS.INVALID_ITEM_ID })
+    .int(CART_ERRORS.INVALID_ITEM_ID)
+    .min(1, CART_ERRORS.INVALID_ITEM_ID),
+});
+
+export type EditCartItemParamsDto = z.infer<typeof EditCartItemParamsDto>;

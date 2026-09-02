@@ -1,12 +1,12 @@
 import { Request, Router } from 'express';
+import { z } from 'zod';
 import { RouteDefinition, registerRoute } from '../docs/route-registry';
 import { validateRequest } from '../middlewares';
 
 export interface DocumentedRoute extends RouteDefinition {
-  headers?: new () => object;
+  headers?: z.ZodType;
   mapHeaders?: (req: Request) => unknown;
 }
-
 
 export const documentedRouter = (basePath: string) => {
   const router: Router = Router();

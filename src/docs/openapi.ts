@@ -1,6 +1,5 @@
 import { env } from '../config';
 import { buildPaths } from './path-builder';
-import { getReferencedDtos } from './route-registry';
 import { buildComponentSchemas } from './schema-generator';
 
 const successEnvelope = {
@@ -55,7 +54,7 @@ export const buildOpenApiDocument = () => ({
       SuccessEnvelope: successEnvelope,
       MessageResponse: messageResponse,
       ErrorResponse: errorResponse,
-      ...buildComponentSchemas(getReferencedDtos()),
+      ...buildComponentSchemas(),
     },
   },
 });
