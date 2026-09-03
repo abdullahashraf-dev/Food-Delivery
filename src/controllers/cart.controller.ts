@@ -1,20 +1,13 @@
 import { randomUUID } from 'crypto';
 import { Request, Response, RequestHandler } from 'express';
 import { StatusCodes } from 'http-status-codes';
-import {
-  AddCartItemDto,
-  EditCartItemDto,
-  EditCartItemParamsDto,
-  GuestCartHeadersDto,
-  OptionalGuestCartHeadersDto,
-} from '../dtos';
-import { asyncHandler, validated } from '../middlewares';
+import { asyncHandler } from '../middlewares';
 import { cartService } from '../services';
 import { ok } from '../shared';
 
 export class CartController {
   public addItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const { body, headers } = validated<unknown, AddCartItemDto, OptionalGuestCartHeadersDto>(req);
+    const { body, headers } = req.validated!;
     const guestToken = headers.guestToken ?? randomUUID();
 
     let cart = await cartService.getCartByGuestToken(guestToken);
@@ -27,11 +20,7 @@ export class CartController {
   });
 
   public removeItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const { params, headers } = validated<
-      EditCartItemParamsDto,
-      unknown,
-      GuestCartHeadersDto
-    >(req);
+    const { params, headers } = req.validated!;
 
     const cart = await cartService.removeItem(headers.guestToken, params.itemId);
 
@@ -39,7 +28,7 @@ export class CartController {
   });
 
   public clearCart: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const { headers } = validated<unknown, unknown, OptionalGuestCartHeadersDto>(req);
+    const { headers } = req.validated!;
     const guestToken = headers.guestToken;
     if (!guestToken) {
       return res.status(StatusCodes.OK).json(
@@ -59,11 +48,7 @@ export class CartController {
   });
 
   public editItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const { params, body, headers } = validated<
-      EditCartItemParamsDto,
-      EditCartItemDto,
-      GuestCartHeadersDto
-    >(req);
+    const { params, body, headers } = req.validated!;
 
     const cart = await cartService.editItem(
       headers.guestToken,
@@ -75,7 +60,7 @@ export class CartController {
   });
 
   public viewCart: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const { headers } = validated<unknown, unknown, OptionalGuestCartHeadersDto>(req);
+    const { headers } = req.validated!;
     const cart = await cartService.viewCart(headers.guestToken);
 
     res.status(StatusCodes.OK).json(ok(cart));
