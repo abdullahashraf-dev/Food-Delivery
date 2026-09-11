@@ -2,21 +2,27 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { OrderStatus } from '../enums';
+import { OrderStatus, PaymentStatus } from '../enums';
+import { Address } from './address.entity';
+import { Customer } from './customer.entity';
 import { OrderItem } from './order-item.entity';
 import { OrderTracking } from './order-tracking.entity';
+import { PaymentMethod } from './payment-method.entity';
 import { Rating } from './rating.entity';
 import { Restaurant } from './restaurant.entity';
 import { Transaction } from './transaction.entity';
-import { User } from './user.entity';
 
 @Entity({ name: 'order' })
+@Index(['orderId', 'createdAt'])
+@Index(['customer', 'createdAt'])
+@Index(['status', 'createdAt'])
 export class Order {
   @PrimaryGeneratedColumn({ name: 'order_id', type: 'int' })
   orderId: number;
@@ -30,12 +36,32 @@ export class Order {
   @JoinColumn({ name: 'restaurant_id' })
   restaurant: Restaurant;
 
-  @Column({ name: 'user_id', type: 'int' })
-  userId: number;
+  @Column({ name: 'customer_id', type: 'int' })
+  customerId: number;
 
-  @ManyToOne(() => User, (user) => user.orders, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'user_id' })
-  user: User;
+  @ManyToOne(() => Customer, (customer) => customer.orders, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'customer_id' })
+  customer: Customer;
+
+  @Column({ name: 'address_id', type: 'int' })
+  addressId: number;
+
+  @ManyToOne(() => Address, (address) => address.orders, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'address_id' })
+  address: Address;
+
+  @Column({ name: 'payment_method_id', type: 'int' })
+  paymentMethodId: number;
+
+  @ManyToOne(() => PaymentMethod, (method) => method.orders, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'payment_method_id' })
+  paymentMethod: PaymentMethod;
 
   @Column({
     type: 'enum',
@@ -43,16 +69,35 @@ export class Order {
     enumName: 'order_status_enum',
     nullable: true,
   })
-  status: OrderStatus | null;
+  status: OrderStatus;
+
+  @Column({
+    name: 'payment_status',
+    type: 'enum',
+    enum: PaymentStatus,
+    enumName: 'payment_status_enum',
+    nullable: true,
+  })
+  paymentStatus: PaymentStatus
+
+  @Column({ name: 'delivery_address_snapshot', type: 'jsonb' })
+  deliveryAddressSnapshot: Record<string, unknown>;
+
+  @Column({ name: 'confirmed_at', type: 'timestamp', nullable: true })
+  confirmedAt: Date | null;
+
+
+  @Column({ name: 'cancelled_at', type: 'timestamp', nullable: true })
+  cancelledAt: Date | null;
 
   @Column({
     name: 'service_fees',
     type: 'decimal',
     precision: 5,
     scale: 2,
-    nullable: true,
+    default: '0.00',
   })
-  serviceFees: string | null;
+  serviceFees: string
 
   @Column({
     name: 'total_amount',
@@ -61,10 +106,10 @@ export class Order {
     scale: 2,
     nullable: true,
   })
-  totalAmount: string | null;
+  totalAmount: string;
 
   @Column({ name: 'placed_at', type: 'timestamp', nullable: true })
-  placedAt: Date | null;
+  placedAt: Date;
 
   @Column({ name: 'cancellation_info', type: 'jsonb', nullable: true })
   cancellationInfo: Record<string, unknown> | null;
@@ -73,7 +118,7 @@ export class Order {
   createdAt: Date;
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
-  updatedAt: Date | null;
+  updatedAt: Date;
 
   @OneToMany(() => OrderTracking, (tracking) => tracking.order)
   trackings: OrderTracking[];

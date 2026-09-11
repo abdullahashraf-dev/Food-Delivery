@@ -44,6 +44,7 @@ export class AddSomething1787854577730 implements MigrationInterface {
         await queryRunner.query(`ALTER TYPE "public"."order_status_enum" RENAME TO "order_status_enum_old"`);
         await queryRunner.query(`CREATE TYPE "public"."order_status_enum" AS ENUM('pending', 'confirmed', 'onTheWay', 'delivered', 'canceled', 'failed')`);
         await queryRunner.query(`ALTER TABLE "order" ALTER COLUMN "status" TYPE "public"."order_status_enum" USING "status"::"text"::"public"."order_status_enum"`);
+        await queryRunner.query(`ALTER TABLE "order_tracking" ALTER COLUMN "status" TYPE "public"."order_status_enum" USING "status"::"text"::"public"."order_status_enum"`);
         await queryRunner.query(`DROP TYPE "public"."order_status_enum_old"`);
         await queryRunner.query(`ALTER TABLE "order" ALTER COLUMN "updated_at" SET DEFAULT now()`);
         await queryRunner.query(`ALTER TYPE "public"."restaurant_status_enum" RENAME TO "restaurant_status_enum_old"`);
@@ -138,6 +139,7 @@ export class AddSomething1787854577730 implements MigrationInterface {
         await queryRunner.query(`ALTER TABLE "order" ALTER COLUMN "updated_at" DROP DEFAULT`);
         await queryRunner.query(`CREATE TYPE "public"."order_status_enum_old" AS ENUM('pending', 'confirmed', 'onTheWay', 'delivered', 'canceled', 'failed')`);
         await queryRunner.query(`ALTER TABLE "order" ALTER COLUMN "status" TYPE "public"."order_status_enum_old" USING "status"::"text"::"public"."order_status_enum_old"`);
+        await queryRunner.query(`ALTER TABLE "order_tracking" ALTER COLUMN "status" TYPE "public"."order_status_enum_old" USING "status"::"text"::"public"."order_status_enum_old"`);
         await queryRunner.query(`DROP TYPE "public"."order_status_enum"`);
         await queryRunner.query(`ALTER TYPE "public"."order_status_enum_old" RENAME TO "order_status_enum"`);
         await queryRunner.query(`ALTER TABLE "transaction" ALTER COLUMN "updated_at" DROP DEFAULT`);

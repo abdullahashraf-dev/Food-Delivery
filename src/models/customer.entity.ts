@@ -1,0 +1,38 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  JoinColumn,
+  OneToMany,
+  OneToOne,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { Order } from './order.entity';
+import { Transaction } from './transaction.entity';
+import { User } from './user.entity';
+
+@Entity({ name: 'customer' })
+export class Customer {
+  @PrimaryGeneratedColumn({ name: 'customer_id', type: 'int' })
+  customerId: number;
+
+  @Column({ name: 'user_id', type: 'int', unique: true })
+  userId: number;
+
+  @OneToOne(() => User, (user) => user.customer, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'user_id' })
+  user: User;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
+  updatedAt: Date | null;
+
+  @OneToMany(() => Order, (order) => order.customer)
+  orders: Order[];
+
+  @OneToMany(() => Transaction, (transaction) => transaction.customer)
+  paymentTransactions: Transaction[];
+}
