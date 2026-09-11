@@ -1,7 +1,9 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -9,7 +11,11 @@ import {
 import { Item } from './cart/item.entity';
 import { Order } from './order.entity';
 
+@Check('quantity > 0', 'quantity must be greater than 0')
+@Check('unit_price > 0', 'unit price must be greater than 0')
+@Check('total_price > 0', 'total price must be greater than 0')
 @Entity({ name: 'order_item' })
+@Index(['orderId', 'itemId'])
 export class OrderItem {
   @PrimaryGeneratedColumn({ name: 'order_item_id', type: 'int' })
   orderItemId: number;
@@ -28,20 +34,22 @@ export class OrderItem {
   @JoinColumn({ name: 'item_id' })
   item: Item;
 
-  @Column({ type: 'int', nullable: true })
-  quantity: number | null;
+  @Column({ type: 'int' })
+  quantity: number;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
-  price: string | null;
+  @Column({ name: 'item_name', type: 'varchar', length: 255 })
+  itemName: string;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  unitPrice: string;
 
   @Column({
     name: 'total_price',
     type: 'decimal',
     precision: 10,
     scale: 2,
-    nullable: true,
   })
-  totalPrice: string | null;
+  totalPrice: string;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;

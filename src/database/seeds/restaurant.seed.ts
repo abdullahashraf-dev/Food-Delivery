@@ -1,6 +1,7 @@
 import { RestaurantStatus } from '../../enums';
 import { Cart } from '../../models/cart/cart.entity';
 import { Category } from '../../models/category.entity';
+import { Customer } from '../../models/customer.entity';
 import { Item } from '../../models/cart/item.entity';
 import { Menu } from '../../models/menu.entity';
 import { Restaurant } from '../../models/restaurant.entity';
@@ -203,6 +204,17 @@ async function upsertUser(input: {
   );
 }
 
+async function ensureCustomer(user: User): Promise<void> {
+  const customers = AppDataSource.getRepository(Customer);
+  const existing = await customers.findOneBy({ userId: user.userId });
+
+  if (existing) {
+    return;
+  }
+
+  await customers.save(customers.create({ userId: user.userId }));
+}
+
 async function ensureCustomerCart(user: User): Promise<void> {
   const carts = AppDataSource.getRepository(Cart);
   const existing = await carts.findOneBy({ userId: user.userId });
@@ -334,8 +346,9 @@ export async function seedRestaurantCatalog(): Promise<void> {
     await upsertRole(role.name, role.label);
   }
 
-  const customer = await upsertUser(CUSTOMER);
-  await ensureCustomerCart(customer);
+  const customerUser = await upsertUser(CUSTOMER);
+  await ensureCustomer(customerUser);
+  await ensureCustomerCart(customerUser);
 
   for (const restaurant of RESTAURANTS) {
     await seedRestaurant(restaurant);

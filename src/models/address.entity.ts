@@ -5,10 +5,12 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { GeoJsonPoint } from './geo-json-point';
+import { Order } from './order.entity';
 import { User } from './user.entity';
 
 @Entity({ name: 'address' })
@@ -55,4 +57,7 @@ export class Address {
 
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamp', nullable: true })
   deletedAt: Date | null;
+
+  @OneToMany(() => Order, (order) => order.address)
+  orders: Order[];
 }
