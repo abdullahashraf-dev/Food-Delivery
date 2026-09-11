@@ -211,12 +211,11 @@ async function ensureCustomerCart(user: User): Promise<void> {
     return;
   }
 
-  await carts.save(
-    carts.create({
-      userId: user.userId,
-      totalItems: 0,
-    }),
-  );
+  await AppDataSource.createQueryBuilder()
+    .insert()
+    .into('cart')
+    .values({ user_id: user.userId })
+    .execute();
 }
 
 async function seedRestaurant(seed: SeedRestaurant): Promise<void> {

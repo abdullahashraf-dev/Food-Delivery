@@ -8,7 +8,6 @@ export const CartResponseDto = z
       .uuid()
       .nullable()
       .openapi({ example: '550e8400-e29b-41d4-a716-446655440000' }),
-    restaurantId: z.number().int().nullable().openapi({ example: 1 }),
     items: z.array(CartItemResponseDto),
     subtotal: z.number().openapi({ example: 25 }),
   })

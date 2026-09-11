@@ -26,9 +26,6 @@ export class Cart {
   @JoinColumn({ name: 'user_id' })
   user: User;
 
-  @Column({ name: 'total_items', type: 'int' })
-  totalItems: number;
-
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;
 

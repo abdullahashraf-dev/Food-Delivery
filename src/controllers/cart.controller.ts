@@ -4,6 +4,7 @@ import { StatusCodes } from 'http-status-codes';
 import { asyncHandler } from '../middlewares';
 import { cartService } from '../services';
 import { ok } from '../shared';
+import { emptyCartResponse, toCartResponse } from '../mappers';
 
 export class CartController {
   public addItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
@@ -22,9 +23,9 @@ export class CartController {
   public removeItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, headers } = req.validated!;
 
-    const cart = await cartService.removeItem(headers.guestToken, params.itemId);
+    const { cart, items } = await cartService.removeItem(headers.guestToken, params.itemId);
 
-    res.status(StatusCodes.OK).json(ok(cart, 'Cart item removed'));
+    res.status(StatusCodes.OK).json(ok(toCartResponse(cart, items), 'Cart item removed'));
   });
 
   public clearCart: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
@@ -50,18 +51,22 @@ export class CartController {
   public editItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, body, headers } = req.validated!;
 
-    const cart = await cartService.editItem(
+    const { cart, items } = await cartService.editItem(
       headers.guestToken,
       params.itemId,
       body.quantity,
     );
 
-    res.status(StatusCodes.OK).json(ok(cart, 'Cart item updated'));
+    res.status(StatusCodes.OK).json(ok(toCartResponse(cart, items), 'Cart item updated'));
   });
 
   public viewCart: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { headers } = req.validated!;
-    const cart = await cartService.viewCart(headers.guestToken);
+    const result = await cartService.viewCart(headers.guestToken);
+
+    const cart = result
+      ? toCartResponse(result.cart, result.items)
+      : emptyCartResponse(headers.guestToken ?? null);
 
     res.status(StatusCodes.OK).json(ok(cart));
   });
