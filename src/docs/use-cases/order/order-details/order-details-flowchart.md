@@ -5,9 +5,9 @@ flowchart TD
     B -- No --> C[Return authentication error]
     B -- Yes --> D[Read order ID from request]
 
-    D --> E[Load order by order ID and user ID]
+    D --> E[Load order by order ID and customer ID]
 
-    E --> F{Order exists and belongs to user?}
+    E --> F{Order exists and belongs to customer?}
     F -- No --> G[Return order not found error]
     F -- Yes --> H[Load complete order details]
 

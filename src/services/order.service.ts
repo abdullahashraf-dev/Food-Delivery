@@ -8,10 +8,9 @@ import {
 } from '../repositories';
 import { randomUUID } from 'crypto';
 import { EntityManager } from 'typeorm';
-import { OrderAddressSnapshotDto, OrderDetailsResponseDto, PlaceOrderDto } from '../dtos';
+import { OrderAddressSnapshotDto, PlaceOrderDto } from '../dtos';
 import { OrderStatus, PaymentStatus, TransactionStatus } from '../enums';
 import { AppError, ORDER_ERRORS } from '../errors';
-import { toOrderDetailsResponse } from '../mappers/order.mapper';
 import { Address, Cart, Order } from '../models';
 import { CheckoutCartItem, InsertOrderItemData, orderRepository } from '../repositories';
 import { addressService } from './address.service';
@@ -36,7 +35,7 @@ export class OrderService {
   async placeOrder(
     customerId: number,
     input: PlaceOrderDto,
-  ): Promise<OrderDetailsResponseDto> {
+  ): Promise<{ order: Order; items: InsertOrderItemData[] }> {
     await customerService.getById(customerId);
 
     const { cart, items } = await this.getCartWithItems(customerId);
@@ -62,7 +61,23 @@ export class OrderService {
       totalAmount,
     });
 
-    return toOrderDetailsResponse(order, orderItems);
+    return { order, items: orderItems };
+  }
+
+  async getOrderDetails(customerId: number, orderId: number): Promise<Order> {
+    await customerService.getById(customerId);
+
+    return this.getOrderByIdAndCustomerId(customerId, orderId);
+  }
+
+  private async getOrderByIdAndCustomerId(customerId: number, orderId: number): Promise<Order> {
+    const order = await orderRepository.getOrderByIdAndCustomerId(orderId, customerId);
+
+    if (!order) {
+      throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);
+    }
+
+    return order;
   }
 
   private async getCartWithItems(

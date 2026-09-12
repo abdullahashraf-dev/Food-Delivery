@@ -309,6 +309,7 @@ Restaurant order history lists persisted orders for one restaurant. An unknown r
 
 `GET /orders/summary` — quote the guest cart with subtotal, service fees, and total. **Does not persist an order.**
 Orders are placed with `x-customer-id`. The cart is loaded by `customerId`, not `x-guest-cart-token`.
+Orders use `x-customer-id`. Place order loads the cart by `customerId`, not `x-guest-cart-token`. Order details returns one order that belongs to that customer.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
@@ -472,7 +473,7 @@ sequenceDiagram
 `GET /restaurants/:restaurantId/orders` — paginated orders for one restaurant, newest first. Optional `status`, `page`, and `limit`. Unknown restaurant is **404**. Empty history is **200** with `orders: []`.
 ### Order details
 
-`GET /orders/:orderId` — return one order if it belongs to the authenticated customer.
+`GET /orders/:orderId` — authenticate the customer, load the order by order id and customer id, return not found if it is missing or belongs to another customer, then map and return order details.
 
 #### Flowchart
 
@@ -490,9 +491,9 @@ flowchart TD
     B -- No --> C[Return authentication error]
     B -- Yes --> D[Read order ID from request]
 
-    D --> E[Load order by order ID and user ID]
+    D --> E[Load order by order ID and customer ID]
 
-    E --> F{Order exists and belongs to user?}
+    E --> F{Order exists and belongs to customer?}
     F -- No --> G[Return order not found error]
     F -- Yes --> H[Load complete order details]
 
@@ -544,7 +545,7 @@ sequenceDiagram
     alt User is not authenticated
         API-->>Customer: Return authentication error
     else User is authenticated
-        API->>DB: Load complete order by orderId and userId
+        API->>DB: Load complete order by orderId and customerId
 
         alt Order does not exist or belongs to another user
             DB-->>API: No order found

@@ -127,6 +127,15 @@ export class OrderRepository {
     await transactions.save(transactions.create(data));
   }
 
+  async getOrderByIdAndCustomerId(orderId: number, customerId: number): Promise<Order | null> {
+    return AppDataSource.getRepository(Order)
+      .createQueryBuilder('order')
+      .leftJoinAndSelect('order.orderItems', 'orderItem')
+      .where('order.orderId = :orderId', { orderId })
+      .andWhere('order.customerId = :customerId', { customerId })
+      .orderBy('orderItem.orderItemId', 'ASC')
+      .getOne();
+  }
 }
 
 export const orderRepository = new OrderRepository();
