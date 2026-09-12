@@ -1,9 +1,12 @@
 import { RestaurantStatus } from '../../enums';
+import { Address } from '../../models/address.entity';
 import { Cart } from '../../models/cart/cart.entity';
+import { CartItem } from '../../models/cart/cart-item.entity';
 import { Category } from '../../models/category.entity';
 import { Customer } from '../../models/customer.entity';
 import { Item } from '../../models/cart/item.entity';
 import { Menu } from '../../models/menu.entity';
+import { PaymentMethod } from '../../models/payment-method.entity';
 import { Restaurant } from '../../models/restaurant.entity';
 import { Role } from '../../models/role.entity';
 import { User } from '../../models/user.entity';
@@ -48,6 +51,13 @@ const CUSTOMER = {
   name: 'Cart Customer',
   email: 'customer@food.local',
   phone: '+970599000001',
+  role: 'customer',
+};
+
+const OTHER_CUSTOMER = {
+  name: 'Other Customer',
+  email: 'other@food.local',
+  phone: '+970599000002',
   role: 'customer',
 };
 
@@ -204,30 +214,102 @@ async function upsertUser(input: {
   );
 }
 
-async function ensureCustomer(user: User): Promise<void> {
+async function ensureCustomer(user: User): Promise<Customer> {
   const customers = AppDataSource.getRepository(Customer);
   const existing = await customers.findOneBy({ userId: user.userId });
 
   if (existing) {
-    return;
+    return existing;
   }
 
-  await customers.save(customers.create({ userId: user.userId }));
+  return customers.save(customers.create({ userId: user.userId }));
 }
 
-async function ensureCustomerCart(user: User): Promise<void> {
+async function ensureCustomerCart(customer: Customer): Promise<Cart> {
   const carts = AppDataSource.getRepository(Cart);
-  const existing = await carts.findOneBy({ userId: user.userId });
+  const existing = await carts.findOneBy({ customerId: customer.customerId });
 
   if (existing) {
+    return existing;
+  }
+
+  return carts.save(carts.create({ customerId: customer.customerId }));
+}
+
+async function ensurePaymentMethod(): Promise<PaymentMethod> {
+  const paymentMethods = AppDataSource.getRepository(PaymentMethod);
+  const existing = await paymentMethods.findOneBy({ methodName: 'Cash' });
+
+  if (existing) {
+    if (existing.isActive !== true) {
+      existing.isActive = true;
+      return paymentMethods.save(existing);
+    }
+
+    return existing;
+  }
+
+  return paymentMethods.save(
+    paymentMethods.create({
+      methodName: 'Cash',
+      description: 'Cash on delivery',
+      isActive: true,
+      sortOrder: 1,
+    }),
+  );
+}
+
+async function ensureAddress(customer: Customer, label: string): Promise<Address> {
+  const addresses = AppDataSource.getRepository(Address);
+  const existing = await addresses.findOneBy({
+    customerId: customer.customerId,
+    label,
+  });
+
+  if (existing) {
+    return existing;
+  }
+
+  return addresses.save(
+    addresses.create({
+      customerId: customer.customerId,
+      label,
+      city: 'Ramallah',
+      area: 'Al-Masyoun',
+      street: 'Main Street',
+      building: '12',
+      floor: '3',
+      isDefault: true,
+    }),
+  );
+}
+
+async function ensureCheckoutCartItem(cart: Cart): Promise<void> {
+  const cartItems = AppDataSource.getRepository(CartItem);
+  const existingCount = await cartItems.countBy({ cartId: cart.cartId });
+
+  if (existingCount > 0) {
     return;
   }
 
-  await AppDataSource.createQueryBuilder()
-    .insert()
-    .into('cart')
-    .values({ user_id: user.userId })
-    .execute();
+  const item = await AppDataSource.getRepository(Item).findOneBy({ name: 'Classic Smash' });
+
+  if (!item) {
+    throw new Error('Classic Smash was not seeded; cannot fill the customer cart');
+  }
+
+  const quantity = 2;
+
+  await cartItems.save(
+    cartItems.create({
+      cartId: cart.cartId,
+      restaurantId: item.restaurantId,
+      itemId: item.itemId,
+      quantity,
+      price: item.price,
+      totalPrice: (Number(item.price) * quantity).toFixed(2),
+    }),
+  );
 }
 
 async function seedRestaurant(seed: SeedRestaurant): Promise<void> {
@@ -347,14 +429,26 @@ export async function seedRestaurantCatalog(): Promise<void> {
   }
 
   const customerUser = await upsertUser(CUSTOMER);
-  await ensureCustomer(customerUser);
-  await ensureCustomerCart(customerUser);
+  const customer = await ensureCustomer(customerUser);
+  const cart = await ensureCustomerCart(customer);
+  const address = await ensureAddress(customer, 'Home');
+  const paymentMethod = await ensurePaymentMethod();
+
+  const otherUser = await upsertUser(OTHER_CUSTOMER);
+  const otherCustomer = await ensureCustomer(otherUser);
+  const otherAddress = await ensureAddress(otherCustomer, 'Work');
 
   for (const restaurant of RESTAURANTS) {
     await seedRestaurant(restaurant);
   }
 
+  await ensureCheckoutCartItem(cart);
+
+  const cartItemCount = await AppDataSource.getRepository(CartItem).countBy({
+    cartId: cart.cartId,
+  });
+
   logger.info(
-    'Seeded roles, customer@food.local (empty cart), Smash Burger, and Napoli Pizza with menu items',
+    `Place-order ready: POST /api/v1/orders with header x-customer-id: ${customer.customerId} and body { "addressId": ${address.addressId}, "paymentMethodId": ${paymentMethod.paymentMethodId} } (${cartItemCount} cart item(s); other address ${otherAddress.addressId} is not owned by this customer)`,
   );
 }

@@ -7,9 +7,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Address } from './address.entity';
 import { Auditing } from './auditing.entity';
-import { Cart } from './cart/cart.entity';
 import { Customer } from './customer.entity';
 import { PreferredPaymentMethod } from './preferred-payment-method.entity';
 import { Rating } from './rating.entity';
@@ -44,17 +42,11 @@ export class User {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
   updatedAt: Date | null;
 
-  @OneToMany(() => Address, (address) => address.user)
-  addresses: Address[];
-
   @OneToOne(() => Customer, (customer) => customer.user)
   customer: Customer | null;
 
   @OneToOne(() => Restaurant, (restaurant) => restaurant.user)
   restaurant: Restaurant | null;
-
-  @OneToOne(() => Cart, (cart) => cart.user)
-  cart: Cart | null;
 
   @OneToMany(() => Rating, (rating) => rating.user)
   ratings: Rating[];

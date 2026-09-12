@@ -9,7 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { CartItem } from './cart-item.entity';
-import { User } from '../user.entity';
+import { Customer } from '../customer.entity';
 
 @Entity({ name: 'cart' })
 export class Cart {
@@ -19,12 +19,12 @@ export class Cart {
   @Column({ name: 'guest-token', type: 'varchar', length: 255, nullable: true })
   guestToken: string | null;
 
-  @Column({ name: 'user_id', type: 'int', unique: true })
-  userId: number;
+  @Column({ name: 'customer_id', type: 'int', unique: true })
+  customerId: number;
 
-  @OneToOne(() => User, (user) => user.cart, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'user_id' })
-  user: User;
+  @OneToOne(() => Customer, (customer) => customer.cart, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'customer_id' })
+  customer: Customer;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;

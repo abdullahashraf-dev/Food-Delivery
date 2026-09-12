@@ -40,7 +40,7 @@ export class OrderItem {
   @Column({ name: 'item_name', type: 'varchar', length: 255 })
   itemName: string;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2 })
+  @Column({ name: 'unit_price', type: 'decimal', precision: 10, scale: 2 })
   unitPrice: string;
 
   @Column({
