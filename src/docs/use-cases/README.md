@@ -293,12 +293,15 @@ sequenceDiagram
 
 ## Order
 
-Orders use `x-customer-id`. Place order loads the cart by `customerId`, not `x-guest-cart-token`. Order details returns one order that belongs to that customer.
+Place order and order details use `x-customer-id`. Place order loads the cart by `customerId`, not `x-guest-cart-token`. Order details returns one order that belongs to that customer.
+
+Order summary is a read-only checkout quote from the guest cart (`x-guest-cart-token`). It does not create an `order` row. A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
 | [Place order](#place-order) | `POST /orders` | [flowchart](./order/place-order/place-order-flowchart.md) | [sequence](./order/place-order/place-order-sequence-diagram.md) |
 | [Order details](#order-details) | `GET /orders/:orderId` | [flowchart](./order/order-details/order-details-flowchart.md) | [sequence](./order/order-details/order-details-sequence-diagram.md) |
+| [Order summary](#order-summary) | `GET /orders/summary` | [flowchart](./order/summary/order-summary-flowchart.md) | [sequence](./order/summary/order-summary-sequence-diagram.md) |
 
 ---
 
@@ -459,3 +462,68 @@ sequenceDiagram
         end
     end
 ```
+
+---
+
+### Order summary
+
+`GET /orders/summary` — quote the guest cart with subtotal, service fees, and total. **Does not persist an order.**
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([GET /orders/summary]) --> ValidateToken{Valid x-guest-cart-token?}
+    ValidateToken -- No --> Res400[Return 400 Bad Request]
+    ValidateToken -- Yes --> LoadCart[(Fetch cart by guestToken)]
+
+    LoadCart --> CartFound{Cart exists?}
+    CartFound -- No --> Res404[Return 404 Cart not found]
+    CartFound -- Yes --> HasItems{Cart has items?}
+    HasItems -- No --> Res422[Return 422 Cart is empty]
+    HasItems -- Yes --> BuildQuote[Map lines + subtotal + serviceFees + totalAmount]
+    BuildQuote --> Res200([Return 200 OK + OrderSummaryResponseDto])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Guest User
+    participant API as Order Controller
+    participant Orders as Order Service
+    participant Cart as Cart Service
+    participant Store as Cart Repository
+
+    Client->>API: GET /orders/summary<br/>[Header: x-guest-cart-token]
+    API->>API: validateRequest guestToken middleware
+
+    alt guestToken missing or invalid
+        API-->>Client: 400 Bad Request
+    else guestToken valid
+        API->>Orders: getSummary(guestToken)
+        Orders->>Cart: viewCart(guestToken)
+        Cart->>Store: findByGuestToken(guestToken)
+        Store-->>Cart: cart or null
+
+        alt cart is null
+            Cart-->>Orders: 404 Cart not found
+            Orders-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else cart exists
+            Cart->>Store: findCartItems(cartId)
+            Store-->>Cart: lines
+            Cart-->>Orders: cart + lines
+
+            alt lines are empty
+                Orders-->>API: 422 Cart is empty
+                API-->>Client: 422 Cart is empty
+            else cart has items
+                Orders-->>API: cart + lines
+                API-->>Client: 200 OK { restaurantId, items, subtotal, serviceFees, totalAmount }
+            end
+        end
+    end
+```
+
