@@ -1,6 +1,7 @@
 # Use cases
 
-Guest cart, checkout, and restaurant order history flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Guest cart and checkout flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Cart and order flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
@@ -307,6 +308,18 @@ Restaurant order history lists persisted orders for one restaurant. An unknown r
 ### Order summary
 
 `GET /orders/summary` — quote the guest cart with subtotal, service fees, and total. **Does not persist an order.**
+Orders are placed with `x-customer-id`. The cart is loaded by `customerId`, not `x-guest-cart-token`.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [Place order](#place-order) | `POST /orders` | [flowchart](./order/place-order/place-order-flowchart.md) | [sequence](./order/place-order/place-order-sequence-diagram.md) |
+| [Order details](#order-details) | `GET /orders/:orderId` | [flowchart](./order/order-details/order-details-flowchart.md) | [sequence](./order/order-details/order-details-sequence-diagram.md) |
+
+---
+
+### Place order
+
+`POST /orders` — authenticate the customer, load their cart, reject mixed-restaurant or inactive-restaurant carts and unavailable items, validate address, then persist the order and clear cart lines in one transaction.
 
 #### Flowchart
 
@@ -322,6 +335,38 @@ flowchart TD
     HasItems -- No --> Res422[Return 422 Cart is empty]
     HasItems -- Yes --> BuildQuote[Map lines + subtotal + serviceFees + totalAmount]
     BuildQuote --> Res200([Return 200 OK + OrderSummaryResponseDto])
+    A[Customer submits order] --> B{User authenticated?}
+
+    B -- No --> C[Return authentication error]
+    B -- Yes --> D[Load cart]
+
+    D --> E{Cart has items?}
+    E -- No --> F[Return empty cart error]
+    E -- Yes --> G{Items belong to same restaurant?}
+
+    G -- No --> H[Return restaurant validation error]
+    G -- Yes --> RA{Restaurant is active?}
+
+    RA -- No --> RB[Return restaurant not found error]
+    RA -- Yes --> I[Validate item availability]
+
+    I --> J{All items available?}
+    J -- No --> K[Return unavailable item error]
+    J -- Yes --> L[Validate delivery address]
+
+    L --> M{Address valid?}
+    M -- No --> N[Return address error]
+    M -- Yes --> O[Begin database transaction]
+
+    O --> P[Calculate order totals]
+    P --> Q[Create order with initial status]
+    Q --> R[Create order item snapshots]
+    R --> S[Create initial OrderTracking record]
+    S --> T[Create order Transaction record]
+    T --> U[Clear or convert cart]
+    U --> V[Commit database transaction]
+
+    V --> W[Return order details]
 ```
 
 #### Sequence
@@ -361,6 +406,60 @@ sequenceDiagram
             else cart has items
                 Orders-->>API: cart + lines
                 API-->>Client: 200 OK { restaurantId, items, subtotal, serviceFees, totalAmount }
+    actor Customer
+    participant API as Order API
+    participant Cart as Cart Service
+    participant DB as Database
+
+    Customer->>API: Submit order request
+
+    API->>API: Validate authentication
+
+    alt User is not authenticated
+        API-->>Customer: Return authentication error
+    else User is authenticated
+        API->>Cart: Load customer's cart
+        Cart-->>API: Return cart items
+
+        alt Cart is empty
+            API-->>Customer: Return empty cart error
+        else Cart contains items
+            API->>API: Validate items belong to one restaurant
+
+            alt Items belong to different restaurants
+                API-->>Customer: Return restaurant validation error
+            else Items belong to same restaurant
+                API->>API: Validate restaurant is active
+
+                alt Restaurant is missing or inactive
+                    API-->>Customer: Return restaurant not found error
+                else Restaurant is active
+                    API->>API: Validate item availability
+
+                    alt One or more items unavailable
+                        API-->>Customer: Return unavailable item error
+                    else All items available
+                        API->>API: Validate delivery address
+
+                        alt Address is invalid
+                            API-->>Customer: Return address error
+                        else Address is valid
+                            API->>DB: BEGIN TRANSACTION
+
+                            API->>DB: Calculate order totals
+                            API->>DB: Create Order with initial status
+                            API->>DB: Create OrderItem records with snapshots
+                            API->>DB: Create initial OrderTracking record
+                            API->>DB: Create order Transaction record
+                            API->>DB: Clear or convert cart
+
+                            API->>DB: COMMIT TRANSACTION
+
+                            DB-->>API: Transaction committed
+                            API-->>Customer: Return order details
+                        end
+                    end
+                end
             end
         end
     end
@@ -371,6 +470,9 @@ sequenceDiagram
 ### Restaurant order history
 
 `GET /restaurants/:restaurantId/orders` — paginated orders for one restaurant, newest first. Optional `status`, `page`, and `limit`. Unknown restaurant is **404**. Empty history is **200** with `orders: []`.
+### Order details
+
+`GET /orders/:orderId` — return one order if it belongs to the authenticated customer.
 
 #### Flowchart
 
@@ -383,6 +485,19 @@ flowchart TD
     Exists -- No --> Res404[404 Restaurant not found]
     Exists -- Yes --> LoadOrders[(Orders by restaurantId newest first)]
     LoadOrders --> Res200(["200 paginated history"])
+    A[Customer requests order details] --> B{User authenticated?}
+
+    B -- No --> C[Return authentication error]
+    B -- Yes --> D[Read order ID from request]
+
+    D --> E[Load order by order ID and user ID]
+
+    E --> F{Order exists and belongs to user?}
+    F -- No --> G[Return order not found error]
+    F -- Yes --> H[Load complete order details]
+
+    H --> I[Build order details response]
+    I --> J[Return order details]
 ```
 
 #### Sequence
@@ -418,3 +533,26 @@ sequenceDiagram
     end
 ```
 
+    actor Customer
+    participant API as Order API
+    participant DB as Database
+
+    Customer->>API: GET /orders/{orderId}
+
+    API->>API: Validate authentication
+
+    alt User is not authenticated
+        API-->>Customer: Return authentication error
+    else User is authenticated
+        API->>DB: Load complete order by orderId and userId
+
+        alt Order does not exist or belongs to another user
+            DB-->>API: No order found
+            API-->>Customer: Return order not found error
+        else Order found
+            DB-->>API: Return complete order details
+            API->>API: Build order details DTO
+            API-->>Customer: Return order details
+        end
+    end
+```

@@ -1,3 +1,4 @@
+```mermaid
 flowchart TD
     A[Customer submits order] --> B{User authenticated?}
 
@@ -31,3 +32,4 @@ flowchart TD
     U --> V[Commit database transaction]
 
     V --> W[Return order details]
+```

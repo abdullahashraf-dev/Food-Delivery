@@ -1,3 +1,4 @@
+```mermaid
 sequenceDiagram
     actor Customer
     participant API as Order API
@@ -56,3 +57,4 @@ sequenceDiagram
             end
         end
     end
+```
