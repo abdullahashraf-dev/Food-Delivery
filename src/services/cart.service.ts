@@ -75,7 +75,7 @@ export class CartService {
   async removeItem(guestToken: string, itemId: number): Promise<{ cart: Cart; items: CartItemResponse[] }> {
     const { cart, cartItem } = await this.getCartByGuestTokenWithItem(guestToken, itemId);
 
-    await cartRepository.removeLine(cartItem.cartItemId);
+    await this.updateCartItemQuantity(cartItem, 0);
 
     return this.getCartWithItems(cart);
   }
@@ -109,7 +109,7 @@ export class CartService {
     const cart = await cartRepository.findByGuestToken(guestToken);
 
     if (!cart) {
-      return null;
+      throw AppError.notFound(CART_ERRORS.CART_NOT_FOUND);
     }
 
     return this.getCartWithItems(cart);

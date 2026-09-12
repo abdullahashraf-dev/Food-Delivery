@@ -5,6 +5,7 @@ import { Cart, CartItem } from '../models';
 export interface CartItemResponse {
   cartItemId: number;
   itemId: number;
+  restaurantId: number;
   name: string;
   price: number;
   quantity: number;
@@ -62,6 +63,7 @@ export class CartRepository {
       .select([
         'cartItem.cartItemId AS "cartItemId"',
         'cartItem.itemId AS "itemId"',
+        'cartItem.restaurantId AS "restaurantId"',
         'cartItem.quantity AS "quantity"',
         'cartItem.price AS "price"',
         'cartItem.totalPrice AS "totalPrice"',
@@ -74,6 +76,7 @@ export class CartRepository {
     return rows.map((row) => ({
       cartItemId: Number(row.cartItemId),
       itemId: Number(row.itemId),
+      restaurantId: Number(row.restaurantId),
       name: String(row.name),
       price: Number(row.price),
       quantity: Number(row.quantity),
