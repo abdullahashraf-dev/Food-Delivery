@@ -4,21 +4,31 @@ sequenceDiagram
     actor Client as Guest User
     participant API as Cart Controller
     participant Service as Cart Service
-    participant Store as Cart Store (Redis/DB)
+    participant Store as Cart Repository
 
-    Client->>API: DELETE /cart/items/item123<br/>[Header: x-guest-cart-token: "uuid"]
-    API->>Service: removeItem(guestToken, itemId)
-    Service->>Store: getCart(guestToken)
-    Store-->>Service: cartData
+    Client->>API: DELETE /cart/items/:itemId<br/>[Header: x-guest-cart-token]
+    API->>API: validateRequest params.itemId + headers.guestToken
 
-    alt Item not found in cart
-        Service-->>API: 404 Not Found
-        API-->>Client: 404 Not Found ("Item not found in cart")
-    else Item exists
-        Service->>Service: Filter out itemId from cart.items
-        Service->>Store: setCart(guestToken, cartData, TTL=7days)
-        Store-->>Service: OK
-        Service-->>API: updatedCart
-        API-->>Client: 200 OK { cart: updatedCart }
+    alt invalid itemId or guestToken
+        API-->>Client: 400 Bad Request
+    else valid input
+        API->>Service: removeItem(guestToken, itemId)
+        Service->>Store: getCart + getCartItem in one query
+        Store-->>Service: cart + cartItem or missing
+
+        alt cart not found
+            Service-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else item not in cart
+            Service-->>API: 404 Item not in cart
+            API-->>Client: 404 Item not in cart
+        else item exists
+            Service->>Store: removeLine
+            Store-->>Service: OK
+            Service->>Store: findCartItems
+            Store-->>Service: lines
+            Service-->>API: cart + lines
+            API-->>Client: 200 OK { cart }
+        end
     end
 ```

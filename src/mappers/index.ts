@@ -1,6 +1,2 @@
-export {
-  emptyCartResponse,
-  toCartItemResponse,
-  toCartResponse,
-} from './cart.mapper';
+export { toCartItemResponse, toCartResponse } from './cart.mapper';
 import './order.mapper';

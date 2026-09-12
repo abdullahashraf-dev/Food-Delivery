@@ -1,7 +1,7 @@
 import { AppDataSource } from "../database/data-source";
 import { AppError, CART_ERRORS } from '../errors';
 import { Cart, CartItem, Item } from '../models';
-import { CartLine, cartRepository } from '../repositories';
+import { CartItemResponse, cartRepository } from '../repositories';
 
 export class CartService {
   private cartRepository = AppDataSource.getRepository(Cart);
@@ -71,10 +71,10 @@ export class CartService {
   }
 
 
-  async removeItem(guestToken: string, itemId: number): Promise<{ cart: Cart; items: CartLine[] }> {
+  async removeItem(guestToken: string, itemId: number): Promise<{ cart: Cart; items: CartItemResponse[] }> {
     const { cart, cartItem } = await this.getCartByGuestTokenWithItem(guestToken, itemId);
 
-    await cartRepository.removeLine(cartItem.cartItemId);
+    await this.updateCartItemQuantity(cartItem, 0);
 
     return this.getCartWithItems(cart);
   }
@@ -92,7 +92,7 @@ export class CartService {
     guestToken: string,
     itemId: number,
     quantity: number,
-  ): Promise<{ cart: Cart; items: CartLine[] }> {
+  ): Promise<{ cart: Cart; items: CartItemResponse[] }> {
     const { cart, cartItem } = await this.getCartByGuestTokenWithItem(guestToken, itemId);
 
     await this.updateCartItemQuantity(cartItem, quantity);
@@ -100,15 +100,11 @@ export class CartService {
     return this.getCartWithItems(cart);
   }
 
-  async viewCart(guestToken?: string): Promise<{ cart: Cart; items: CartLine[] } | null> {
-    if (!guestToken) {
-      return null;
-    }
-
+  async viewCart(guestToken: string): Promise<{ cart: Cart; items: CartItemResponse[] }> {
     const cart = await cartRepository.findByGuestToken(guestToken);
 
     if (!cart) {
-      return null;
+      throw AppError.notFound(CART_ERRORS.CART_NOT_FOUND);
     }
 
     return this.getCartWithItems(cart);
@@ -142,7 +138,7 @@ export class CartService {
     await cartRepository.updateLineQuantity(cartItem.cartItemId, quantity);
   }
 
-  private async getCartWithItems(cart: Cart): Promise<{ cart: Cart; items: CartLine[] }> {
+  private async getCartWithItems(cart: Cart): Promise<{ cart: Cart; items: CartItemResponse[] }> {
     const items = await cartRepository.findCartItems(cart.cartId);
 
     return { cart, items };

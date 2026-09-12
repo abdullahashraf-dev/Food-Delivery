@@ -4,7 +4,7 @@ Guest cart flows for the Food Delivery API. Diagrams are Mermaid and render on G
 
 ## Cart
 
-Guest carts are keyed by `x-guest-cart-token`. A missing token creates a new guest session on add-item; other endpoints return an empty cart or operate on the existing token.
+Guest carts are keyed by `x-guest-cart-token`. A missing token creates a new guest session on add-item. View cart and delete item require a valid token; a missing cart or item returns 404.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
@@ -83,22 +83,20 @@ sequenceDiagram
 
 ### View cart
 
-`GET /cart` — return the current cart, or an empty cart when the token is missing or unknown.
+`GET /cart` — return the guest cart; **400** if the token is missing or invalid, **404** if no cart exists for that token.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    Start([GET /cart]) --> CheckToken{Header 'x-guest-cart-token' present?}
-    CheckToken -- No --> EmptyCart[Return default empty cart response]
-    CheckToken -- Yes --> LoadCart[(Fetch Cart by guestToken)]
+    Start([GET /cart]) --> ValidateToken{Valid x-guest-cart-token?}
+    ValidateToken -- No --> Res400[Return 400 Bad Request]
+    ValidateToken -- Yes --> LoadCart[(Fetch cart by guestToken)]
 
-    LoadCart --> CartFound{Cart exists in store?}
-    CartFound -- No --> EmptyCart
-    CartFound -- Yes --> ComputeTotals[Compute estimated subtotal]
-
-    ComputeTotals --> Res200([Return 200 OK + Cart Breakdown])
-    EmptyCart --> Res200
+    LoadCart --> CartFound{Cart exists?}
+    CartFound -- No --> Res404[Return 404 Cart not found]
+    CartFound -- Yes --> BuildResponse[Load lines + compute subtotal]
+    BuildResponse --> Res200([Return 200 OK + CartResponseDto])
 ```
 
 #### Sequence
@@ -109,24 +107,28 @@ sequenceDiagram
     actor Client as Guest User
     participant API as Cart Controller
     participant Service as Cart Service
-    participant Store as Cart Store (Redis/DB)
+    participant Store as Cart Repository
 
-    Client->>API: GET /cart<br/>[Header: x-guest-cart-token: "uuid"]
-    API->>Service: getCart(guestToken)
-    
-    alt guestToken missing
-        Service-->>API: { guestToken: null, items: [], subtotal: 0 }
-    else guestToken provided
-        Service->>Store: getCart(guestToken)
-        Store-->>Service: cartData (or null)
-        alt Cart is null
-            Service-->>API: { guestToken, restaurantId: null, items: [], subtotal: 0 }
-        else Cart exists
-            Service-->>API: { guestToken, restaurantId, items, subtotal }
+    Client->>API: GET /cart<br/>[Header: x-guest-cart-token]
+    API->>API: validateRequest guestToken middleware
+
+    alt guestToken missing or invalid
+        API-->>Client: 400 Bad Request
+    else guestToken valid
+        API->>Service: viewCart(guestToken)
+        Service->>Store: findByGuestToken(guestToken)
+        Store-->>Service: cart or null
+
+        alt cart is null
+            Service-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else cart exists
+            Service->>Store: findCartItems(cartId)
+            Store-->>Service: lines
+            Service-->>API: cart + lines
+            API-->>Client: 200 OK { cart }
         end
     end
-
-    API-->>Client: 200 OK { cart }
 ```
 
 ---
@@ -199,13 +201,17 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["DELETE /cart/items/:itemId"]) --> LoadCart[(Fetch Cart by guestToken)]
-    LoadCart --> CheckItem{Item exists in cart.items?}
-    CheckItem -- No --> Res404[Return 404 Item Not Found]
-    CheckItem -- Yes --> RemoveItem[Filter out itemId from cart.items]
+    Start(["DELETE /cart/items/:itemId"]) --> ValidateInput{Valid guestToken + itemId?}
+    ValidateInput -- No --> Res400[Return 400 Bad Request]
+    ValidateInput -- Yes --> LoadCartItem[(One query: cart by token + line by itemId)]
 
-    RemoveItem --> PersistCart[(Save Cart & Refresh TTL)]
-    PersistCart --> Res200([Return 200 OK + Updated Cart])
+    LoadCartItem --> CartFound{Cart exists for this token?}
+    CartFound -- No --> Res404Cart[Return 404 Cart not found]
+    CartFound -- Yes --> ItemFound{Item in this cart?}
+    ItemFound -- No --> Res404Item[Return 404 Item not in cart]
+    ItemFound -- Yes --> RemoveLine[removeLine]
+    RemoveLine --> BuildResponse[buildCartResponse]
+    BuildResponse --> Res200([Return 200 OK + Updated Cart])
 ```
 
 #### Sequence
@@ -216,22 +222,32 @@ sequenceDiagram
     actor Client as Guest User
     participant API as Cart Controller
     participant Service as Cart Service
-    participant Store as Cart Store (Redis/DB)
+    participant Store as Cart Repository
 
-    Client->>API: DELETE /cart/items/item123<br/>[Header: x-guest-cart-token: "uuid"]
-    API->>Service: removeItem(guestToken, itemId)
-    Service->>Store: getCart(guestToken)
-    Store-->>Service: cartData
+    Client->>API: DELETE /cart/items/:itemId<br/>[Header: x-guest-cart-token]
+    API->>API: validateRequest params.itemId + headers.guestToken
 
-    alt Item not found in cart
-        Service-->>API: 404 Not Found
-        API-->>Client: 404 Not Found ("Item not found in cart")
-    else Item exists
-        Service->>Service: Filter out itemId from cart.items
-        Service->>Store: setCart(guestToken, cartData, TTL=7days)
-        Store-->>Service: OK
-        Service-->>API: updatedCart
-        API-->>Client: 200 OK { cart: updatedCart }
+    alt invalid itemId or guestToken
+        API-->>Client: 400 Bad Request
+    else valid input
+        API->>Service: removeItem(guestToken, itemId)
+        Service->>Store: getCart + getCartItem in one query
+        Store-->>Service: cart + cartItem or missing
+
+        alt cart not found
+            Service-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else item not in cart
+            Service-->>API: 404 Item not in cart
+            API-->>Client: 404 Item not in cart
+        else item exists
+            Service->>Store: removeLine
+            Store-->>Service: OK
+            Service->>Store: findCartItems
+            Store-->>Service: lines
+            Service-->>API: cart + lines
+            API-->>Client: 200 OK { cart }
+        end
     end
 ```
 
