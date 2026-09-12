@@ -18,6 +18,7 @@ declare global {
 type RequestSchemas = {
   params?: z.ZodTypeAny;
   body?: z.ZodTypeAny;
+  query?: z.ZodTypeAny;
   headers?: z.ZodTypeAny;
 };
 
@@ -41,6 +42,7 @@ export const validateRequest = (
       req.validated = {
         params: schemas.params ? parseOrThrow(schemas.params, req.params) : undefined,
         body: schemas.body ? parseOrThrow(schemas.body, req.body) : undefined,
+        query: schemas.query ? parseOrThrow(schemas.query, req.query) : undefined,
         headers: schemas.headers ? parseOrThrow(schemas.headers, mapHeaders?.(req)) : undefined,
       };
 

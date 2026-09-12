@@ -124,7 +124,7 @@ The process **exits on startup** if `.env` is missing or invalid. JWT secrets ar
 
 ## Use cases
 
-Cart and order flows. Diagrams are Mermaid and render on GitHub.
+Guest cart, order, checkout quote, and restaurant order history flows. Diagrams are Mermaid and render on GitHub.
 
 - [Use cases](src/docs/use-cases/README.md)
 
@@ -141,3 +141,4 @@ Cart and order flows. Diagrams are Mermaid and render on GitHub.
 - [Order summary](src/docs/use-cases/order/summary/order-summary-flowchart.md) · [sequence](src/docs/use-cases/order/summary/order-summary-sequence-diagram.md) — `GET /orders/summary` (`x-guest-cart-token`)
 - [Place order](src/docs/use-cases/order/place-order/place-order-flowchart.md) · [sequence](src/docs/use-cases/order/place-order/place-order-sequence-diagram.md) — `POST /orders` (`x-customer-id`)
 - [Order details](src/docs/use-cases/order/order-details/order-details-flowchart.md) · [sequence](src/docs/use-cases/order/order-details/order-details-sequence-diagram.md) — `GET /orders/:orderId` (`x-customer-id`)
+- [Restaurant order history](src/docs/use-cases/order/restaurant-history/restaurant-order-history-flowchart.md) · [sequence](src/docs/use-cases/order/restaurant-history/restaurant-order-history-sequence-diagram.md) — `GET /restaurants/:restaurantId/orders`

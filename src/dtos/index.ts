@@ -13,6 +13,12 @@ export {
   OptionalGuestCartTokenOpenApiHeaders,
 } from './cart/guest-cart-headers.dto';
 export { OrderSummaryResponseDto } from './order/order-summary.response.dto';
+export { RestaurantOrderHistoryQueryDto } from './order/restaurant-order-history.query.dto';
+export {
+  RestaurantOrderHistoryItemDto,
+  RestaurantOrderHistoryResponseDto,
+} from './order/restaurant-order-history.response.dto';
+export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';
 export { OrderDetailsParamsDto } from './order/order-details-params.dto';

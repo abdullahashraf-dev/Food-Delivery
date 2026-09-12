@@ -1,6 +1,6 @@
 # Use cases
 
-Cart and order flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Guest cart, checkout, order, and restaurant order history flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
@@ -297,11 +297,14 @@ Place order and order details use `x-customer-id`. Place order loads the cart by
 
 Order summary is a read-only checkout quote from the guest cart (`x-guest-cart-token`). It does not create an `order` row. A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
 
+Restaurant order history lists persisted orders for one restaurant. An unknown restaurant is **404**. An empty history is **200** with `orders: []`.
+
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
 | [Place order](#place-order) | `POST /orders` | [flowchart](./order/place-order/place-order-flowchart.md) | [sequence](./order/place-order/place-order-sequence-diagram.md) |
 | [Order details](#order-details) | `GET /orders/:orderId` | [flowchart](./order/order-details/order-details-flowchart.md) | [sequence](./order/order-details/order-details-sequence-diagram.md) |
 | [Order summary](#order-summary) | `GET /orders/summary` | [flowchart](./order/summary/order-summary-flowchart.md) | [sequence](./order/summary/order-summary-sequence-diagram.md) |
+| [Restaurant order history](#restaurant-order-history) | `GET /restaurants/:restaurantId/orders` | [flowchart](./order/restaurant-history/restaurant-order-history-flowchart.md) | [sequence](./order/restaurant-history/restaurant-order-history-sequence-diagram.md) |
 
 ---
 
@@ -523,6 +526,58 @@ sequenceDiagram
                 Orders-->>API: cart + lines
                 API-->>Client: 200 OK { restaurantId, items, subtotal, serviceFees, totalAmount }
             end
+        end
+    end
+```
+
+---
+
+### Restaurant order history
+
+`GET /restaurants/:restaurantId/orders` — paginated orders for one restaurant, newest first. Optional `status`, `page`, and `limit`. Unknown restaurant is **404**. Empty history is **200** with `orders: []`.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/orders"]) --> Validate{Valid restaurantId and query?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadRestaurant[(Load restaurant)]
+    LoadRestaurant --> Exists{Restaurant exists?}
+    Exists -- No --> Res404[404 Restaurant not found]
+    Exists -- Yes --> LoadOrders[(Orders by restaurantId newest first)]
+    LoadOrders --> Res200(["200 paginated history"])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Orders as Order Service
+    participant Restaurants as Restaurant Repository
+    participant Store as Order Repository
+
+    Client->>API: GET /restaurants/:restaurantId/orders?status&page&limit
+    API->>API: validateRequest params + query
+
+    alt invalid restaurantId or query
+        API-->>Client: 400 Bad Request
+    else valid input
+        API->>Orders: listForRestaurant(restaurantId, query)
+        Orders->>Restaurants: findById(restaurantId)
+        Restaurants-->>Orders: restaurant or null
+
+        alt restaurant is null
+            Orders-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else restaurant exists
+            Orders->>Store: findByRestaurantId(restaurantId, status, page, limit)
+            Store-->>Orders: rows + total
+            Orders-->>API: paginated history
+            API-->>Client: 200 OK { restaurantId, orders, page, limit, total }
         end
     end
 ```

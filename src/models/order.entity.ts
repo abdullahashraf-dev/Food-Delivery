@@ -23,6 +23,7 @@ import { Transaction } from './transaction.entity';
 @Index(['orderId', 'createdAt'])
 @Index(['customer', 'createdAt'])
 @Index(['status', 'createdAt'])
+@Index(['restaurantId', 'createdAt'])
 export class Order {
   @PrimaryGeneratedColumn({ name: 'order_id', type: 'int' })
   orderId: number;
