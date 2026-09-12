@@ -16,5 +16,6 @@ export const buildOpenApiDocument = () =>
       { name: 'Cart', description: 'Shopping cart' },
       { name: 'Orders', description: 'Checkout and orders' },
       { name: 'Restaurants', description: 'Restaurant dashboard' },
+      { name: 'Order', description: 'Customer orders' },
     ],
   });

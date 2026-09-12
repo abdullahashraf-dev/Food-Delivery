@@ -21,4 +21,10 @@ export {
 export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';
+export {
+  OrderAddressSnapshotDto,
+  OrderDetailsResponseDto,
+  OrderItemResponseDto,
+} from './order/order-details.response.dto';
+export { PlaceOrderDto, CustomerIdOpenApiHeaders } from './order/place-order.dto';
 export { ErrorResponseDto, successResponse } from './shared/api-response.dto';

@@ -9,7 +9,11 @@ export class RestaurantRepository {
 
   async findById(restaurantId: number): Promise<Restaurant | null> {
     return this.restaurants.findOne({ where: { restaurantId } });
+    }
+  async getActiveById(restaurantId: number): Promise<Restaurant | null> {
+    return this.restaurants.findOne({
+      where: { restaurantId, isActive: true },
+    });
   }
-}
 
 export const restaurantRepository = new RestaurantRepository();
