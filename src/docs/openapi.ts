@@ -15,5 +15,6 @@ export const buildOpenApiDocument = () =>
       { name: 'Health', description: 'Process and database health' },
       { name: 'Cart', description: 'Shopping cart' },
       { name: 'Orders', description: 'Checkout and orders' },
+      { name: 'Restaurants', description: 'Restaurant dashboard' },
     ],
   });

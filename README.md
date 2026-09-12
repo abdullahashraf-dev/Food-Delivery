@@ -124,7 +124,7 @@ The process **exits on startup** if `.env` is missing or invalid. JWT secrets ar
 
 ## Use cases
 
-Guest cart flows (add, view, edit, delete, clear) and checkout quote
+Guest cart flows (add, view, edit, delete, clear), checkout quote, and restaurant order history
 
 - [Use cases](src/docs/use-cases/README.md)
 - [Add item](src/docs/use-cases/cart/add-item/add_item-flowchart.md) · [sequence](src/docs/use-cases/cart/add-item/add_item-sequence-diagram.md)
@@ -133,3 +133,4 @@ Guest cart flows (add, view, edit, delete, clear) and checkout quote
 - [Delete item](src/docs/use-cases/cart/delete-item/delete-item-flowchart.md) · [sequence](src/docs/use-cases/cart/delete-item/delete-item-sequence-diagram.md)
 - [Clear cart](src/docs/use-cases/cart/clear-cart/clear-cart-flowchart.md) · [sequence](src/docs/use-cases/cart/clear-cart/clear-cart-sequence-diagram.md)
 - [Order summary](src/docs/use-cases/order/summary/order-summary-flowchart.md) · [sequence](src/docs/use-cases/order/summary/order-summary-sequence-diagram.md)
+- [Restaurant order history](src/docs/use-cases/order/restaurant-history/restaurant-order-history-flowchart.md) · [sequence](src/docs/use-cases/order/restaurant-history/restaurant-order-history-sequence-diagram.md)
