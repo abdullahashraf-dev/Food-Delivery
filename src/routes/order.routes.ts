@@ -4,6 +4,7 @@ import { registry } from '../docs/registry';
 import {
   CustomerIdOpenApiHeaders,
   ErrorResponseDto,
+  OrderDetailsParamsDto,
   OrderDetailsResponseDto,
   PlaceOrderDto,
   successResponse,
@@ -55,6 +56,44 @@ orderRoutes.post(
   requireCustomerHeader,
   validateRequest({ body: PlaceOrderDto }),
   orderController.placeOrder,
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/orders/{orderId}',
+  tags: ['Order'],
+  summary: 'Get order details',
+  description:
+    'Returns one order that belongs to the authenticated customer. Requires the x-customer-id header.',
+  request: {
+    headers: CustomerIdOpenApiHeaders,
+    params: OrderDetailsParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Order details',
+      content: { 'application/json': { schema: successResponse(OrderDetailsResponseDto) } },
+    },
+    400: {
+      description: 'Invalid order id',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    401: {
+      description: 'Authentication required',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Order not found',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+orderRoutes.get(
+  '/:orderId',
+  requireCustomerHeader,
+  validateRequest({ params: OrderDetailsParamsDto }),
+  orderController.getOrderDetails,
 );
 
 export { orderRoutes };

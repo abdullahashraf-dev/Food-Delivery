@@ -11,7 +11,7 @@ sequenceDiagram
     alt User is not authenticated
         API-->>Customer: Return authentication error
     else User is authenticated
-        API->>DB: Load complete order by orderId and userId
+        API->>DB: Load complete order by orderId and customerId
 
         alt Order does not exist or belongs to another user
             DB-->>API: No order found
