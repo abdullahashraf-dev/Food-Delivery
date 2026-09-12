@@ -29,7 +29,7 @@ src/
   docs/
     openapi.ts        OpenAPI spec
     swagger.ts        Swagger UI setup
-    use-cases/        Cart flowcharts + sequence diagrams (Mermaid)
+    use-cases/        Cart and order flowcharts + sequence diagrams (Mermaid)
   dtos/
   enums/
   errors/
@@ -124,11 +124,19 @@ The process **exits on startup** if `.env` is missing or invalid. JWT secrets ar
 
 ## Use cases
 
-Guest cart flows (add, view, edit, delete, clear)
+Cart and order flows. Diagrams are Mermaid and render on GitHub.
 
 - [Use cases](src/docs/use-cases/README.md)
+
+**Cart** (`x-guest-cart-token`)
+
 - [Add item](src/docs/use-cases/cart/add-item/add_item-flowchart.md) · [sequence](src/docs/use-cases/cart/add-item/add_item-sequence-diagram.md)
 - [View cart](src/docs/use-cases/cart/view-cart/view-cart-flowchart.md) · [sequence](src/docs/use-cases/cart/view-cart/view-cart-sequence-diagram.md)
 - [Edit item](src/docs/use-cases/cart/edit-item/edit-item-flowchart.md) · [sequence](src/docs/use-cases/cart/edit-item/edit-item-sequence-diagram.md)
 - [Delete item](src/docs/use-cases/cart/delete-item/delete-item-flowchart.md) · [sequence](src/docs/use-cases/cart/delete-item/delete-item-sequence-diagram.md)
 - [Clear cart](src/docs/use-cases/cart/clear-cart/clear-cart-flowchart.md) · [sequence](src/docs/use-cases/cart/clear-cart/clear-cart-sequence-diagram.md)
+
+**Order** (`x-customer-id`)
+
+- [Place order](src/docs/use-cases/order/place-order/place-order-flowchart.md) · [sequence](src/docs/use-cases/order/place-order/place-order-sequence-diagram.md)
+- [Order details](src/docs/use-cases/order/order-details/order-details-flowchart.md) · [sequence](src/docs/use-cases/order/order-details/order-details-sequence-diagram.md)

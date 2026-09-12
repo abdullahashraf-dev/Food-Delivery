@@ -1,3 +1,4 @@
+```mermaid
 flowchart TD
     A[Customer requests order details] --> B{User authenticated?}
 
@@ -12,3 +13,4 @@ flowchart TD
 
     H --> I[Build order details response]
     I --> J[Return order details]
+```
