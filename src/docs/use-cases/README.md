@@ -1,6 +1,6 @@
 # Use cases
 
-Guest cart flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Guest cart and checkout flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
@@ -288,3 +288,78 @@ sequenceDiagram
     Service-->>API: { items: [], subtotal: 0 }
     API-->>Client: 200 OK { message: "Cart cleared successfully", cart: { items: [], subtotal: 0 } }
 ```
+
+---
+
+## Order
+
+Order summary is a read-only checkout quote from the guest cart. It does not create an `order` row. A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [Order summary](#order-summary) | `GET /orders/summary` | [flowchart](./order/summary/order-summary-flowchart.md) | [sequence](./order/summary/order-summary-sequence-diagram.md) |
+
+---
+
+### Order summary
+
+`GET /orders/summary` — quote the guest cart with subtotal, service fees, and total. **Does not persist an order.**
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([GET /orders/summary]) --> ValidateToken{Valid x-guest-cart-token?}
+    ValidateToken -- No --> Res400[Return 400 Bad Request]
+    ValidateToken -- Yes --> LoadCart[(Fetch cart by guestToken)]
+
+    LoadCart --> CartFound{Cart exists?}
+    CartFound -- No --> Res404[Return 404 Cart not found]
+    CartFound -- Yes --> HasItems{Cart has items?}
+    HasItems -- No --> Res422[Return 422 Cart is empty]
+    HasItems -- Yes --> BuildQuote[Map lines + subtotal + serviceFees + totalAmount]
+    BuildQuote --> Res200([Return 200 OK + OrderSummaryResponseDto])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Guest User
+    participant API as Order Controller
+    participant Orders as Order Service
+    participant Cart as Cart Service
+    participant Store as Cart Repository
+
+    Client->>API: GET /orders/summary<br/>[Header: x-guest-cart-token]
+    API->>API: validateRequest guestToken middleware
+
+    alt guestToken missing or invalid
+        API-->>Client: 400 Bad Request
+    else guestToken valid
+        API->>Orders: getSummary(guestToken)
+        Orders->>Cart: viewCart(guestToken)
+        Cart->>Store: findByGuestToken(guestToken)
+        Store-->>Cart: cart or null
+
+        alt cart is null
+            Cart-->>Orders: 404 Cart not found
+            Orders-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else cart exists
+            Cart->>Store: findCartItems(cartId)
+            Store-->>Cart: lines
+            Cart-->>Orders: cart + lines
+
+            alt lines are empty
+                Orders-->>API: 422 Cart is empty
+                API-->>Client: 422 Cart is empty
+            else cart has items
+                Orders-->>API: cart + lines
+                API-->>Client: 200 OK { restaurantId, items, subtotal, serviceFees, totalAmount }
+            end
+        end
+    end
+```
+

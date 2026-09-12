@@ -12,6 +12,7 @@ export {
   OptionalGuestCartHeadersDto,
   OptionalGuestCartTokenOpenApiHeaders,
 } from './cart/guest-cart-headers.dto';
+export { OrderSummaryResponseDto } from './order/order-summary.response.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';
 export { ErrorResponseDto, successResponse } from './shared/api-response.dto';
