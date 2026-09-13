@@ -9,21 +9,22 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { GeoJsonPoint } from './geo-json-point';
+import { Customer } from './customer.entity';
 import { Order } from './order.entity';
-import { User } from './user.entity';
 
 @Entity({ name: 'address' })
 export class Address {
   @PrimaryGeneratedColumn({ name: 'address_id', type: 'int' })
   addressId: number;
 
-  @Column({ name: 'user_id', type: 'int' })
-  userId: number;
+  @Column({ name: 'customer_id', type: 'int' })
+  customerId: number;
 
-  @ManyToOne(() => User, (user) => user.addresses, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'user_id' })
-  user: User;
+  @ManyToOne(() => Customer, (customer) => customer.addresses, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'customer_id' })
+  customer: Customer;
 
   @Column({ type: 'varchar', length: 50, nullable: true })
   label: string | null;
@@ -42,9 +43,6 @@ export class Address {
 
   @Column({ type: 'varchar', length: 50, nullable: true })
   floor: string | null;
-
-  @Column({ name: 'geoLocation', type: 'json', nullable: true })
-  geoLocation: GeoJsonPoint | null;
 
   @Column({ name: 'is_default', type: 'boolean' })
   isDefault: boolean;

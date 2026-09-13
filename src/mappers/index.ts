@@ -3,4 +3,4 @@ export {
   toCartItemResponse,
   toCartResponse,
 } from './cart.mapper';
-import './order.mapper';
+export { toOrderDetailsResponse } from './order.mapper';
