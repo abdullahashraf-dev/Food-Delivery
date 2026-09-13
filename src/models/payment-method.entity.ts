@@ -6,6 +6,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Order } from './order.entity';
 import { PaymentMethodConfig } from './payment-method-config.entity';
 import { Transaction } from './transaction.entity';
 
@@ -37,6 +38,9 @@ export class PaymentMethod {
 
   @OneToMany(() => PaymentMethodConfig, (config) => config.paymentMethod)
   configs: PaymentMethodConfig[];
+
+  @OneToMany(() => Order, (order) => order.paymentMethod)
+  orders: Order[];
 
   @OneToMany(() => Transaction, (transaction) => transaction.paymentMethod)
   transactions: Transaction[];

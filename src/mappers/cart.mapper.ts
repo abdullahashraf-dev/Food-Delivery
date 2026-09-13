@@ -14,7 +14,6 @@ export const toCartItemResponse = (line: CartLine): CartItemResponseDto => ({
 
 export const emptyCartResponse = (guestToken: string | null): CartResponseDto => ({
   guestToken,
-  restaurantId: null,
   items: [],
   subtotal: 0,
 });
@@ -24,7 +23,6 @@ export const toCartResponse = (cart: Cart, lines: CartLine[]): CartResponseDto =
 
   return {
     guestToken: cart.guestToken,
-    restaurantId: lines[0]?.restaurantId ?? null,
     items,
     subtotal: round(items.reduce((sum, item) => sum + item.totalPrice, 0)),
   };

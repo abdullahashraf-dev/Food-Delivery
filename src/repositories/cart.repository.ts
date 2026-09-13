@@ -1,15 +1,26 @@
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { Cart, CartItem } from '../models';
 
-export interface CartLine {
+export interface CartItemResponse {
   cartItemId: number;
   itemId: number;
-  restaurantId: number;
   name: string;
   price: number;
   quantity: number;
   totalPrice: number;
+}
+
+export type CartItemType = CartItemResponse;
+
+export interface CheckoutCartItem {
+  itemId: number;
+  restaurantId: number;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  totalPrice: number;
+  isAvailable: boolean;
 }
 
 export class CartRepository {
@@ -25,8 +36,12 @@ export class CartRepository {
     return this.carts.findOne({ where: { guestToken } });
   }
 
-  async findLineByItemId(cartId: number, itemId: number): Promise<CartItem | null> {
-    return this.cartItems.findOne({ where: { cartId, itemId } });
+  async getCartByGuestTokenWithItem(guestToken: string, itemId: number): Promise<Cart | null> {
+    return this.carts
+      .createQueryBuilder('cart')
+      .leftJoinAndSelect('cart.cartItems', 'cartItem', 'cartItem.itemId = :itemId', { itemId })
+      .where('cart.guestToken = :guestToken', { guestToken })
+      .getOne();
   }
 
   async updateLineQuantity(cartItemId: number, quantity: number): Promise<void> {
@@ -40,20 +55,13 @@ export class CartRepository {
     await this.cartItems.delete({ cartItemId });
   }
 
-  async recalculateTotals(cartId: number): Promise<void> {
-    const totalItems = await this.cartItems.sum('quantity', { cartId });
-
-    await this.carts.update({ cartId }, { totalItems: totalItems ?? 0 });
-  }
-
-  async findCartLines(cartId: number): Promise<CartLine[]> {
+  async findCartItems(cartId: number): Promise<CartItemResponse[]> {
     const rows = await this.cartItems
       .createQueryBuilder('cartItem')
       .innerJoin('cartItem.item', 'item')
       .select([
         'cartItem.cartItemId AS "cartItemId"',
         'cartItem.itemId AS "itemId"',
-        'cartItem.restaurantId AS "restaurantId"',
         'cartItem.quantity AS "quantity"',
         'cartItem.price AS "price"',
         'cartItem.totalPrice AS "totalPrice"',
@@ -66,7 +74,6 @@ export class CartRepository {
     return rows.map((row) => ({
       cartItemId: Number(row.cartItemId),
       itemId: Number(row.itemId),
-      restaurantId: Number(row.restaurantId),
       name: String(row.name),
       price: Number(row.price),
       quantity: Number(row.quantity),
@@ -74,8 +81,50 @@ export class CartRepository {
     }));
   }
 
-  async findCartById(cartId: number): Promise<Cart | null> {
-    return this.carts.findOne({ where: { cartId } });
+  async getCartWithItemsByCustomerId(
+    customerId: number,
+  ): Promise<{ cart: Cart; items: CheckoutCartItem[] } | null> {
+    const cart = await this.carts
+      .createQueryBuilder('cart')
+      .leftJoinAndSelect('cart.cartItems', 'cartItem')
+      .leftJoinAndSelect('cartItem.item', 'item')
+      .where('cart.customerId = :customerId', { customerId })
+      .orderBy('cartItem.cartItemId', 'ASC')
+      .getOne();
+
+    if (!cart) {
+      return null;
+    }
+
+    const items = this.toCheckoutItems(cart.cartItems ?? []);
+
+    if (!items.length) {
+      return null;
+    }
+
+    return { cart, items };
+  }
+
+  async clearCart(cartId: number, manager?: EntityManager): Promise<void> {
+    const cartItems = manager ? manager.getRepository(CartItem) : this.cartItems;
+
+    await cartItems.delete({ cartId });
+  }
+
+  private toCheckoutItems(cartItems: CartItem[]): CheckoutCartItem[] {
+    return cartItems.flatMap((cartItem) => {
+      return [
+        {
+          itemId: cartItem.itemId,
+          restaurantId: cartItem.restaurantId,
+          name: cartItem.item.name,
+          unitPrice: Number(cartItem.price),
+          quantity: cartItem.quantity,
+          totalPrice: Number(cartItem.totalPrice),
+          isAvailable: cartItem.item.isAvailable,
+        },
+      ];
+    });
   }
 }
 
