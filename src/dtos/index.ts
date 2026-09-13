@@ -14,6 +14,7 @@ export {
 } from './cart/guest-cart-headers.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';
+export { OrderDetailsParamsDto } from './order/order-details-params.dto';
 export {
   OrderAddressSnapshotDto,
   OrderDetailsResponseDto,
