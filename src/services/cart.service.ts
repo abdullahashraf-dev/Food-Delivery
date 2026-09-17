@@ -1,7 +1,8 @@
+import { EntityManager } from 'typeorm';
 import { AppDataSource } from "../database/data-source";
 import { AppError, CART_ERRORS } from '../errors';
 import { Cart, CartItem, Item } from '../models';
-import { CartItemResponse, cartRepository } from '../repositories';
+import { CartItemResponse, CheckoutCartItem, cartRepository } from '../repositories';
 
 export class CartService {
   private cartRepository = AppDataSource.getRepository(Cart);
@@ -100,7 +101,11 @@ export class CartService {
     return this.getCartWithItems(cart);
   }
 
-  async viewCart(guestToken: string): Promise<{ cart: Cart; items: CartItemResponse[] }> {
+  async viewCart(guestToken?: string): Promise<{ cart: Cart; items: CartItemResponse[] } | null> {
+    if (!guestToken) {
+      return null;
+    }
+
     const cart = await cartRepository.findByGuestToken(guestToken);
 
     if (!cart) {
@@ -108,6 +113,16 @@ export class CartService {
     }
 
     return this.getCartWithItems(cart);
+  }
+
+  async getCartWithItemsByCustomerId(
+    customerId: number,
+  ): Promise<{ cart: Cart; items: CheckoutCartItem[] } | null> {
+    return cartRepository.getCartWithItemsByCustomerId(customerId);
+  }
+
+  async clearCartLines(cartId: number, manager: EntityManager): Promise<void> {
+    await cartRepository.clearCart(cartId, manager);
   }
 
   private async getCartByGuestTokenWithItem(
@@ -140,7 +155,6 @@ export class CartService {
 
   private async getCartWithItems(cart: Cart): Promise<{ cart: Cart; items: CartItemResponse[] }> {
     const items = await cartRepository.findCartItems(cart.cartId);
-
     return { cart, items };
   }
 }

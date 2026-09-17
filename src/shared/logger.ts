@@ -1,11 +1,15 @@
-export const logger = {
-  info: (...args: unknown[]): void => {
-    console.log('[info]', ...args);
-  },
-  warn: (...args: unknown[]): void => {
-    console.warn('[warn]', ...args);
-  },
-  error: (...args: unknown[]): void => {
-    console.error('[error]', ...args);
-  },
+import winston, { Logger, LoggerOptions } from 'winston';
+
+const loggerOptions: LoggerOptions = {
+  level: 'info',
+  format: winston.format.json(),
+  transports: [
+    new winston.transports.Console(),
+    new winston.transports.File({
+      filename: 'logs/error.log',
+      level: 'error'
+    }),
+  ],
 };
+
+export const logger: Logger = winston.createLogger(loggerOptions);

@@ -1,4 +1,4 @@
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { Cart, CartItem } from '../models';
 
@@ -10,6 +10,18 @@ export interface CartItemResponse {
   price: number;
   quantity: number;
   totalPrice: number;
+}
+
+export type CartItemType = CartItemResponse;
+
+export interface CheckoutCartItem {
+  itemId: number;
+  restaurantId: number;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  totalPrice: number;
+  isAvailable: boolean;
 }
 
 export class CartRepository {
@@ -72,8 +84,50 @@ export class CartRepository {
     }));
   }
 
-  async findCartById(cartId: number): Promise<Cart | null> {
-    return this.carts.findOne({ where: { cartId } });
+  async getCartWithItemsByCustomerId(
+    customerId: number,
+  ): Promise<{ cart: Cart; items: CheckoutCartItem[] } | null> {
+    const cart = await this.carts
+      .createQueryBuilder('cart')
+      .leftJoinAndSelect('cart.cartItems', 'cartItem')
+      .leftJoinAndSelect('cartItem.item', 'item')
+      .where('cart.customerId = :customerId', { customerId })
+      .orderBy('cartItem.cartItemId', 'ASC')
+      .getOne();
+
+    if (!cart) {
+      return null;
+    }
+
+    const items = this.toCheckoutItems(cart.cartItems ?? []);
+
+    if (!items.length) {
+      return null;
+    }
+
+    return { cart, items };
+  }
+
+  async clearCart(cartId: number, manager?: EntityManager): Promise<void> {
+    const cartItems = manager ? manager.getRepository(CartItem) : this.cartItems;
+
+    await cartItems.delete({ cartId });
+  }
+
+  private toCheckoutItems(cartItems: CartItem[]): CheckoutCartItem[] {
+    return cartItems.flatMap((cartItem) => {
+      return [
+        {
+          itemId: cartItem.itemId,
+          restaurantId: cartItem.restaurantId,
+          name: cartItem.item.name,
+          unitPrice: Number(cartItem.price),
+          quantity: cartItem.quantity,
+          totalPrice: Number(cartItem.totalPrice),
+          isAvailable: cartItem.item.isAvailable,
+        },
+      ];
+    });
   }
 }
 

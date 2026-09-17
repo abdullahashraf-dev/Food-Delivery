@@ -8,6 +8,8 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Address } from './address.entity';
+import { Cart } from './cart/cart.entity';
 import { Order } from './order.entity';
 import { Transaction } from './transaction.entity';
 import { User } from './user.entity';
@@ -29,6 +31,12 @@ export class Customer {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
   updatedAt: Date | null;
+
+  @OneToOne(() => Cart, (cart) => cart.customer)
+  cart: Cart | null;
+
+  @OneToMany(() => Address, (address) => address.customer)
+  addresses: Address[];
 
   @OneToMany(() => Order, (order) => order.customer)
   orders: Order[];

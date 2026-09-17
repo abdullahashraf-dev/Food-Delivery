@@ -14,4 +14,11 @@ export {
 } from './cart/guest-cart-headers.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';
+export { OrderDetailsParamsDto } from './order/order-details-params.dto';
+export {
+  OrderAddressSnapshotDto,
+  OrderDetailsResponseDto,
+  OrderItemResponseDto,
+} from './order/order-details.response.dto';
+export { PlaceOrderDto, CustomerIdOpenApiHeaders } from './order/place-order.dto';
 export { ErrorResponseDto, successResponse } from './shared/api-response.dto';
