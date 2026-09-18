@@ -13,7 +13,11 @@
     "migrate": "tsx ./node_modules/typeorm/cli.js migration:run -d src/database/data-source.ts",
     "migration:revert": "tsx ./node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts",
     "migration:show": "tsx ./node_modules/typeorm/cli.js migration:show -d src/database/data-source.ts",
-    "seed": "tsx src/database/seeds/run.ts"
+    "seed": "tsx src/database/seeds/run.ts",
+    "lint": "oxlint src",
+    "lint:arch": "node scripts/check-arch-types.cjs && depcruise \"src/**/*.ts\" --config .dependency-cruiser.cjs",
+    "typecheck": "tsc --noEmit",
+    "prepare": "husky"
   },
   "packageManager": "pnpm@10.30.2",
   "engines": {
@@ -42,12 +46,16 @@
     "@types/morgan": "^1.9.10",
     "@types/node": "^26.2.0",
     "@types/swagger-ui-express": "^4.1.8",
+    "dependency-cruiser": "^17.4.3",
+    "husky": "^9.1.7",
+    "oxlint": "^1.83.0",
     "tsx": "^4.23.12",
     "typescript": "^7.0.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "esbuild"
+      "esbuild",
+      "oxlint"
     ]
   }
 }

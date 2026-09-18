@@ -1,29 +1,38 @@
 import { randomUUID } from 'crypto';
-import { EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
 import { OrderAddressSnapshotDto, PlaceOrderDto } from '../dtos';
 import { OrderStatus, PaymentStatus, TransactionStatus } from '../enums';
-import { AppError, ORDER_ERRORS } from '../errors';
+import { AppError, CART_ERRORS, ORDER_ERRORS } from '../errors';
 import { Address, Cart, Order } from '../models';
-import { CheckoutCartItem, InsertOrderItemData, orderRepository } from '../repositories';
+import { orderRepository } from '../repositories/order.repository';
+import { CartItemResponse, CheckoutCartItem } from '../types/cart';
+import {
+  InsertOrderItemData,
+  ListRestaurantOrdersQuery,
+  ListRestaurantOrdersResult,
+  PlaceOrderPersistInput,
+} from '../types/order';
 import { addressService } from './address.service';
 import { cartService } from './cart.service';
 import { customerService } from './customer.service';
 import { paymentMethodService } from './payment-method.service';
 import { restaurantService } from './restaurant.service';
 
-interface PlaceOrderPersistInput {
-  customerId: number;
-  restaurantId: number;
-  addressId: number;
-  paymentMethodId: number;
-  cart: Cart;
-  addressSnapshot: OrderAddressSnapshotDto;
-  orderItems: InsertOrderItemData[];
-  serviceFees: string;
-  totalAmount: string;
-}
-
 export class OrderService {
+  async getSummary(guestToken: string): Promise<CartItemResponse[]> {
+    const result = await cartService.viewCart(guestToken);
+
+    if (!result) {
+      throw AppError.notFound(CART_ERRORS.CART_NOT_FOUND);
+    }
+
+    if (result.items.length === 0) {
+      throw AppError.unprocessable(ORDER_ERRORS.CART_EMPTY);
+    }
+
+    return result.items;
+  }
+
   async placeOrder(
     customerId: number,
     input: PlaceOrderDto,
@@ -60,6 +69,28 @@ export class OrderService {
     await customerService.getById(customerId);
 
     return this.getOrderByIdAndCustomerId(customerId, orderId);
+  }
+
+  async listForRestaurant(
+    restaurantId: number,
+    query: ListRestaurantOrdersQuery,
+  ): Promise<ListRestaurantOrdersResult> {
+    await restaurantService.getById(restaurantId);
+
+    const { rows, total } = await orderRepository.findByRestaurantId({
+      restaurantId,
+      status: query.status,
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    });
+
+    return {
+      restaurantId,
+      orders: rows,
+      page: query.page,
+      limit: query.limit,
+      total,
+    };
   }
 
   private async getOrderByIdAndCustomerId(customerId: number, orderId: number): Promise<Order> {

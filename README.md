@@ -39,6 +39,7 @@ src/
   routes/
   services/
   shared/
+  types/              Module types and interfaces (not in repositories or services)
 ```
 
 ## Setup
@@ -78,7 +79,14 @@ pnpm migration:run      # apply pending migrations
 pnpm migration:revert   # revert last migration
 pnpm migration:show     # list migration status
 pnpm seed               # upsert roles, customer, restaurants, menu items
+pnpm lint               # oxlint
+pnpm lint:arch          # layer boundaries + types must live in src/types/<module>
+pnpm typecheck          # tsc --noEmit
 ```
+
+Pre-commit (Husky) runs `pnpm lint`, `pnpm lint:arch`, and `pnpm typecheck`. After `pnpm install` on a clone, the hook is installed automatically.
+
+`pnpm lint:arch` fails if a service talks to TypeORM/`AppDataSource`, imports another module’s repository, a controller/route skips down to the database, or a named type/interface is declared in a repository or service.
 
 Seed is idempotent. It creates:
 
@@ -124,7 +132,7 @@ The process **exits on startup** if `.env` is missing or invalid. JWT secrets ar
 
 ## Use cases
 
-Cart and order flows. Diagrams are Mermaid and render on GitHub.
+Guest cart, order, checkout quote, and restaurant order history flows. Diagrams are Mermaid and render on GitHub.
 
 - [Use cases](src/docs/use-cases/README.md)
 
@@ -136,7 +144,9 @@ Cart and order flows. Diagrams are Mermaid and render on GitHub.
 - [Delete item](src/docs/use-cases/cart/delete-item/delete-item-flowchart.md) · [sequence](src/docs/use-cases/cart/delete-item/delete-item-sequence-diagram.md)
 - [Clear cart](src/docs/use-cases/cart/clear-cart/clear-cart-flowchart.md) · [sequence](src/docs/use-cases/cart/clear-cart/clear-cart-sequence-diagram.md)
 
-**Order** (`x-customer-id`)
+**Order**
 
-- [Place order](src/docs/use-cases/order/place-order/place-order-flowchart.md) · [sequence](src/docs/use-cases/order/place-order/place-order-sequence-diagram.md) — `POST /orders`
-- [Order details](src/docs/use-cases/order/order-details/order-details-flowchart.md) · [sequence](src/docs/use-cases/order/order-details/order-details-sequence-diagram.md) — `GET /orders/:orderId`
+- [Order summary](src/docs/use-cases/order/summary/order-summary-flowchart.md) · [sequence](src/docs/use-cases/order/summary/order-summary-sequence-diagram.md) — `GET /orders/summary` (`x-guest-cart-token`)
+- [Place order](src/docs/use-cases/order/place-order/place-order-flowchart.md) · [sequence](src/docs/use-cases/order/place-order/place-order-sequence-diagram.md) — `POST /orders` (`x-customer-id`)
+- [Order details](src/docs/use-cases/order/order-details/order-details-flowchart.md) · [sequence](src/docs/use-cases/order/order-details/order-details-sequence-diagram.md) — `GET /orders/:orderId` (`x-customer-id`)
+- [Restaurant order history](src/docs/use-cases/order/restaurant-history/restaurant-order-history-flowchart.md) · [sequence](src/docs/use-cases/order/restaurant-history/restaurant-order-history-sequence-diagram.md) — `GET /restaurants/:restaurantId/orders`

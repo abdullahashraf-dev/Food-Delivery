@@ -1,15 +1,22 @@
 import { Request, RequestHandler, Response } from 'express';
-import { StatusCodes } from 'http-status-codes';
+import { HttpStatus } from '../enums';
 import { asyncHandler } from '../middlewares';
-import { toOrderDetailsResponse } from '../mappers';
+import { toOrderDetailsResponse, toOrderSummary, toRestaurantOrderHistory } from '../mappers';
 import { orderService } from '../services';
 import { ok } from '../shared';
 
 export class OrderController {
+  public getSummary: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { headers } = req.validated!;
+    const items = await orderService.getSummary(headers.guestToken);
+
+    res.status(HttpStatus.OK).json(ok(toOrderSummary(items)));
+  });
+
   public placeOrder: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { order, items } = await orderService.placeOrder(req.customerId!, req.validated!.body);
 
-    res.status(StatusCodes.CREATED).json(ok(toOrderDetailsResponse(order, items), 'Order placed'));
+    res.status(HttpStatus.CREATED).json(ok(toOrderDetailsResponse(order, items), 'Order placed'));
   });
 
   public getOrderDetails: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
@@ -19,8 +26,15 @@ export class OrderController {
     );
 
     res
-      .status(StatusCodes.OK)
+      .status(HttpStatus.OK)
       .json(ok(toOrderDetailsResponse(order, order.orderItems ?? []), 'Order details'));
+  });
+
+  public listOrders: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, query } = req.validated!;
+    const history = await orderService.listForRestaurant(params.restaurantId, query);
+
+    res.status(HttpStatus.OK).json(ok(toRestaurantOrderHistory(history)));
   });
 }
 

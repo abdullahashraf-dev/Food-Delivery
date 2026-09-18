@@ -1,10 +1,10 @@
 # Use cases
 
-Cart and order flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Guest cart, checkout, order, and restaurant order history flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
-Guest carts are keyed by `x-guest-cart-token`. A missing token creates a new guest session on add-item; other endpoints return an empty cart or operate on the existing token.
+Guest carts are keyed by `x-guest-cart-token`. A missing token creates a new guest session on add-item. View cart and delete item require a valid token; a missing cart or item returns 404.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
@@ -83,22 +83,20 @@ sequenceDiagram
 
 ### View cart
 
-`GET /cart` — return the current cart, or an empty cart when the token is missing or unknown.
+`GET /cart` — return the guest cart; **400** if the token is missing or invalid, **404** if no cart exists for that token.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    Start([GET /cart]) --> CheckToken{Header 'x-guest-cart-token' present?}
-    CheckToken -- No --> EmptyCart[Return default empty cart response]
-    CheckToken -- Yes --> LoadCart[(Fetch Cart by guestToken)]
+    Start([GET /cart]) --> ValidateToken{Valid x-guest-cart-token?}
+    ValidateToken -- No --> Res400[Return 400 Bad Request]
+    ValidateToken -- Yes --> LoadCart[(Fetch cart by guestToken)]
 
-    LoadCart --> CartFound{Cart exists in store?}
-    CartFound -- No --> EmptyCart
-    CartFound -- Yes --> ComputeTotals[Compute estimated subtotal]
-
-    ComputeTotals --> Res200([Return 200 OK + Cart Breakdown])
-    EmptyCart --> Res200
+    LoadCart --> CartFound{Cart exists?}
+    CartFound -- No --> Res404[Return 404 Cart not found]
+    CartFound -- Yes --> BuildResponse[Load lines + compute subtotal]
+    BuildResponse --> Res200([Return 200 OK + CartResponseDto])
 ```
 
 #### Sequence
@@ -109,24 +107,28 @@ sequenceDiagram
     actor Client as Guest User
     participant API as Cart Controller
     participant Service as Cart Service
-    participant Store as Cart Store (Redis/DB)
+    participant Store as Cart Repository
 
-    Client->>API: GET /cart<br/>[Header: x-guest-cart-token: "uuid"]
-    API->>Service: getCart(guestToken)
-    
-    alt guestToken missing
-        Service-->>API: { guestToken: null, items: [], subtotal: 0 }
-    else guestToken provided
-        Service->>Store: getCart(guestToken)
-        Store-->>Service: cartData (or null)
-        alt Cart is null
-            Service-->>API: { guestToken, restaurantId: null, items: [], subtotal: 0 }
-        else Cart exists
-            Service-->>API: { guestToken, restaurantId, items, subtotal }
+    Client->>API: GET /cart<br/>[Header: x-guest-cart-token]
+    API->>API: validateRequest guestToken middleware
+
+    alt guestToken missing or invalid
+        API-->>Client: 400 Bad Request
+    else guestToken valid
+        API->>Service: viewCart(guestToken)
+        Service->>Store: findByGuestToken(guestToken)
+        Store-->>Service: cart or null
+
+        alt cart is null
+            Service-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else cart exists
+            Service->>Store: findCartItems(cartId)
+            Store-->>Service: lines
+            Service-->>API: cart + lines
+            API-->>Client: 200 OK { cart }
         end
     end
-
-    API-->>Client: 200 OK { cart }
 ```
 
 ---
@@ -199,13 +201,17 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["DELETE /cart/items/:itemId"]) --> LoadCart[(Fetch Cart by guestToken)]
-    LoadCart --> CheckItem{Item exists in cart.items?}
-    CheckItem -- No --> Res404[Return 404 Item Not Found]
-    CheckItem -- Yes --> RemoveItem[Filter out itemId from cart.items]
+    Start(["DELETE /cart/items/:itemId"]) --> ValidateInput{Valid guestToken + itemId?}
+    ValidateInput -- No --> Res400[Return 400 Bad Request]
+    ValidateInput -- Yes --> LoadCartItem[(One query: cart by token + line by itemId)]
 
-    RemoveItem --> PersistCart[(Save Cart & Refresh TTL)]
-    PersistCart --> Res200([Return 200 OK + Updated Cart])
+    LoadCartItem --> CartFound{Cart exists for this token?}
+    CartFound -- No --> Res404Cart[Return 404 Cart not found]
+    CartFound -- Yes --> ItemFound{Item in this cart?}
+    ItemFound -- No --> Res404Item[Return 404 Item not in cart]
+    ItemFound -- Yes --> RemoveLine[removeLine]
+    RemoveLine --> BuildResponse[buildCartResponse]
+    BuildResponse --> Res200([Return 200 OK + Updated Cart])
 ```
 
 #### Sequence
@@ -216,22 +222,32 @@ sequenceDiagram
     actor Client as Guest User
     participant API as Cart Controller
     participant Service as Cart Service
-    participant Store as Cart Store (Redis/DB)
+    participant Store as Cart Repository
 
-    Client->>API: DELETE /cart/items/item123<br/>[Header: x-guest-cart-token: "uuid"]
-    API->>Service: removeItem(guestToken, itemId)
-    Service->>Store: getCart(guestToken)
-    Store-->>Service: cartData
+    Client->>API: DELETE /cart/items/:itemId<br/>[Header: x-guest-cart-token]
+    API->>API: validateRequest params.itemId + headers.guestToken
 
-    alt Item not found in cart
-        Service-->>API: 404 Not Found
-        API-->>Client: 404 Not Found ("Item not found in cart")
-    else Item exists
-        Service->>Service: Filter out itemId from cart.items
-        Service->>Store: setCart(guestToken, cartData, TTL=7days)
-        Store-->>Service: OK
-        Service-->>API: updatedCart
-        API-->>Client: 200 OK { cart: updatedCart }
+    alt invalid itemId or guestToken
+        API-->>Client: 400 Bad Request
+    else valid input
+        API->>Service: removeItem(guestToken, itemId)
+        Service->>Store: getCart + getCartItem in one query
+        Store-->>Service: cart + cartItem or missing
+
+        alt cart not found
+            Service-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else item not in cart
+            Service-->>API: 404 Item not in cart
+            API-->>Client: 404 Item not in cart
+        else item exists
+            Service->>Store: removeLine
+            Store-->>Service: OK
+            Service->>Store: findCartItems
+            Store-->>Service: lines
+            Service-->>API: cart + lines
+            API-->>Client: 200 OK { cart }
+        end
     end
 ```
 
@@ -277,12 +293,82 @@ sequenceDiagram
 
 ## Order
 
-Orders use `x-customer-id`. Place order loads the cart by `customerId`, not `x-guest-cart-token`. Order details returns one order that belongs to that customer.
+Guest checkout uses `x-guest-cart-token` for the order summary quote. Place order and order details use `x-customer-id`. Place order loads the cart by `customerId`, not `x-guest-cart-token`. Order details returns one order that belongs to that customer.
+
+Order summary is a read-only checkout quote from the guest cart. It does not create an `order` row. A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
+
+Restaurant order history lists persisted orders for one restaurant. An unknown restaurant is **404**. An empty history is **200** with `orders: []`.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
+| [Order summary](#order-summary) | `GET /orders/summary` | [flowchart](./order/summary/order-summary-flowchart.md) | [sequence](./order/summary/order-summary-sequence-diagram.md) |
 | [Place order](#place-order) | `POST /orders` | [flowchart](./order/place-order/place-order-flowchart.md) | [sequence](./order/place-order/place-order-sequence-diagram.md) |
 | [Order details](#order-details) | `GET /orders/:orderId` | [flowchart](./order/order-details/order-details-flowchart.md) | [sequence](./order/order-details/order-details-sequence-diagram.md) |
+| [Restaurant order history](#restaurant-order-history) | `GET /restaurants/:restaurantId/orders` | [flowchart](./order/restaurant-history/restaurant-order-history-flowchart.md) | [sequence](./order/restaurant-history/restaurant-order-history-sequence-diagram.md) |
+
+---
+
+### Order summary
+
+`GET /orders/summary` — quote the guest cart with subtotal, service fees, and total. **Does not persist an order.** A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([GET /orders/summary]) --> ValidateToken{Valid x-guest-cart-token?}
+    ValidateToken -- No --> Res400[Return 400 Bad Request]
+    ValidateToken -- Yes --> LoadCart[(Fetch cart by guestToken)]
+
+    LoadCart --> CartFound{Cart exists?}
+    CartFound -- No --> Res404[Return 404 Cart not found]
+    CartFound -- Yes --> HasItems{Cart has items?}
+    HasItems -- No --> Res422[Return 422 Cart is empty]
+    HasItems -- Yes --> BuildQuote[Map lines + subtotal + serviceFees + totalAmount]
+    BuildQuote --> Res200([Return 200 OK + OrderSummaryResponseDto])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Guest User
+    participant API as Order Controller
+    participant Orders as Order Service
+    participant Cart as Cart Service
+    participant Store as Cart Repository
+
+    Client->>API: GET /orders/summary<br/>[Header: x-guest-cart-token]
+    API->>API: validateRequest guestToken middleware
+
+    alt guestToken missing or invalid
+        API-->>Client: 400 Bad Request
+    else guestToken valid
+        API->>Orders: getSummary(guestToken)
+        Orders->>Cart: viewCart(guestToken)
+        Cart->>Store: findByGuestToken(guestToken)
+        Store-->>Cart: cart or null
+
+        alt cart is null
+            Cart-->>Orders: 404 Cart not found
+            Orders-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else cart exists
+            Cart->>Store: findCartItems(cartId)
+            Store-->>Cart: lines
+            Cart-->>Orders: cart + lines
+
+            alt lines are empty
+                Orders-->>API: 422 Cart is empty
+                API-->>Client: 422 Cart is empty
+            else cart has items
+                Orders-->>API: cart + lines
+                API-->>Client: 200 OK { restaurantId, items, subtotal, serviceFees, totalAmount }
+            end
+        end
+    end
+```
 
 ---
 
@@ -440,6 +526,58 @@ sequenceDiagram
             DB-->>API: Return complete order details
             API->>API: Build order details DTO
             API-->>Customer: Return order details
+        end
+    end
+```
+
+---
+
+### Restaurant order history
+
+`GET /restaurants/:restaurantId/orders` — paginated orders for one restaurant, newest first. Optional `status`, `page`, and `limit`. Unknown restaurant is **404**. Empty history is **200** with `orders: []`.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/orders"]) --> Validate{Valid restaurantId and query?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadRestaurant[(Load restaurant)]
+    LoadRestaurant --> Exists{Restaurant exists?}
+    Exists -- No --> Res404[404 Restaurant not found]
+    Exists -- Yes --> LoadOrders[(Orders by restaurantId newest first)]
+    LoadOrders --> Res200(["200 paginated history"])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Orders as Order Service
+    participant Restaurants as Restaurant Repository
+    participant Store as Order Repository
+
+    Client->>API: GET /restaurants/:restaurantId/orders?status&page&limit
+    API->>API: validateRequest params + query
+
+    alt invalid restaurantId or query
+        API-->>Client: 400 Bad Request
+    else valid input
+        API->>Orders: listForRestaurant(restaurantId, query)
+        Orders->>Restaurants: findById(restaurantId)
+        Restaurants-->>Orders: restaurant or null
+
+        alt restaurant is null
+            Orders-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else restaurant exists
+            Orders->>Store: findByRestaurantId(restaurantId, status, page, limit)
+            Store-->>Orders: rows + total
+            Orders-->>API: paginated history
+            API-->>Client: 200 OK { restaurantId, orders, page, limit, total }
         end
     end
 ```

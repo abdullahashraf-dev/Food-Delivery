@@ -1,6 +1,6 @@
 import '../../docs/extend-zod';
 import { z } from 'zod';
-import { OrderStatus, PaymentStatus, TransactionStatus } from '../../enums';
+import { OrderStatus, PaymentStatus } from '../../enums';
 
 const orderStatusValues = [
   OrderStatus.PENDING,
@@ -16,17 +16,6 @@ const paymentStatusValues = [
   PaymentStatus.PAID,
   PaymentStatus.FAILED,
   PaymentStatus.REFUNDED,
-] as const;
-
-const transactionStatusValues = [
-  TransactionStatus.INITIATED,
-  TransactionStatus.PENDING,
-  TransactionStatus.PAID,
-  TransactionStatus.FAILED,
-  TransactionStatus.CANCELLED,
-  TransactionStatus.REFUNDED,
-  TransactionStatus.PARTIALLY_REFUNDED,
-  TransactionStatus.EXPIRED,
 ] as const;
 
 export const OrderAddressSnapshotDto = z

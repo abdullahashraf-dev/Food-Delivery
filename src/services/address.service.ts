@@ -1,6 +1,6 @@
 import { ADDRESS_ERRORS, AppError } from '../errors';
 import { Address } from '../models';
-import { addressRepository } from '../repositories';
+import { addressRepository } from '../repositories/address.repository';
 
 export class AddressService {
   async getById(customerId: number, addressId: number): Promise<Address> {

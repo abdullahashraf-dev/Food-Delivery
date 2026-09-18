@@ -34,9 +34,9 @@ registry.registerPath({
   path: '/cart',
   tags: ['Cart'],
   summary: 'View cart',
-  description: 'Returns the guest cart, or an empty cart when no token is sent.',
+  description: 'Returns the guest cart for the given token. Missing or unknown carts return 404.',
   request: {
-    headers: OptionalGuestCartTokenOpenApiHeaders,
+    headers: GuestCartTokenOpenApiHeaders,
   },
   responses: {
     200: {
@@ -44,7 +44,11 @@ registry.registerPath({
       content: { 'application/json': { schema: successResponse(CartResponseDto) } },
     },
     400: {
-      description: 'Invalid guest token',
+      description: 'Missing or invalid guest token',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Cart not found',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
   },
@@ -52,7 +56,7 @@ registry.registerPath({
 
 cartRoutes.get(
   '/',
-  validateRequest({ headers: OptionalGuestCartHeadersDto }, mapOptionalGuestToken),
+  validateRequest({ headers: GuestCartHeadersDto }, mapGuestToken),
   cartController.viewCart,
 );
 

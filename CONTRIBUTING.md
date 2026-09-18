@@ -63,6 +63,16 @@ fix(cart): return 404 when line item is not in cart
 docs(cart): add delete-item sequence diagram
 ```
 
+Husky runs `pnpm lint` (oxlint), `pnpm lint:arch` (architecture cop), and `pnpm typecheck` before each commit. Fix failures before committing; do not skip the hook.
+
+Layer rules live in `.dependency-cruiser.cjs` plus `scripts/check-arch-types.cjs`:
+
+- `routes → controllers → services → repositories → models`
+- Only repositories touch the database
+- A service may import only its own `*.repository.ts` (not the repositories barrel)
+- Cross-module data goes through that module’s service
+- Named types and interfaces live in `src/types/<module>/`, not in a repository or service
+
 Do not commit `.env` or secrets. Use `.env.example` only.
 
 If you change the database schema, put the TypeORM **migration in the same PR** as the entity change. Do not rewrite a migration that already landed on `main`.
