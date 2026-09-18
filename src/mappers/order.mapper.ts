@@ -1,14 +1,21 @@
-import { OrderAddressSnapshotDto, OrderDetailsResponseDto } from '../dtos';
+import {
+  OrderAddressSnapshotDto,
+  OrderDetailsResponseDto,
+  OrderSummaryResponseDto,
+  RestaurantOrderHistoryItemDto,
+  RestaurantOrderHistoryResponseDto,
+} from '../dtos';
 import { OrderStatus, PaymentStatus } from '../enums';
 import { Order } from '../models';
+import { CartItemResponse } from '../types/cart';
+import { InsertOrderItemData, ListRestaurantOrdersResult, OrderListRow } from '../types/order';
+import { toCartItemResponse } from './cart.mapper';
 
-export interface OrderLineSnapshot {
-  itemId: number;
-  itemName: string;
-  quantity: number;
-  unitPrice: string;
-  totalPrice: string;
-}
+const round = (value: number): number => Math.round(value * 100) / 100;
+const SERVICE_FEES = 0;
+
+const toNumber = (value: string | null | undefined): number | null =>
+  value == null || value === '' ? null : round(Number(value));
 
 const toAddressSnapshot = (snapshot: Record<string, unknown>): OrderAddressSnapshotDto => ({
   addressId: Number(snapshot.addressId),
@@ -20,9 +27,44 @@ const toAddressSnapshot = (snapshot: Record<string, unknown>): OrderAddressSnaps
   floor: snapshot.floor == null ? null : String(snapshot.floor),
 });
 
+export const toOrderSummary = (lines: CartItemResponse[]): OrderSummaryResponseDto => {
+  const items = lines.map(toCartItemResponse);
+  const subtotal = round(items.reduce((sum, item) => sum + item.totalPrice, 0));
+  const serviceFees = SERVICE_FEES;
+
+  return {
+    restaurantId: lines[0].restaurantId,
+    items,
+    subtotal,
+    serviceFees,
+    totalAmount: round(subtotal + serviceFees),
+  };
+};
+
+const toRestaurantOrderHistoryItem = (order: OrderListRow): RestaurantOrderHistoryItemDto => ({
+  orderId: order.orderId,
+  status: order.status ?? null,
+  paymentStatus: order.paymentStatus ?? null,
+  totalAmount: toNumber(order.totalAmount),
+  serviceFees: toNumber(order.serviceFees) ?? 0,
+  itemCount: Number(order.itemCount ?? 0),
+  placedAt: order.placedAt ? order.placedAt.toISOString() : null,
+  createdAt: order.createdAt.toISOString(),
+});
+
+export const toRestaurantOrderHistory = (
+  input: ListRestaurantOrdersResult,
+): RestaurantOrderHistoryResponseDto => ({
+  restaurantId: input.restaurantId,
+  orders: input.orders.map(toRestaurantOrderHistoryItem),
+  page: input.page,
+  limit: input.limit,
+  total: input.total,
+});
+
 export const toOrderDetailsResponse = (
   order: Order,
-  items: OrderLineSnapshot[],
+  items: InsertOrderItemData[],
 ): OrderDetailsResponseDto => ({
   orderId: order.orderId,
   restaurantId: order.restaurantId,

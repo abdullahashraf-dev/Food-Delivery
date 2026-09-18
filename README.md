@@ -39,6 +39,7 @@ src/
   routes/
   services/
   shared/
+  types/              Module types and interfaces (not in repositories or services)
 ```
 
 ## Setup
@@ -78,7 +79,14 @@ pnpm migration:run      # apply pending migrations
 pnpm migration:revert   # revert last migration
 pnpm migration:show     # list migration status
 pnpm seed               # upsert roles, customer, restaurants, menu items
+pnpm lint               # oxlint
+pnpm lint:arch          # layer boundaries + types must live in src/types/<module>
+pnpm typecheck          # tsc --noEmit
 ```
+
+Pre-commit (Husky) runs `pnpm lint`, `pnpm lint:arch`, and `pnpm typecheck`. After `pnpm install` on a clone, the hook is installed automatically.
+
+`pnpm lint:arch` fails if a service talks to TypeORM/`AppDataSource`, imports another module’s repository, a controller/route skips down to the database, or a named type/interface is declared in a repository or service.
 
 Seed is idempotent. It creates:
 

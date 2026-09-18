@@ -1,0 +1,123 @@
+/** @type {import('dependency-cruiser').IConfiguration} */
+module.exports = {
+  forbidden: [
+    {
+      name: 'no-circular',
+      comment: 'Circular imports hide layer violations and make changes unsafe.',
+      severity: 'error',
+      from: { pathNot: '^src/models' },
+      to: { circular: true, pathNot: '^src/models' },
+    },
+    {
+      name: 'controllers-stay-thin',
+      comment:
+        'Controllers call one service and return a response. They do not touch the database, repositories, or entities.',
+      severity: 'error',
+      from: { path: '^src/controllers' },
+      to: { path: '^src/(repositories|database|models)' },
+    },
+    {
+      name: 'routes-only-wire-http',
+      comment: 'Routes wire middleware and controllers. They do not call services or the database.',
+      severity: 'error',
+      from: { path: '^src/routes' },
+      to: { path: '^src/(services|repositories|database|models)' },
+    },
+    {
+      name: 'middlewares-no-data-access',
+      comment: 'Middleware validates or authenticates. It does not import repositories or the database.',
+      severity: 'error',
+      from: { path: '^src/middlewares' },
+      to: { path: '^src/(repositories|database|models|services)' },
+    },
+    {
+      name: 'mappers-no-data-access',
+      comment:
+        'Mappers format data. They read src/types/<module>, not repositories, services, or the database.',
+      severity: 'error',
+      from: { path: '^src/mappers' },
+      to: { path: '^src/(database|services|controllers|routes|repositories)' },
+    },
+    {
+      name: 'no-orm-outside-repositories',
+      comment:
+        'Only repositories talk to TypeORM at runtime. Other layers may import type-only EntityManager or entity types.',
+      severity: 'error',
+      from: { path: '^src/(controllers|services|routes|mappers|middlewares|types)' },
+      to: {
+        path: 'node_modules/typeorm',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
+      name: 'no-database-outside-repositories',
+      comment: 'AppDataSource and query runners live in repositories (and database bootstrap).',
+      severity: 'error',
+      from: { path: '^src/(controllers|services|routes|mappers|middlewares|types)' },
+      to: { path: '^src/database' },
+    },
+    {
+      name: 'services-own-repository-only',
+      comment:
+        'A service uses only its own module repository file. Cross-module data goes through that module’s service. Do not import the repositories barrel. Shared shapes live in src/types/<module>.',
+      severity: 'error',
+      from: { path: '^src/services/([^/]+)\\.service\\.ts$' },
+      to: {
+        path: '^src/repositories',
+        pathNot: '^src/repositories/$1\\.repository\\.ts$',
+      },
+    },
+    {
+      name: 'repositories-own-types-only',
+      comment: 'A repository may import only its own module types from src/types/<module>.',
+      severity: 'error',
+      from: { path: '^src/repositories/([^/]+)\\.repository\\.ts$' },
+      to: {
+        path: '^src/types',
+        pathNot: '^src/types/$1(?:/|$)',
+      },
+    },
+    {
+      name: 'types-stay-pure',
+      comment:
+        'Module types do not import repositories, services, controllers, routes, mappers, or middleware.',
+      severity: 'error',
+      from: { path: '^src/types' },
+      to: { path: '^src/(repositories|services|controllers|routes|mappers|middlewares)' },
+    },
+    {
+      name: 'services-do-not-skip-layers',
+      comment: 'Services do not import controllers, routes, or middleware.',
+      severity: 'error',
+      from: { path: '^src/services' },
+      to: { path: '^src/(controllers|routes|middlewares)' },
+    },
+    {
+      name: 'repositories-do-not-import-upward',
+      comment: 'Repositories do not import services, controllers, routes, mappers, or middleware.',
+      severity: 'error',
+      from: { path: '^src/repositories' },
+      to: { path: '^src/(services|controllers|routes|mappers|middlewares)' },
+    },
+  ],
+  options: {
+    doNotFollow: {
+      path: 'node_modules',
+    },
+    includeOnly: '^(src|node_modules/typeorm)',
+    tsPreCompilationDeps: true,
+    tsConfig: {
+      fileName: 'tsconfig.json',
+    },
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'require', 'node', 'default'],
+      extensions: ['.ts', '.js', '.d.ts'],
+    },
+    reporterOptions: {
+      text: {
+        highlightFocused: true,
+      },
+    },
+  },
+};

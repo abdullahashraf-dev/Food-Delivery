@@ -1,39 +1,20 @@
-import { EntityManager } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
-import { OrderStatus, PaymentStatus, TransactionStatus } from '../enums';
+import { OrderStatus } from '../enums';
 import { Order, OrderItem, OrderTracking, Transaction } from '../models';
-
-export interface InsertOrderData {
-  customerId: number;
-  restaurantId: number;
-  addressId: number;
-  paymentMethodId: number;
-  status: OrderStatus;
-  paymentStatus: PaymentStatus;
-  deliveryAddressSnapshot: Record<string, unknown>;
-  serviceFees: string;
-  totalAmount: string;
-  placedAt: Date;
-}
-
-export interface InsertOrderItemData {
-  itemId: number;
-  itemName: string;
-  quantity: number;
-  unitPrice: string;
-  totalPrice: string;
-}
-
-export interface InsertPaymentTransactionData {
-  customerId: number;
-  paymentMethodId: number;
-  orderId: number;
-  amount: string;
-  idempotencyKey: string;
-  status: TransactionStatus;
-}
+import {
+  FindRestaurantOrdersInput,
+  FindRestaurantOrdersResult,
+  InsertOrderData,
+  InsertOrderItemData,
+  InsertPaymentTransactionData,
+} from '../types/order';
 
 export class OrderRepository {
+  private get orders(): Repository<Order> {
+    return AppDataSource.getRepository(Order);
+  }
+
   async runInTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
     return AppDataSource.manager.transaction(work);
   }
@@ -92,7 +73,7 @@ export class OrderRepository {
   }
 
   async getOrderByIdAndCustomerId(orderId: number, customerId: number): Promise<Order | null> {
-    return AppDataSource.getRepository(Order)
+    return this.orders
       .createQueryBuilder('order')
       .leftJoinAndSelect('order.orderItems', 'orderItem')
       .where('order.orderId = :orderId', { orderId })
@@ -100,107 +81,50 @@ export class OrderRepository {
       .orderBy('orderItem.orderItemId', 'ASC')
       .getOne();
   }
-import { EntityManager } from 'typeorm';
-import { AppDataSource } from '../database/data-source';
-import { OrderStatus, PaymentStatus, TransactionStatus } from '../enums';
-import { Order, OrderItem, OrderTracking, Transaction } from '../models';
 
-export interface InsertOrderData {
-  customerId: number;
-  restaurantId: number;
-  addressId: number;
-  paymentMethodId: number;
-  status: OrderStatus;
-  paymentStatus: PaymentStatus;
-  deliveryAddressSnapshot: Record<string, unknown>;
-  serviceFees: string;
-  totalAmount: string;
-  placedAt: Date;
-}
+  async findByRestaurantId(input: FindRestaurantOrdersInput): Promise<FindRestaurantOrdersResult> {
+    const qb = this.orders
+      .createQueryBuilder('order')
+      .where('order.restaurantId = :restaurantId', { restaurantId: input.restaurantId });
 
-export interface InsertOrderItemData {
-  itemId: number;
-  itemName: string;
-  quantity: number;
-  unitPrice: string;
-  totalPrice: string;
-}
+    if (input.status) {
+      qb.andWhere('order.status = :status', { status: input.status });
+    }
 
-export interface InsertPaymentTransactionData {
-  customerId: number;
-  paymentMethodId: number;
-  orderId: number;
-  amount: string;
-  idempotencyKey: string;
-  status: TransactionStatus;
-}
+    qb.orderBy('COALESCE("order"."placed_at", "order"."created_at")', 'DESC')
+      .addOrderBy('"order"."created_at"', 'DESC')
+      .skip(input.skip)
+      .take(input.take);
 
-export class OrderRepository {
-  async runInTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
-    return AppDataSource.manager.transaction(work);
-  }
+    const [orders, total] = await qb.getManyAndCount();
 
-  async insertOrder(data: InsertOrderData, manager: EntityManager): Promise<Order> {
-    const orders = manager.getRepository(Order);
+    if (orders.length === 0) {
+      return { rows: [], total };
+    }
 
-    return orders.save(orders.create(data));
-  }
+    const counts = await this.orders
+      .createQueryBuilder('order')
+      .select('order.orderId', 'orderId')
+      .addSelect('COUNT(orderItem.orderItemId)', 'itemCount')
+      .leftJoin('order.orderItems', 'orderItem')
+      .where('order.orderId IN (:...orderIds)', {
+        orderIds: orders.map((order) => order.orderId),
+      })
+      .groupBy('order.orderId')
+      .getRawMany<{ orderId: string; itemCount: string }>();
 
-  async insertOrderItems(
-    orderId: number,
-    items: InsertOrderItemData[],
-    manager: EntityManager,
-  ): Promise<void> {
-    const orderItems = manager.getRepository(OrderItem);
+    const itemCountByOrderId = new Map(
+      counts.map((row) => [Number(row.orderId), Number(row.itemCount)]),
+    );
 
-    await orderItems.save(
-      items.map((item) =>
-        orderItems.create({
-          orderId,
-          itemId: item.itemId,
-          itemName: item.itemName,
-          quantity: item.quantity,
-          unitPrice: item.unitPrice,
-          totalPrice: item.totalPrice,
+    return {
+      rows: orders.map((order) =>
+        Object.assign(order, {
+          itemCount: itemCountByOrderId.get(order.orderId) ?? 0,
         }),
       ),
-    );
-  }
-
-  async insertTrackingOrder(
-    orderId: number,
-    status: OrderStatus,
-    date: Date,
-    manager: EntityManager,
-  ): Promise<void> {
-    const trackings = manager.getRepository(OrderTracking);
-
-    await trackings.save(
-      trackings.create({
-        orderId,
-        status,
-        orderTrackingDate: date,
-      }),
-    );
-  }
-
-  async insertPaymentTransaction(
-    data: InsertPaymentTransactionData,
-    manager: EntityManager,
-  ): Promise<void> {
-    const transactions = manager.getRepository(Transaction);
-
-    await transactions.save(transactions.create(data));
-  }
-
-  async getOrderByIdAndCustomerId(orderId: number, customerId: number): Promise<Order | null> {
-    return AppDataSource.getRepository(Order)
-      .createQueryBuilder('order')
-      .leftJoinAndSelect('order.orderItems', 'orderItem')
-      .where('order.orderId = :orderId', { orderId })
-      .andWhere('order.customerId = :customerId', { customerId })
-      .orderBy('orderItem.orderItemId', 'ASC')
-      .getOne();
+      total,
+    };
   }
 }
 

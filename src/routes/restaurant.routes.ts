@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { restaurantController } from '../controllers';
+import { orderController } from '../controllers';
 import { registry } from '../docs/registry';
 import {
   ErrorResponseDto,
@@ -45,7 +45,7 @@ restaurantRoutes.get(
     params: RestaurantIdParamsDto,
     query: RestaurantOrderHistoryQueryDto,
   }),
-  restaurantController.listOrders,
+  orderController.listOrders,
 );
 
 export { restaurantRoutes };

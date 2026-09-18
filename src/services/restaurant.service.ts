@@ -1,8 +1,18 @@
 import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Restaurant } from '../models';
-import { restaurantRepository } from '../repositories';
+import { restaurantRepository } from '../repositories/restaurant.repository';
 
 export class RestaurantService {
+  async getById(restaurantId: number): Promise<Restaurant> {
+    const restaurant = await restaurantRepository.findById(restaurantId);
+
+    if (!restaurant) {
+      throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
+    }
+
+    return restaurant;
+  }
+
   async getActiveById(restaurantId: number): Promise<Restaurant> {
     const restaurant = await restaurantRepository.getActiveById(restaurantId);
 

@@ -1,6 +1,6 @@
 import { AppError, AUTH_ERRORS } from '../errors';
 import { Customer } from '../models';
-import { customerRepository } from '../repositories';
+import { customerRepository } from '../repositories/customer.repository';
 
 export class CustomerService {
   async getById(customerId: number): Promise<Customer> {
