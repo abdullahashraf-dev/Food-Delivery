@@ -1,6 +1,5 @@
 # Use cases
 
-Guest cart and checkout flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 Cart and order flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
@@ -294,33 +293,20 @@ sequenceDiagram
 
 ## Order
 
-Order summary is a read-only checkout quote from the guest cart. It does not create an `order` row. A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
-
-Restaurant order history lists persisted orders for one restaurant. An unknown restaurant is **404**. An empty history is **200** with `orders: []`.
+Guest checkout uses `x-guest-cart-token` for the order summary quote. Place order and order details use `x-customer-id`. Restaurant order history lists persisted orders for one restaurant.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
 | [Order summary](#order-summary) | `GET /orders/summary` | [flowchart](./order/summary/order-summary-flowchart.md) | [sequence](./order/summary/order-summary-sequence-diagram.md) |
+| [Place order](#place-order) | `POST /orders` | [flowchart](./order/place-order/place-order-flowchart.md) | [sequence](./order/place-order/place-order-sequence-diagram.md) |
+| [Order details](#order-details) | `GET /orders/:orderId` | [flowchart](./order/order-details/order-details-flowchart.md) | [sequence](./order/order-details/order-details-sequence-diagram.md) |
 | [Restaurant order history](#restaurant-order-history) | `GET /restaurants/:restaurantId/orders` | [flowchart](./order/restaurant-history/restaurant-order-history-flowchart.md) | [sequence](./order/restaurant-history/restaurant-order-history-sequence-diagram.md) |
 
 ---
 
 ### Order summary
 
-`GET /orders/summary` — quote the guest cart with subtotal, service fees, and total. **Does not persist an order.**
-Orders are placed with `x-customer-id`. The cart is loaded by `customerId`, not `x-guest-cart-token`.
-Orders use `x-customer-id`. Place order loads the cart by `customerId`, not `x-guest-cart-token`. Order details returns one order that belongs to that customer.
-
-| Use case | Endpoint | Flowchart | Sequence |
-|---|---|---|---|
-| [Place order](#place-order) | `POST /orders` | [flowchart](./order/place-order/place-order-flowchart.md) | [sequence](./order/place-order/place-order-sequence-diagram.md) |
-| [Order details](#order-details) | `GET /orders/:orderId` | [flowchart](./order/order-details/order-details-flowchart.md) | [sequence](./order/order-details/order-details-sequence-diagram.md) |
-
----
-
-### Place order
-
-`POST /orders` — authenticate the customer, load their cart, reject mixed-restaurant or inactive-restaurant carts and unavailable items, validate address, then persist the order and clear cart lines in one transaction.
+`GET /orders/summary` — quote the guest cart with subtotal, service fees, and total. **Does not persist an order.** A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
 
 #### Flowchart
 
@@ -336,38 +322,6 @@ flowchart TD
     HasItems -- No --> Res422[Return 422 Cart is empty]
     HasItems -- Yes --> BuildQuote[Map lines + subtotal + serviceFees + totalAmount]
     BuildQuote --> Res200([Return 200 OK + OrderSummaryResponseDto])
-    A[Customer submits order] --> B{User authenticated?}
-
-    B -- No --> C[Return authentication error]
-    B -- Yes --> D[Load cart]
-
-    D --> E{Cart has items?}
-    E -- No --> F[Return empty cart error]
-    E -- Yes --> G{Items belong to same restaurant?}
-
-    G -- No --> H[Return restaurant validation error]
-    G -- Yes --> RA{Restaurant is active?}
-
-    RA -- No --> RB[Return restaurant not found error]
-    RA -- Yes --> I[Validate item availability]
-
-    I --> J{All items available?}
-    J -- No --> K[Return unavailable item error]
-    J -- Yes --> L[Validate delivery address]
-
-    L --> M{Address valid?}
-    M -- No --> N[Return address error]
-    M -- Yes --> O[Begin database transaction]
-
-    O --> P[Calculate order totals]
-    P --> Q[Create order with initial status]
-    Q --> R[Create order item snapshots]
-    R --> S[Create initial OrderTracking record]
-    S --> T[Create order Transaction record]
-    T --> U[Clear or convert cart]
-    U --> V[Commit database transaction]
-
-    V --> W[Return order details]
 ```
 
 #### Sequence
@@ -407,6 +361,59 @@ sequenceDiagram
             else cart has items
                 Orders-->>API: cart + lines
                 API-->>Client: 200 OK { restaurantId, items, subtotal, serviceFees, totalAmount }
+            end
+        end
+    end
+```
+
+---
+
+### Place order
+
+`POST /orders` — authenticate the customer, load their cart, reject mixed-restaurant or inactive-restaurant carts and unavailable items, validate address, then persist the order and clear cart lines in one transaction.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    A[Customer submits order] --> B{User authenticated?}
+
+    B -- No --> C[Return authentication error]
+    B -- Yes --> D[Load cart]
+
+    D --> E{Cart has items?}
+    E -- No --> F[Return empty cart error]
+    E -- Yes --> G{Items belong to same restaurant?}
+
+    G -- No --> H[Return restaurant validation error]
+    G -- Yes --> RA{Restaurant is active?}
+
+    RA -- No --> RB[Return restaurant not found error]
+    RA -- Yes --> I[Validate item availability]
+
+    I --> J{All items available?}
+    J -- No --> K[Return unavailable item error]
+    J -- Yes --> L[Validate delivery address]
+
+    L --> M{Address valid?}
+    M -- No --> N[Return address error]
+    M -- Yes --> O[Begin database transaction]
+
+    O --> P[Calculate order totals]
+    P --> Q[Create order with initial status]
+    Q --> R[Create order item snapshots]
+    R --> S[Create initial OrderTracking record]
+    S --> T[Create order Transaction record]
+    T --> U[Clear or convert cart]
+    U --> V[Commit database transaction]
+
+    V --> W[Return order details]
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
     actor Customer
     participant API as Order API
     participant Cart as Cart Service
@@ -468,9 +475,6 @@ sequenceDiagram
 
 ---
 
-### Restaurant order history
-
-`GET /restaurants/:restaurantId/orders` — paginated orders for one restaurant, newest first. Optional `status`, `page`, and `limit`. Unknown restaurant is **404**. Empty history is **200** with `orders: []`.
 ### Order details
 
 `GET /orders/:orderId` — authenticate the customer, load the order by order id and customer id, return not found if it is missing or belongs to another customer, then map and return order details.
@@ -479,13 +483,6 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["GET /restaurants/:restaurantId/orders"]) --> Validate{Valid restaurantId and query?}
-    Validate -- No --> Res400[400 Bad Request]
-    Validate -- Yes --> LoadRestaurant[(Load restaurant)]
-    LoadRestaurant --> Exists{Restaurant exists?}
-    Exists -- No --> Res404[404 Restaurant not found]
-    Exists -- Yes --> LoadOrders[(Orders by restaurantId newest first)]
-    LoadOrders --> Res200(["200 paginated history"])
     A[Customer requests order details] --> B{User authenticated?}
 
     B -- No --> C[Return authentication error]
@@ -499,6 +496,53 @@ flowchart TD
 
     H --> I[Build order details response]
     I --> J[Return order details]
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    actor Customer
+    participant API as Order API
+    participant DB as Database
+
+    Customer->>API: GET /orders/{orderId}
+
+    API->>API: Validate authentication
+
+    alt User is not authenticated
+        API-->>Customer: Return authentication error
+    else User is authenticated
+        API->>DB: Load complete order by orderId and customerId
+
+        alt Order does not exist or belongs to another user
+            DB-->>API: No order found
+            API-->>Customer: Return order not found error
+        else Order found
+            DB-->>API: Return complete order details
+            API->>API: Build order details DTO
+            API-->>Customer: Return order details
+        end
+    end
+```
+
+---
+
+### Restaurant order history
+
+`GET /restaurants/:restaurantId/orders` — paginated orders for one restaurant, newest first. Optional `status`, `page`, and `limit`. Unknown restaurant is **404**. Empty history is **200** with `orders: []`.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/orders"]) --> Validate{Valid restaurantId and query?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadRestaurant[(Load restaurant)]
+    LoadRestaurant --> Exists{Restaurant exists?}
+    Exists -- No --> Res404[404 Restaurant not found]
+    Exists -- Yes --> LoadOrders[(Orders by restaurantId newest first)]
+    LoadOrders --> Res200(["200 paginated history"])
 ```
 
 #### Sequence
@@ -530,30 +574,6 @@ sequenceDiagram
             Store-->>Orders: rows + total
             Orders-->>API: paginated history
             API-->>Client: 200 OK { restaurantId, orders, page, limit, total }
-        end
-    end
-```
-
-    actor Customer
-    participant API as Order API
-    participant DB as Database
-
-    Customer->>API: GET /orders/{orderId}
-
-    API->>API: Validate authentication
-
-    alt User is not authenticated
-        API-->>Customer: Return authentication error
-    else User is authenticated
-        API->>DB: Load complete order by orderId and customerId
-
-        alt Order does not exist or belongs to another user
-            DB-->>API: No order found
-            API-->>Customer: Return order not found error
-        else Order found
-            DB-->>API: Return complete order details
-            API->>API: Build order details DTO
-            API-->>Customer: Return order details
         end
     end
 ```

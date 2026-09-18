@@ -1,75 +1,20 @@
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { OrderStatus } from '../enums';
-import { Order } from '../models';
-
-export type OrderListRow = Order & { itemCount: number };
+import { Order, OrderItem, OrderTracking, Transaction } from '../models';
+import {
+  FindRestaurantOrdersInput,
+  FindRestaurantOrdersResult,
+  InsertOrderData,
+  InsertOrderItemData,
+  InsertPaymentTransactionData,
+} from '../types/order';
 
 export class OrderRepository {
   private get orders(): Repository<Order> {
     return AppDataSource.getRepository(Order);
   }
 
-  async findByRestaurantId(input: {
-    restaurantId: number;
-    status?: OrderStatus;
-    skip: number;
-    take: number;
-  }): Promise<{ rows: OrderListRow[]; total: number }> {
-    const qb = this.orders
-      .createQueryBuilder('order')
-      .loadRelationCountAndMap('order.itemCount', 'order.orderItems')
-      .where('order.restaurantId = :restaurantId', { restaurantId: input.restaurantId });
-
-    if (input.status) {
-      qb.andWhere('order.status = :status', { status: input.status });
-    }
-
-    qb.orderBy('COALESCE("order"."placed_at", "order"."created_at")', 'DESC')
-      .addOrderBy('"order"."created_at"', 'DESC')
-      .skip(input.skip)
-      .take(input.take);
-
-    const [rows, total] = await qb.getManyAndCount();
-
-    return { rows: rows as OrderListRow[], total };
-  }
-import { EntityManager } from 'typeorm';
-import { AppDataSource } from '../database/data-source';
-import { OrderStatus, PaymentStatus, TransactionStatus } from '../enums';
-import { Order, OrderItem, OrderTracking, Transaction } from '../models';
-
-export interface InsertOrderData {
-  customerId: number;
-  restaurantId: number;
-  addressId: number;
-  paymentMethodId: number;
-  status: OrderStatus;
-  paymentStatus: PaymentStatus;
-  deliveryAddressSnapshot: Record<string, unknown>;
-  serviceFees: string;
-  totalAmount: string;
-  placedAt: Date;
-}
-
-export interface InsertOrderItemData {
-  itemId: number;
-  itemName: string;
-  quantity: number;
-  unitPrice: string;
-  totalPrice: string;
-}
-
-export interface InsertPaymentTransactionData {
-  customerId: number;
-  paymentMethodId: number;
-  orderId: number;
-  amount: string;
-  idempotencyKey: string;
-  status: TransactionStatus;
-}
-
-export class OrderRepository {
   async runInTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
     return AppDataSource.manager.transaction(work);
   }
@@ -128,13 +73,58 @@ export class OrderRepository {
   }
 
   async getOrderByIdAndCustomerId(orderId: number, customerId: number): Promise<Order | null> {
-    return AppDataSource.getRepository(Order)
+    return this.orders
       .createQueryBuilder('order')
       .leftJoinAndSelect('order.orderItems', 'orderItem')
       .where('order.orderId = :orderId', { orderId })
       .andWhere('order.customerId = :customerId', { customerId })
       .orderBy('orderItem.orderItemId', 'ASC')
       .getOne();
+  }
+
+  async findByRestaurantId(input: FindRestaurantOrdersInput): Promise<FindRestaurantOrdersResult> {
+    const qb = this.orders
+      .createQueryBuilder('order')
+      .where('order.restaurantId = :restaurantId', { restaurantId: input.restaurantId });
+
+    if (input.status) {
+      qb.andWhere('order.status = :status', { status: input.status });
+    }
+
+    qb.orderBy('COALESCE("order"."placed_at", "order"."created_at")', 'DESC')
+      .addOrderBy('"order"."created_at"', 'DESC')
+      .skip(input.skip)
+      .take(input.take);
+
+    const [orders, total] = await qb.getManyAndCount();
+
+    if (orders.length === 0) {
+      return { rows: [], total };
+    }
+
+    const counts = await this.orders
+      .createQueryBuilder('order')
+      .select('order.orderId', 'orderId')
+      .addSelect('COUNT(orderItem.orderItemId)', 'itemCount')
+      .leftJoin('order.orderItems', 'orderItem')
+      .where('order.orderId IN (:...orderIds)', {
+        orderIds: orders.map((order) => order.orderId),
+      })
+      .groupBy('order.orderId')
+      .getRawMany<{ orderId: string; itemCount: string }>();
+
+    const itemCountByOrderId = new Map(
+      counts.map((row) => [Number(row.orderId), Number(row.itemCount)]),
+    );
+
+    return {
+      rows: orders.map((order) =>
+        Object.assign(order, {
+          itemCount: itemCountByOrderId.get(order.orderId) ?? 0,
+        }),
+      ),
+      total,
+    };
   }
 }
 

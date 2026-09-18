@@ -1,4 +1,4 @@
-import { AppDataSource } from '../database';
+import { healthRepository } from '../repositories/health.repository';
 
 export class HealthService {
   getLiveness() {
@@ -22,16 +22,8 @@ export class HealthService {
   }
 
   private async checkDatabase(): Promise<'up' | 'down'> {
-    if (!AppDataSource.isInitialized) {
-      return 'down';
-    }
-
-    try {
-      await AppDataSource.query('SELECT 1');
-      return 'up';
-    } catch {
-      return 'down';
-    }
+    const isUp = await healthRepository.ping();
+    return isUp ? 'up' : 'down';
   }
 }
 

@@ -1,76 +1,28 @@
-import { EntityManager } from 'typeorm';
-import { AppDataSource } from "../database/data-source";
+import type { EntityManager } from 'typeorm';
 import { AppError, CART_ERRORS } from '../errors';
 import { Cart, CartItem, Item } from '../models';
-import { CartItemResponse, CheckoutCartItem, cartRepository } from '../repositories';
+import { cartRepository } from '../repositories/cart.repository';
+import { CartItemResponse, CheckoutCartItem } from '../types/cart';
 
 export class CartService {
-  private cartRepository = AppDataSource.getRepository(Cart);
-  private cartItemRepository = AppDataSource.getRepository(CartItem);
-  private itemRepository = AppDataSource.getRepository(Item);
-
   async getCartByGuestToken(guestToken: string): Promise<Cart | null> {
-    const cart = await this.cartRepository.findOne({
-      where: {
-        guestToken: guestToken
-      }
-    });
-    return cart;
+    return cartRepository.findByGuestToken(guestToken);
   }
 
   async createCartForGuest(guestToken: string): Promise<Cart> {
-    const newCart = this.cartRepository.create({
-      guestToken: guestToken
-    });
-    return await this.cartRepository.save(newCart);
+    return cartRepository.insertGuestCart(guestToken);
   }
-  /**
-   * Adds an item to a guest/user cart while enforcing single-restaurant rules.
-   */
+
   async addItem(cartId: string, itemId: string): Promise<CartItem> {
-    // Fetch the target item to verify its existence and identify its restaurantId
-    const targetItem = await this.itemRepository.findOne({
-      where: { itemId: itemId }
-    });
-    if (!targetItem) {
-      throw new Error("Item not found");
-    }
-    // Fetch all existing items currently inside this cart
-    const existingCartItems = await this.cartItemRepository.find({
-      where: { cartId }
-    });
+    const numericCartId = Number(cartId);
+    const numericItemId = Number(itemId);
+    const targetItem = await this.getItemOrFail(numericItemId);
+    const existingCartItems = await cartRepository.findLinesByCartId(numericCartId);
 
-    // Single-Restaurant Check:
-    // If the cart already has items, check if any belong to a different restaurant
-    if (existingCartItems.length > 0) {
-      const currentRestaurantId = existingCartItems[0].restaurantId;
-      if (currentRestaurantId !== targetItem.restaurantId) {
-        throw new Error(
-          "Cannot add items from different restaurants. A cart can only contain items from one restaurant at a time."
-        );
-      }
-    }
-    // Same Item Check:
-    // Check if the item being added is already present in this cart
-    const existingCartItem = existingCartItems.find(
-      (cartItem: CartItem) => Number(cartItem.itemId) === Number(itemId)
-    );
-    if (existingCartItem) {
-      // Scenario A: Item exists -> Increment quantity by 1
-      existingCartItem.quantity += 1;
-      return await this.cartItemRepository.save(existingCartItem);
-    } else {
-      // Scenario B: Item does not exist -> Create a new CartItem record
-      const newCartItem = this.cartItemRepository.create({
-        cartId: cartId,
-        restaurantId: targetItem.restaurantId,
-        itemId: Number(itemId),
-        quantity: 1
-      });
-      return await this.cartItemRepository.save(newCartItem);
-    }
+    this.assertSameRestaurant(existingCartItems, targetItem.restaurantId);
+
+    return this.addOrIncrementLine(numericCartId, targetItem, existingCartItems);
   }
-
 
   async removeItem(guestToken: string, itemId: number): Promise<{ cart: Cart; items: CartItemResponse[] }> {
     const { cart, cartItem } = await this.getCartByGuestTokenWithItem(guestToken, itemId);
@@ -85,7 +37,7 @@ export class CartService {
     if (!cart) {
       return { items: [], subtotal: 0 };
     }
-    await this.cartItemRepository.delete({ cartId: cart.cartId });
+    await cartRepository.clearCart(cart.cartId);
     return { items: [], subtotal: 0 };
   }
 
@@ -123,6 +75,49 @@ export class CartService {
 
   async clearCartLines(cartId: number, manager: EntityManager): Promise<void> {
     await cartRepository.clearCart(cartId, manager);
+  }
+
+  private async getItemOrFail(itemId: number): Promise<Item> {
+    const item = await cartRepository.findItemById(itemId);
+    if (!item) {
+      throw new Error('Item not found');
+    }
+
+    return item;
+  }
+
+  private assertSameRestaurant(existingCartItems: CartItem[], restaurantId: number): void {
+    if (existingCartItems.length === 0) {
+      return;
+    }
+
+    if (existingCartItems[0].restaurantId !== restaurantId) {
+      throw new Error(
+        'Cannot add items from different restaurants. A cart can only contain items from one restaurant at a time.',
+      );
+    }
+  }
+
+  private async addOrIncrementLine(
+    cartId: number,
+    targetItem: Item,
+    existingCartItems: CartItem[],
+  ): Promise<CartItem> {
+    const existingCartItem = existingCartItems.find(
+      (cartItem) => Number(cartItem.itemId) === targetItem.itemId,
+    );
+
+    if (existingCartItem) {
+      existingCartItem.quantity += 1;
+      return cartRepository.saveLine(existingCartItem);
+    }
+
+    return cartRepository.insertLine({
+      cartId,
+      restaurantId: targetItem.restaurantId,
+      itemId: targetItem.itemId,
+      quantity: 1,
+    });
   }
 
   private async getCartByGuestTokenWithItem(
