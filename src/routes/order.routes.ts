@@ -2,30 +2,22 @@ import { Request, Router } from 'express';
 import { orderController } from '../controllers';
 import { registry } from '../docs/registry';
 import {
+  CustomerIdOpenApiHeaders,
   ErrorResponseDto,
   GuestCartHeadersDto,
   GuestCartTokenOpenApiHeaders,
   GUEST_CART_TOKEN_HEADER,
-  OrderSummaryResponseDto,
-  successResponse,
-} from '../dtos';
-import { validateRequest } from '../middlewares';
-
-const mapGuestToken = (req: Request) => ({
-  guestToken: req.header(GUEST_CART_TOKEN_HEADER),
-});
-import { Router } from 'express';
-import { orderController } from '../controllers';
-import { registry } from '../docs/registry';
-import {
-  CustomerIdOpenApiHeaders,
-  ErrorResponseDto,
   OrderDetailsParamsDto,
   OrderDetailsResponseDto,
+  OrderSummaryResponseDto,
   PlaceOrderDto,
   successResponse,
 } from '../dtos';
 import { requireCustomerHeader, validateRequest } from '../middlewares';
+
+const mapGuestToken = (req: Request) => ({
+  guestToken: req.header(GUEST_CART_TOKEN_HEADER),
+});
 
 const orderRoutes = Router();
 
@@ -54,6 +46,18 @@ registry.registerPath({
     },
     422: {
       description: 'Cart is empty',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+orderRoutes.get(
+  '/summary',
+  validateRequest({ headers: GuestCartHeadersDto }, mapGuestToken),
+  orderController.getSummary,
+);
+
+registry.registerPath({
   method: 'post',
   path: '/orders',
   tags: ['Order'],
@@ -91,10 +95,6 @@ registry.registerPath({
   },
 });
 
-orderRoutes.get(
-  '/summary',
-  validateRequest({ headers: GuestCartHeadersDto }, mapGuestToken),
-  orderController.getSummary,
 orderRoutes.post(
   '/',
   requireCustomerHeader,

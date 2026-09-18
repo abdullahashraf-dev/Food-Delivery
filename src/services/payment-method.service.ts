@@ -1,6 +1,6 @@
 import { AppError, PAYMENT_METHOD_ERRORS } from '../errors';
 import { PaymentMethod } from '../models';
-import { paymentMethodRepository } from '../repositories';
+import { paymentMethodRepository } from '../repositories/payment-method.repository';
 
 export class PaymentMethodService {
   async getActiveById(paymentMethodId: number): Promise<PaymentMethod> {

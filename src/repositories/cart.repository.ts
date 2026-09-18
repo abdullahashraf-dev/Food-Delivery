@@ -1,28 +1,7 @@
 import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
-import { Cart, CartItem } from '../models';
-
-export interface CartItemResponse {
-  cartItemId: number;
-  itemId: number;
-  restaurantId: number;
-  name: string;
-  price: number;
-  quantity: number;
-  totalPrice: number;
-}
-
-export type CartItemType = CartItemResponse;
-
-export interface CheckoutCartItem {
-  itemId: number;
-  restaurantId: number;
-  name: string;
-  unitPrice: number;
-  quantity: number;
-  totalPrice: number;
-  isAvailable: boolean;
-}
+import { Cart, CartItem, Item } from '../models';
+import { CartItemResponse, CheckoutCartItem, InsertCartLineData } from '../types/cart';
 
 export class CartRepository {
   private get carts(): Repository<Cart> {
@@ -33,8 +12,33 @@ export class CartRepository {
     return AppDataSource.getRepository(CartItem);
   }
 
+  private get items(): Repository<Item> {
+    return AppDataSource.getRepository(Item);
+  }
+
   async findByGuestToken(guestToken: string): Promise<Cart | null> {
     return this.carts.findOne({ where: { guestToken } });
+  }
+
+  async insertGuestCart(guestToken: string): Promise<Cart> {
+    return this.carts.save(this.carts.create({ guestToken }));
+  }
+
+  async findItemById(itemId: number): Promise<Item | null> {
+    return this.items.findOne({ where: { itemId } });
+  }
+
+  async findLinesByCartId(cartId: number): Promise<CartItem[]> {
+    return this.cartItems.find({ where: { cartId } });
+  }
+
+  async saveLine(cartItem: CartItem): Promise<CartItem> {
+    return this.cartItems.save(cartItem);
+  }
+
+  async insertLine(data: InsertCartLineData): Promise<CartItem> {
+    const [saved] = await this.cartItems.save([this.cartItems.create(data)]);
+    return saved;
   }
 
   async getCartByGuestTokenWithItem(guestToken: string, itemId: number): Promise<Cart | null> {
@@ -101,7 +105,7 @@ export class CartRepository {
 
     const items = this.toCheckoutItems(cart.cartItems ?? []);
 
-    if (!items.length) {
+    if (items.length === 0) {
       return null;
     }
 
@@ -116,6 +120,10 @@ export class CartRepository {
 
   private toCheckoutItems(cartItems: CartItem[]): CheckoutCartItem[] {
     return cartItems.flatMap((cartItem) => {
+      if (!cartItem.item) {
+        return [];
+      }
+
       return [
         {
           itemId: cartItem.itemId,

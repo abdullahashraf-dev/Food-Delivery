@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Request, Response, RequestHandler } from 'express';
 import { HttpStatus } from '../enums';
+import { AppError, CART_ERRORS } from '../errors';
 import { asyncHandler } from '../middlewares';
 import { cartService } from '../services';
 import { ok } from '../shared';
@@ -62,9 +63,13 @@ export class CartController {
 
   public viewCart: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { headers } = req.validated!;
-    const { cart, items } = await cartService.viewCart(headers.guestToken);
+    const result = await cartService.viewCart(headers.guestToken);
 
-    res.status(HttpStatus.OK).json(ok(toCartResponse(cart, items)));
+    if (!result) {
+      throw AppError.notFound(CART_ERRORS.CART_NOT_FOUND);
+    }
+
+    res.status(HttpStatus.OK).json(ok(toCartResponse(result.cart, result.items)));
   });
 }
 

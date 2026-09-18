@@ -1,9 +1,14 @@
 import {
+  OrderAddressSnapshotDto,
+  OrderDetailsResponseDto,
   OrderSummaryResponseDto,
   RestaurantOrderHistoryItemDto,
   RestaurantOrderHistoryResponseDto,
 } from '../dtos';
-import { CartItemResponse, OrderListRow } from '../repositories';
+import { OrderStatus, PaymentStatus } from '../enums';
+import { Order } from '../models';
+import { CartItemResponse } from '../types/cart';
+import { InsertOrderItemData, ListRestaurantOrdersResult, OrderListRow } from '../types/order';
 import { toCartItemResponse } from './cart.mapper';
 
 const round = (value: number): number => Math.round(value * 100) / 100;
@@ -11,6 +16,16 @@ const SERVICE_FEES = 0;
 
 const toNumber = (value: string | null | undefined): number | null =>
   value == null || value === '' ? null : round(Number(value));
+
+const toAddressSnapshot = (snapshot: Record<string, unknown>): OrderAddressSnapshotDto => ({
+  addressId: Number(snapshot.addressId),
+  label: snapshot.label == null ? null : String(snapshot.label),
+  city: String(snapshot.city ?? ''),
+  area: String(snapshot.area ?? ''),
+  street: String(snapshot.street ?? ''),
+  building: snapshot.building == null ? null : String(snapshot.building),
+  floor: snapshot.floor == null ? null : String(snapshot.floor),
+});
 
 export const toOrderSummary = (lines: CartItemResponse[]): OrderSummaryResponseDto => {
   const items = lines.map(toCartItemResponse);
@@ -37,43 +52,19 @@ const toRestaurantOrderHistoryItem = (order: OrderListRow): RestaurantOrderHisto
   createdAt: order.createdAt.toISOString(),
 });
 
-export const toRestaurantOrderHistory = (input: {
-  restaurantId: number;
-  orders: OrderListRow[];
-  page: number;
-  limit: number;
-  total: number;
-}): RestaurantOrderHistoryResponseDto => ({
+export const toRestaurantOrderHistory = (
+  input: ListRestaurantOrdersResult,
+): RestaurantOrderHistoryResponseDto => ({
   restaurantId: input.restaurantId,
   orders: input.orders.map(toRestaurantOrderHistoryItem),
   page: input.page,
   limit: input.limit,
   total: input.total,
-import { OrderAddressSnapshotDto, OrderDetailsResponseDto } from '../dtos';
-import { OrderStatus, PaymentStatus } from '../enums';
-import { Order } from '../models';
-
-export interface OrderLineSnapshot {
-  itemId: number;
-  itemName: string;
-  quantity: number;
-  unitPrice: string;
-  totalPrice: string;
-}
-
-const toAddressSnapshot = (snapshot: Record<string, unknown>): OrderAddressSnapshotDto => ({
-  addressId: Number(snapshot.addressId),
-  label: snapshot.label == null ? null : String(snapshot.label),
-  city: String(snapshot.city ?? ''),
-  area: String(snapshot.area ?? ''),
-  street: String(snapshot.street ?? ''),
-  building: snapshot.building == null ? null : String(snapshot.building),
-  floor: snapshot.floor == null ? null : String(snapshot.floor),
 });
 
 export const toOrderDetailsResponse = (
   order: Order,
-  items: OrderLineSnapshot[],
+  items: InsertOrderItemData[],
 ): OrderDetailsResponseDto => ({
   orderId: order.orderId,
   restaurantId: order.restaurantId,

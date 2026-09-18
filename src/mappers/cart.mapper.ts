@@ -1,6 +1,6 @@
 import { CartItemResponseDto, CartResponseDto } from '../dtos';
 import { Cart } from '../models';
-import { CartItemResponse } from '../repositories';
+import { CartItemResponse } from '../types/cart';
 
 const round = (value: number): number => Math.round(value * 100) / 100;
 
