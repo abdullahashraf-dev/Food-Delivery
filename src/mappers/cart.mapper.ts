@@ -12,12 +12,12 @@ export const toCartItemResponse = (line: CartItemResponse): CartItemResponseDto 
   totalPrice: round(line.totalPrice),
 });
 
-export const toCartResponse = (cart: Cart, lines: CartItemResponse[]): CartResponseDto => {
-  const items = lines.map(toCartItemResponse);
+export const toCartResponse = (cart: Cart, cartItems: CartItemResponse[]): CartResponseDto => {
+  const items = cartItems.map(toCartItemResponse);
 
   return {
     guestToken: cart.guestToken,
-    restaurantId: lines[0]?.restaurantId ?? null,
+    restaurantId: cartItems[0]?.restaurantId ?? null,
     items,
     subtotal: round(items.reduce((sum, item) => sum + item.totalPrice, 0)),
   };
