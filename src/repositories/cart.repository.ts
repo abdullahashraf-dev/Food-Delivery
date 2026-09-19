@@ -41,7 +41,7 @@ export class CartRepository {
     return saved;
   }
 
-  async getCartByGuestTokenWithItem(guestToken: string, itemId: number): Promise<Cart | null> {
+  async getCartByGuestTokenWithItems(guestToken: string, itemId: number): Promise<Cart | null> {
     return this.carts
       .createQueryBuilder('cart')
       .leftJoinAndSelect('cart.cartItems', 'cartItem', 'cartItem.itemId = :itemId', { itemId })
@@ -49,18 +49,17 @@ export class CartRepository {
       .getOne();
   }
 
-  async updateLineQuantity(cartItemId: number, quantity: number): Promise<void> {
-    const line = await this.cartItems.findOneOrFail({ where: { cartItemId } });
-    const totalPrice = (Number(line.price) * quantity).toFixed(2);
+  async updateItemQuantity(cartItemId: number, price: string, quantity: number): Promise<void> {
+    const totalPrice = (Number(price) * quantity).toFixed(2);
 
     await this.cartItems.update({ cartItemId }, { quantity, totalPrice });
   }
 
-  async removeLine(cartItemId: number): Promise<void> {
+  async removeItem(cartItemId: number): Promise<void> {
     await this.cartItems.delete({ cartItemId });
   }
 
-  async findCartItems(cartId: number): Promise<CartItemResponse[]> {
+  async getCartItems(cartId: number): Promise<CartItemResponse[]> {
     const rows = await this.cartItems
       .createQueryBuilder('cartItem')
       .innerJoin('cartItem.item', 'item')
@@ -90,8 +89,10 @@ export class CartRepository {
 
   async getCartWithItemsByCustomerId(
     customerId: number,
+    manager?: EntityManager,
   ): Promise<{ cart: Cart; items: CheckoutCartItem[] } | null> {
-    const cart = await this.carts
+    const carts = manager ? manager.getRepository(Cart) : this.carts;
+    const cart = await carts
       .createQueryBuilder('cart')
       .leftJoinAndSelect('cart.cartItems', 'cartItem')
       .leftJoinAndSelect('cartItem.item', 'item')
