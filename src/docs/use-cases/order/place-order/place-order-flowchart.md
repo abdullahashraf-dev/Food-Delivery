@@ -1,35 +1,45 @@
 ```mermaid
 flowchart TD
-    A[Customer submits order] --> B{User authenticated?}
+    A[Customer submits order POST /orders] --> B{Valid x-customer-id header?}
 
-    B -- No --> C[Return authentication error]
-    B -- Yes --> D[Load cart]
+    B -- No --> C[Return 401 Unauthorized]
+    B -- Yes --> D{Valid request body?}
 
-    D --> E{Cart has items?}
-    E -- No --> F[Return empty cart error]
-    E -- Yes --> G{Items belong to same restaurant?}
+    D -- No --> E[Return 400 Bad Request]
+    D -- Yes --> F[Build & execute Place Order Chain]
 
-    G -- No --> H[Return restaurant validation error]
-    G -- Yes --> RA{Restaurant is active?}
+    subgraph COR [Chain of Responsibility]
+        F --> H1[1. CartHandler: Load customer cart]
+        H1 --> H1_Check{Cart exists and has items?}
+        H1_Check -- No --> H1_Err[Return 400 Empty cart]
+        H1_Check -- Yes --> H1_Avail{All items available?}
+        H1_Avail -- No --> H1_AvailErr[Return 400 Items unavailable]
+        H1_Avail -- Yes --> H2[2. RestaurantHandler: Validate restaurant]
 
-    RA -- No --> RB[Return restaurant not found error]
-    RA -- Yes --> I[Validate item availability]
+        H2 --> H2_Check{Restaurant exists and active?}
+        H2_Check -- No --> H2_Err[Return 404 Restaurant not found]
+        H2_Check -- Yes --> H3[3. AddressHandler: Validate address]
 
-    I --> J{All items available?}
-    J -- No --> K[Return unavailable item error]
-    J -- Yes --> L[Validate delivery address]
+        H3 --> H3_Check{Customer address exists?}
+        H3_Check -- No --> H3_Err[Return 404 Address not found]
+        H3_Check -- Yes --> H4[4. PaymentMethodHandler: Validate payment method]
 
-    L --> M{Address valid?}
-    M -- No --> N[Return address error]
-    M -- Yes --> O[Begin database transaction]
+        H4 --> H4_Check{Payment method exists and active?}
+        H4_Check -- No --> H4_Err[Return 404 Payment method not found]
+        H4_Check -- Yes --> H5[5. OrderCalculationHandler: Calculate totals & item snapshots]
+    end
 
-    O --> P[Calculate order totals]
-    P --> Q[Create order with initial status]
-    Q --> R[Create order item snapshots]
-    R --> S[Create initial OrderTracking record]
-    S --> T[Create order Transaction record]
-    T --> U[Clear or convert cart]
-    U --> V[Commit database transaction]
+    H5 --> TX[Begin Database Transaction]
 
-    V --> W[Return order details]
+    subgraph Persistence [Write-Only Transaction]
+        TX --> W1[Insert Order with PENDING status & address snapshot]
+        W1 --> W2[Insert Order Items snapshot records]
+        W2 --> W3[Insert initial OrderTracking record PENDING]
+        W3 --> W4[Insert Payment Transaction PENDING with idempotency key]
+        W4 --> W5[Clear cart lines]
+        W5 --> W6[Commit Database Transaction]
+    end
+
+    W6 --> Res[Return 201 Created + OrderDetailsResponse]
 ```
+

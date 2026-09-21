@@ -3,6 +3,8 @@ import { AppDataSource } from '../database/data-source';
 import { OrderStatus } from '../enums';
 import { Order, OrderItem, OrderTracking, Transaction } from '../models';
 import {
+  FindCustomerOrdersInput,
+  FindCustomerOrdersResult,
   FindRestaurantOrdersInput,
   FindRestaurantOrdersResult,
   InsertOrderData,
@@ -95,6 +97,48 @@ export class OrderRepository {
       .addOrderBy('"order"."created_at"', 'DESC')
       .skip(input.skip)
       .take(input.take);
+
+    const [orders, total] = await qb.getManyAndCount();
+
+    if (orders.length === 0) {
+      return { rows: [], total };
+    }
+
+    const counts = await this.orders
+      .createQueryBuilder('order')
+      .select('order.orderId', 'orderId')
+      .addSelect('COUNT(orderItem.orderItemId)', 'itemCount')
+      .leftJoin('order.orderItems', 'orderItem')
+      .where('order.orderId IN (:...orderIds)', {
+        orderIds: orders.map((order) => order.orderId),
+      })
+      .groupBy('order.orderId')
+      .getRawMany<{ orderId: string; itemCount: string }>();
+
+    const itemCountByOrderId = new Map(
+      counts.map((row) => [Number(row.orderId), Number(row.itemCount)]),
+    );
+
+    return {
+      rows: orders.map((order) =>
+        Object.assign(order, {
+          itemCount: itemCountByOrderId.get(order.orderId) ?? 0,
+        }),
+      ),
+      total,
+    };
+  }
+
+  async getOrdersByCustomerId(input: FindCustomerOrdersInput): Promise<FindCustomerOrdersResult> {
+    const qb = this.orders
+      .createQueryBuilder('order')
+      .where('order.customerId = :customerId', { customerId: input.customerId });
+
+    if (input.status) {
+      qb.andWhere('order.status = :status', { status: input.status });
+    }
+
+    qb.orderBy('"order"."created_at"', 'DESC').skip(input.skip).take(input.take);
 
     const [orders, total] = await qb.getManyAndCount();
 

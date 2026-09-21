@@ -1,12 +1,25 @@
 export type { CartItemResponse, CheckoutCartItem, InsertCartLineData } from './cart';
 export type {
+  FindCustomerOrdersInput,
+  FindCustomerOrdersResult,
   FindRestaurantOrdersInput,
   FindRestaurantOrdersResult,
   InsertOrderData,
   InsertOrderItemData,
   InsertPaymentTransactionData,
+  ListCustomerOrdersQuery,
+  ListCustomerOrdersResult,
   ListRestaurantOrdersQuery,
   ListRestaurantOrdersResult,
   OrderListRow,
   PlaceOrderPersistInput,
 } from './order';
+export type {
+  PaginatedResult,
+  PaginatedRows,
+  PaginationParams,
+  PaginationQuery,
+} from './shared';
+export { PAGINATION_DEFAULTS, toPaginationParams } from './shared';
+
+

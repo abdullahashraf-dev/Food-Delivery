@@ -9,12 +9,14 @@ import { orderRepository } from '../repositories/order.repository';
 import { CartItemResponse } from '../types/cart';
 import {
   InsertOrderItemData,
+  ListCustomerOrdersQuery,
+  ListCustomerOrdersResult,
   ListRestaurantOrdersQuery,
   ListRestaurantOrdersResult,
   PlaceOrderPersistInput,
 } from '../types/order';
+import { PAGINATION_DEFAULTS, toPaginationParams } from '../types/shared';
 import { cartService } from './cart.service';
-import { customerService } from './customer.service';
 import { restaurantService } from './restaurant.service';
 
 export class OrderService {
@@ -55,9 +57,30 @@ export class OrderService {
   }
 
   async getOrderDetails(customerId: number, orderId: number): Promise<Order> {
-    await customerService.getCustomerById(customerId);
-
     return this.getOrderByIdAndCustomerId(customerId, orderId);
+  }
+
+  async listCustomerOrders(
+    customerId: number,
+    query: ListCustomerOrdersQuery,
+  ): Promise<ListCustomerOrdersResult> {
+    const page = query.page ?? PAGINATION_DEFAULTS.PAGE;
+    const limit = query.limit ?? PAGINATION_DEFAULTS.LIMIT;
+    const pagination = toPaginationParams({ page, limit });
+
+    const { rows, total } = await orderRepository.getOrdersByCustomerId({
+      customerId,
+      status: query.status,
+      ...pagination,
+    });
+
+    return {
+      customerId,
+      orders: rows,
+      page,
+      limit,
+      total,
+    };
   }
 
   async listForRestaurant(
