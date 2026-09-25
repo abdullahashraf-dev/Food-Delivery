@@ -1,60 +1,86 @@
 ```mermaid
 sequenceDiagram
+    autonumber
     actor Customer
-    participant API as Order API
+    participant API as Order API (Controller)
+    participant Orders as Order Service
+    participant Chain as Place Order Chain (CoR)
     participant Cart as Cart Service
+    participant Rest as Restaurant Service
+    participant Addr as Address Service
+    participant Pay as Payment Method Service
     participant DB as Database
 
-    Customer->>API: Submit order request
+    Customer->>API: POST /orders { addressId, paymentMethodId }<br/>[Header: x-customer-id]
 
-    API->>API: Validate authentication
+    API->>API: Validate x-customer-id & request body
 
-    alt User is not authenticated
-        API-->>Customer: Return authentication error
-    else User is authenticated
-        API->>Cart: Load customer's cart
-        Cart-->>API: Return cart items
+    alt Missing/invalid customer header
+        API-->>Customer: 401 Unauthorized
+    else Invalid request payload
+        API-->>Customer: 400 Bad Request
+    else Valid request
+        API->>Orders: placeOrder(customerId, input)
+        Orders->>Chain: buildPlaceOrderChain().handle(ctx)
 
-        alt Cart is empty
-            API-->>Customer: Return empty cart error
-        else Cart contains items
-            API->>API: Validate items belong to one restaurant
+        Note over Chain,Cart: 1. CartHandler
+        Chain->>Cart: getCartWithItemsByCustomerId(customerId)
+        Cart-->>Chain: cartWithItems (cart, items)
 
-            alt Items belong to different restaurants
-                API-->>Customer: Return restaurant validation error
-            else Items belong to same restaurant
-                API->>API: Validate restaurant is active
+        alt Cart is missing or empty
+            Chain-->>API: 400 Bad Request (EMPTY_CART)
+            API-->>Customer: 400 Bad Request
+        else Any item unavailable
+            Chain-->>API: 400 Bad Request (ITEMS_UNAVAILABLE)
+            API-->>Customer: 400 Bad Request
+        else Cart items valid
+            Note over Chain,Rest: 2. RestaurantHandler
+            Chain->>Rest: getActiveRestaurantById(restaurantId)
+            Rest-->>Chain: restaurant
 
-                alt Restaurant is missing or inactive
-                    API-->>Customer: Return restaurant not found error
-                else Restaurant is active
-                    API->>API: Validate item availability
+            alt Restaurant not found or inactive
+                Chain-->>API: 404 Not Found (RESTAURANT_NOT_FOUND)
+                API-->>Customer: 404 Not Found
+            else Restaurant is active
+                Note over Chain,Addr: 3. AddressHandler
+                Chain->>Addr: getCustomerAddressById(customerId, addressId)
+                Addr-->>Chain: address
 
-                    alt One or more items unavailable
-                        API-->>Customer: Return unavailable item error
-                    else All items available
-                        API->>API: Validate delivery address
+                alt Address not found for customer
+                    Chain-->>API: 404 Not Found (ADDRESS_NOT_FOUND)
+                    API-->>Customer: 404 Not Found
+                else Address is valid
+                    Note over Chain,Pay: 4. PaymentMethodHandler
+                    Chain->>Pay: getActiveById(paymentMethodId)
+                    Pay-->>Chain: paymentMethod
 
-                        alt Address is invalid
-                            API-->>Customer: Return address error
-                        else Address is valid
-                            API->>DB: BEGIN TRANSACTION
+                    alt Payment method not found or inactive
+                        Chain-->>API: 404 Not Found (PAYMENT_METHOD_NOT_FOUND)
+                        API-->>Customer: 404 Not Found
+                    else Payment method is active
+                        Note over Chain: 5. OrderCalculationHandler
+                        Chain->>Chain: Compute serviceFees & totalAmount
+                        Chain->>Chain: Build order item snapshot data
+                        Chain-->>Orders: Populated PlaceOrderContext
 
-                            API->>DB: Calculate order totals
-                            API->>DB: Create Order with initial status
-                            API->>DB: Create OrderItem records with snapshots
-                            API->>DB: Create initial OrderTracking record
-                            API->>DB: Create order Transaction record
-                            API->>DB: Clear or convert cart
+                        Note over Orders,DB: Write-Only Database Transaction
+                        Orders->>DB: BEGIN TRANSACTION (runInTransaction)
+                        Orders->>DB: insertOrder(PENDING, addressSnapshot, totalAmount)
+                        DB-->>Orders: order (orderId)
+                        Orders->>DB: insertOrderItems(orderId, orderItems)
+                        Orders->>DB: insertTrackingOrder(orderId, PENDING)
+                        Orders->>DB: insertPaymentTransaction(customerId, amount, idempotencyKey, PENDING)
+                        Orders->>Cart: clearCartLines(cartId, manager)
+                        Cart->>DB: delete cart items
+                        Orders->>DB: COMMIT TRANSACTION
+                        DB-->>Orders: Transaction committed
 
-                            API->>DB: COMMIT TRANSACTION
-
-                            DB-->>API: Transaction committed
-                            API-->>Customer: Return order details
-                        end
+                        Orders-->>API: { order, items }
+                        API-->>Customer: 201 Created (OrderDetailsResponseDto)
                     end
                 end
             end
         end
     end
 ```
+

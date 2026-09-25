@@ -7,3 +7,5 @@ export {
   toOrderSummary,
   toRestaurantOrderHistory,
 } from './order.mapper';
+export { toCustomerOrderHistory } from './customer.mapper';
+

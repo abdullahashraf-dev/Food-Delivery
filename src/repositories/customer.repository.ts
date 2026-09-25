@@ -7,7 +7,7 @@ export class CustomerRepository {
     return AppDataSource.getRepository(Customer);
   }
 
-  async getById(customerId: number): Promise<Customer | null> {
+  async getCustomerById(customerId: number): Promise<Customer | null> {
     return this.customers.findOne({ where: { customerId } });
   }
 }

@@ -28,4 +28,10 @@ export {
   OrderItemResponseDto,
 } from './order/order-details.response.dto';
 export { PlaceOrderDto, CustomerIdOpenApiHeaders } from './order/place-order.dto';
+export {
+  CustomerOrderHistoryItemDto,
+  CustomerOrderHistoryQueryDto,
+  CustomerOrderHistoryResponseDto,
+} from './customer';
 export { ErrorResponseDto, successResponse } from './shared/api-response.dto';
+

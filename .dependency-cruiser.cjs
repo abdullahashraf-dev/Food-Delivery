@@ -69,12 +69,12 @@ module.exports = {
     },
     {
       name: 'repositories-own-types-only',
-      comment: 'A repository may import only its own module types from src/types/<module>.',
+      comment: 'A repository may import only its own module types from src/types/<module> or src/types/shared.',
       severity: 'error',
       from: { path: '^src/repositories/([^/]+)\\.repository\\.ts$' },
       to: {
         path: '^src/types',
-        pathNot: '^src/types/$1(?:/|$)',
+        pathNot: '^src/types/($1|shared)(?:/|$)',
       },
     },
     {
