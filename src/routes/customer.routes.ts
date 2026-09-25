@@ -6,6 +6,8 @@ import {
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,
   ErrorResponseDto,
+  SetPreferredPaymentMethodDto,
+  SetPreferredPaymentMethodResponseDto,
   successResponse,
 } from '../dtos';
 import { requireCustomerHeader, validateRequest } from '../middlewares';
@@ -44,6 +46,49 @@ customerRoutes.get(
   requireCustomerHeader,
   validateRequest({ query: CustomerOrderHistoryQueryDto }),
   customerController.listCustomerOrders,
+);
+
+registry.registerPath({
+  method: 'put',
+  path: '/customers/preferred-payment-method',
+  tags: ['Customer'],
+  summary: 'Set preferred payment method',
+  description:
+    'Sets the authenticated customer default payment method. Creates the preferred row if none exists, leaves it unchanged if it is already the same method, or replaces it if it is different. Requires the x-customer-id header.',
+  request: {
+    headers: CustomerIdOpenApiHeaders,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: SetPreferredPaymentMethodDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Preferred payment method set or already preferred',
+      content: {
+        'application/json': { schema: successResponse(SetPreferredPaymentMethodResponseDto) },
+      },
+    },
+    400: {
+      description: 'Invalid request body',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    401: {
+      description: 'Authentication required',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Payment method not found or inactive',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+customerRoutes.put(
+  '/preferred-payment-method',
+  requireCustomerHeader,
+  validateRequest({ body: SetPreferredPaymentMethodDto }),
+  customerController.setPreferredPaymentMethod,
 );
 
 export { customerRoutes };

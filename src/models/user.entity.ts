@@ -9,7 +9,6 @@ import {
 } from 'typeorm';
 import { Auditing } from './auditing.entity';
 import { Customer } from './customer.entity';
-import { PreferredPaymentMethod } from './preferred-payment-method.entity';
 import { Rating } from './rating.entity';
 import { Restaurant } from './restaurant.entity';
 
@@ -50,9 +49,6 @@ export class User {
 
   @OneToMany(() => Rating, (rating) => rating.user)
   ratings: Rating[];
-
-  @OneToMany(() => PreferredPaymentMethod, (method) => method.user)
-  preferredPaymentMethods: PreferredPaymentMethod[];
 
   @OneToMany(() => Auditing, (auditing) => auditing.user)
   auditings: Auditing[];

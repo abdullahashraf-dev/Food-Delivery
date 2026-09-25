@@ -2,7 +2,9 @@ import { AppError, AUTH_ERRORS } from '../errors';
 import { Customer } from '../models';
 import { customerRepository } from '../repositories/customer.repository';
 import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../types/order';
+import { SetPreferredPaymentMethodResult } from '../types/payment-method';
 import { orderService } from './order.service';
+import { paymentMethodService } from './payment-method.service';
 
 export class CustomerService {
   async getCustomerById(customerId: number): Promise<Customer> {
@@ -21,6 +23,18 @@ export class CustomerService {
     await this.getCustomerById(customerId);
 
     return orderService.listCustomerOrders(customerId, query);
+  }
+
+  async setCustomerPreferredPaymentMethod(
+    customerId: number,
+    paymentMethodId: number,
+  ): Promise<SetPreferredPaymentMethodResult> {
+    await this.getCustomerById(customerId);
+
+    return paymentMethodService.setCustomerPreferredPaymentMethod(
+      customerId,
+      paymentMethodId,
+    );
   }
 }
 

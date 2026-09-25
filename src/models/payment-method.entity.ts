@@ -7,7 +7,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Order } from './order.entity';
-import { PaymentMethodConfig } from './payment-method-config.entity';
+import { PreferredPaymentMethod } from './preferred-payment-method.entity';
 import { Transaction } from './transaction.entity';
 
 @Entity({ name: 'payment_method' })
@@ -15,8 +15,8 @@ export class PaymentMethod {
   @PrimaryGeneratedColumn({ name: 'payment_method_id', type: 'int' })
   paymentMethodId: number;
 
-  @Column({ name: 'method_name', type: 'varchar', length: 20, nullable: true })
-  methodName: string | null;
+  @Column({ name: 'method_name', type: 'varchar', length: 20 })
+  methodName: string;
 
   @Column({ type: 'text', nullable: true })
   description: string | null;
@@ -27,8 +27,11 @@ export class PaymentMethod {
   @Column({ name: 'order', type: 'int', nullable: true })
   sortOrder: number | null;
 
-  @Column({ name: 'is_active', type: 'boolean', nullable: true })
-  isActive: boolean | null;
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean;
+
+  @Column({ type: 'jsonb', default: () => "'{}'" })
+  config: Record<string, unknown>;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;
@@ -36,8 +39,8 @@ export class PaymentMethod {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
   updatedAt: Date | null;
 
-  @OneToMany(() => PaymentMethodConfig, (config) => config.paymentMethod)
-  configs: PaymentMethodConfig[];
+  @OneToMany(() => PreferredPaymentMethod, (preferred) => preferred.paymentMethod)
+  preferredPaymentMethods: PreferredPaymentMethod[];
 
   @OneToMany(() => Order, (order) => order.paymentMethod)
   orders: Order[];

@@ -10,7 +10,6 @@ export { Menu } from './menu.entity';
 export { OrderItem } from './order-item.entity';
 export { OrderTracking } from './order-tracking.entity';
 export { Order } from './order.entity';
-export { PaymentMethodConfig } from './payment-method-config.entity';
 export { PaymentMethod } from './payment-method.entity';
 export { PreferredPaymentMethod } from './preferred-payment-method.entity';
 export { Rating } from './rating.entity';

@@ -11,6 +11,7 @@ import {
 import { Address } from './address.entity';
 import { Cart } from './cart/cart.entity';
 import { Order } from './order.entity';
+import { PreferredPaymentMethod } from './preferred-payment-method.entity';
 import { Transaction } from './transaction.entity';
 import { User } from './user.entity';
 
@@ -34,6 +35,9 @@ export class Customer {
 
   @OneToOne(() => Cart, (cart) => cart.customer)
   cart: Cart | null;
+
+  @OneToOne(() => PreferredPaymentMethod, (preferred) => preferred.customer)
+  preferredPaymentMethod: PreferredPaymentMethod | null;
 
   @OneToMany(() => Address, (address) => address.customer)
   addresses: Address[];
