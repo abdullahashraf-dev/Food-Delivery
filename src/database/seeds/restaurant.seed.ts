@@ -255,6 +255,7 @@ async function ensurePaymentMethod(): Promise<PaymentMethod> {
       description: 'Cash on delivery',
       isActive: true,
       sortOrder: 1,
+      config: {},
     }),
   );
 }

@@ -1,5 +1,10 @@
 export type { CartItemResponse, CheckoutCartItem, InsertCartLineData } from './cart';
 export type {
+  CustomerPaymentMethodListItem,
+  ListPaymentMethodsForCustomerResult,
+  SetPreferredPaymentMethodResult,
+} from './payment-method';
+export type {
   FindCustomerOrdersInput,
   FindCustomerOrdersResult,
   FindRestaurantOrdersInput,

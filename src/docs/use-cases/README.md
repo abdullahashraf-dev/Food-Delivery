@@ -1,6 +1,6 @@
 # Use cases
 
-Guest cart, checkout, order, and restaurant order history flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Guest cart, checkout, order, restaurant order history, and payment method flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
@@ -681,6 +681,123 @@ sequenceDiagram
                 Orders-->>Customers: { customerId, orders, page, limit, total }
                 Customers-->>API: paginated history
                 API-->>Client: 200 OK { customerId, orders, page, limit, total }
+            end
+        end
+    end
+```
+
+---
+
+## Payment method
+
+The customer opens Payment Settings, views available payment methods, then sets one as the default. List uses `GET /payment-methods`. Set default uses `PUT /customers/preferred-payment-method`.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [List payment methods for customer](#list-payment-methods-for-customer) | `GET /payment-methods` | [flowchart](./payment-method/list-for-customer/list-payment-methods-for-customer-flowchart.md) | [sequence](./payment-method/list-for-customer/list-payment-methods-for-customer-sequence-diagram.md) |
+| [Add customer preferred method](#add-customer-preferred-method) | `PUT /customers/preferred-payment-method` | [flowchart](./payment-method/add-customer-prefered-method/add-customer-prefered-method-flowchart%20copy.md) | [sequence](./payment-method/add-customer-prefered-method/add-customer-prefered-method-sequence-diagram.md) |
+
+---
+
+### List payment methods for customer
+
+`GET /payment-methods` — the customer opens Payment Settings and the app requests available payment methods. Requires `x-customer-id`. Returns display fields plus `isPreferred`. Does not return `config`.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /payment-methods"]) --> CheckAuth{Valid x-customer-id header?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> LoadMethods["Load active methods left-joined to preferred for this customer"]
+    LoadMethods --> Res200(["200 OK with customerId and paymentMethods"])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant System
+
+    Customer->>App: Opens Payment Settings
+    App->>System: Request available payment methods
+    System-->>App: Return list of methods
+    App-->>Customer: Display payment methods
+```
+
+---
+
+### Add customer preferred method
+
+`PUT /customers/preferred-payment-method` — the customer selects a method and clicks Set as Default. The system validates the method is active, then creates the preferred method, leaves it unchanged if it is already the same, or updates it if it is different.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["Customer opens Payment Settings"]) --> ViewMethods["View available payment methods"]
+    ViewMethods --> SelectMethod["Customer selects a payment method"]
+    SelectMethod --> SetDefault["Customer sets it as default"]
+    SetDefault --> ValidateMethod{Is method valid and active?}
+    
+    ValidateMethod -- No --> Error["Show error message"]
+    ValidateMethod -- Yes --> HasExisting{Does customer have existing preferred method?}
+    
+    HasExisting -- No --> SetAsDefault["Set selected as preferred"]
+    HasExisting -- Yes --> IsSame{Is this the same as current preferred?}
+    
+    IsSame -- Yes --> NoChange["No change needed"]
+    IsSame -- No --> UpdateDefault["Update to new default method"]
+    
+    SetAsDefault --> Success["Show confirmation"]
+    NoChange --> Success
+    UpdateDefault --> Success
+    Error --> EndNode(["End"])
+    Success --> EndNode
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant System
+
+    Customer->>App: Opens Payment Settings
+    App->>System: Request available payment methods
+    System-->>App: Return list of methods
+    App-->>Customer: Display payment methods
+
+    Customer->>App: Selects a method + clicks "Set as Default"
+    App->>System: Request to set method as default
+
+    System->>System: Validate method exists and is active
+
+    alt Method invalid or inactive
+        System-->>App: Error
+        App-->>Customer: Show error message
+    else Method valid and active
+        System->>System: Check if customer has existing preferred method
+
+        alt No existing preferred
+            System->>System: Set selected as preferred
+            System-->>App: Success
+            App-->>Customer: Show "Default payment method set"
+        else Has existing preferred
+            System->>System: Check if same as current preferred
+
+            alt Same method
+                System-->>App: No change needed
+                App-->>Customer: Show "Already set as default"
+            else Different method
+                System->>System: Update to new default method
+                System-->>App: Success
+                App-->>Customer: Show "Default payment method updated"
             end
         end
     end

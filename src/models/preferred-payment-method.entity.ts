@@ -1,35 +1,42 @@
 import {
   Column,
+  CreateDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToOne,
   PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
-import { PaymentMethodConfig } from './payment-method-config.entity';
-import { User } from './user.entity';
+import { Customer } from './customer.entity';
+import { PaymentMethod } from './payment-method.entity';
 
 @Entity({ name: 'preferred_payment_method' })
 export class PreferredPaymentMethod {
   @PrimaryGeneratedColumn({ name: 'preferred_payment_method_id', type: 'int' })
   preferredPaymentMethodId: number;
 
-  @Column({ name: 'user_id', type: 'int' })
-  userId: number;
+  @Column({ name: 'customer_id', type: 'int', unique: true })
+  customerId: number;
 
-  @ManyToOne(() => User, (user) => user.preferredPaymentMethods, {
+  @OneToOne(() => Customer, (customer) => customer.preferredPaymentMethod, {
     onDelete: 'RESTRICT',
   })
-  @JoinColumn({ name: 'user_id' })
-  user: User;
+  @JoinColumn({ name: 'customer_id' })
+  customer: Customer;
 
-  @Column({ name: 'payment_config_id', type: 'int' })
-  paymentConfigId: number;
+  @Column({ name: 'payment_method_id', type: 'int' })
+  paymentMethodId: number;
 
-  @ManyToOne(
-    () => PaymentMethodConfig,
-    (config) => config.preferredPaymentMethods,
-    { onDelete: 'RESTRICT' },
-  )
-  @JoinColumn({ name: 'payment_config_id' })
-  paymentConfig: PaymentMethodConfig;
+  @ManyToOne(() => PaymentMethod, (method) => method.preferredPaymentMethods, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'payment_method_id' })
+  paymentMethod: PaymentMethod;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
+  updatedAt: Date | null;
 }

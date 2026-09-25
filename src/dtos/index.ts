@@ -32,6 +32,12 @@ export {
   CustomerOrderHistoryItemDto,
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,
+  SetPreferredPaymentMethodDto,
+  SetPreferredPaymentMethodResponseDto,
 } from './customer';
+export {
+  CustomerPaymentMethodItemDto,
+  ListPaymentMethodsForCustomerResponseDto,
+} from './payment-method';
 export { ErrorResponseDto, successResponse } from './shared/api-response.dto';
 

@@ -4,6 +4,6 @@ import { PlaceOrderContext } from './place-order-context';
 
 export class PaymentMethodHandler extends BaseOrderHandler {
   protected async process(ctx: PlaceOrderContext): Promise<void> {
-    await paymentMethodService.getActiveById(ctx.input.paymentMethodId);
+    await paymentMethodService.getActivePaymentMethodById(ctx.input.paymentMethodId);
   }
 }

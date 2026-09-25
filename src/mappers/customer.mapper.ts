@@ -1,5 +1,10 @@
-import { CustomerOrderHistoryItemDto, CustomerOrderHistoryResponseDto } from '../dtos';
+import {
+  CustomerOrderHistoryItemDto,
+  CustomerOrderHistoryResponseDto,
+  SetPreferredPaymentMethodResponseDto,
+} from '../dtos';
 import { ListCustomerOrdersResult, OrderListRow } from '../types/order';
+import { SetPreferredPaymentMethodResult } from '../types/payment-method';
 
 const round = (value: number): number => Math.round(value * 100) / 100;
 
@@ -25,4 +30,13 @@ export const toCustomerOrderHistory = (
   page: input.page,
   limit: input.limit,
   total: input.total,
+});
+
+export const toSetPreferredPaymentMethod = (
+  input: SetPreferredPaymentMethodResult,
+): SetPreferredPaymentMethodResponseDto => ({
+  customerId: input.customerId,
+  paymentMethodId: input.paymentMethodId,
+  methodName: input.methodName,
+  alreadyPreferred: input.alreadyPreferred,
 });
