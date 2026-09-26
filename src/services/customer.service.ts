@@ -1,4 +1,4 @@
-import { AppError, AUTH_ERRORS } from '../errors';
+import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../errors';
 import { Customer } from '../models';
 import { customerRepository } from '../repositories/customer.repository';
 import {
@@ -7,20 +7,35 @@ import {
   ListAddressesResult,
   UpdateAddressInput,
 } from '../types/address';
+import { DeactivateAccountOutcome, DeactivateAccountResult } from '../types/customer';
 import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
 import { addressService } from './address.service';
 import { orderService } from './order.service';
 import { paymentMethodService } from './payment-method.service';
+import { requireActiveCustomer } from './require-active-customer';
 
 export class CustomerService {
   async getCustomerById(customerId: number): Promise<Customer> {
-    const customer = await customerRepository.getCustomerById(customerId);
-    if (!customer) {
+    return requireActiveCustomer(customerId);
+  }
+
+  async deactivateAccount(customerId: number): Promise<DeactivateAccountResult> {
+    const result = await customerRepository.deactivateAccount(customerId);
+
+    if (result.outcome === DeactivateAccountOutcome.MISSING) {
       throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
     }
 
-    return customer;
+    if (result.outcome === DeactivateAccountOutcome.BLOCKED) {
+      throw AppError.conflict(CUSTOMER_ERRORS.ORDERS_IN_PROGRESS);
+    }
+
+    return {
+      customerId,
+      isActive: false,
+      alreadyDeactivated: result.outcome === DeactivateAccountOutcome.ALREADY,
+    };
   }
 
   async listCustomerOrders(

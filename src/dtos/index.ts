@@ -39,6 +39,7 @@ export {
   CustomerOrderHistoryItemDto,
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,
+  DeactivateAccountResponseDto,
   SetPreferredPaymentMethodDto,
   SetPreferredPaymentMethodResponseDto,
 } from './customer';

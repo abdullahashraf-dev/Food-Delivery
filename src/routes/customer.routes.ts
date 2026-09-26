@@ -5,6 +5,7 @@ import {
   CustomerIdOpenApiHeaders,
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,
+  DeactivateAccountResponseDto,
   ErrorResponseDto,
   SetPreferredPaymentMethodDto,
   SetPreferredPaymentMethodResponseDto,
@@ -36,6 +37,10 @@ registry.registerPath({
     },
     401: {
       description: 'Authentication required',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    403: {
+      description: 'Account is deactivated',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
   },
@@ -77,12 +82,48 @@ registry.registerPath({
       description: 'Authentication required',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
+    403: {
+      description: 'Account is deactivated',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
     404: {
       description: 'Payment method not found or inactive',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
   },
 });
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/deactivate',
+  tags: ['Customer'],
+  summary: 'Deactivate customer account',
+  description:
+    'Turns off the authenticated customer account. Clears the cart and keeps orders, addresses, and payment history. An account that is already off returns success. An order in progress returns 409. Requires the x-customer-id header.',
+  request: {
+    headers: CustomerIdOpenApiHeaders,
+  },
+  responses: {
+    200: {
+      description: 'Account deactivated or already deactivated',
+      content: { 'application/json': { schema: successResponse(DeactivateAccountResponseDto) } },
+    },
+    401: {
+      description: 'Authentication required',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    409: {
+      description: 'An order is in progress',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+customerRoutes.post(
+  '/deactivate',
+  requireCustomerHeader,
+  customerController.deactivateAccount,
+);
 
 customerRoutes.put(
   '/preferred-payment-method',

@@ -32,6 +32,10 @@ registry.registerPath({
       description: 'Authentication required',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
+    403: {
+      description: 'Account is deactivated',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
   },
 });
 

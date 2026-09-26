@@ -8,6 +8,10 @@ export {
   toOrderSummary,
   toRestaurantOrderHistory,
 } from './order.mapper';
-export { toCustomerOrderHistory, toSetPreferredPaymentMethod } from './customer.mapper';
+export {
+  toCustomerOrderHistory,
+  toDeactivateAccount,
+  toSetPreferredPaymentMethod,
+} from './customer.mapper';
 export { toCustomerPaymentMethodList } from './payment-method.mapper';
 

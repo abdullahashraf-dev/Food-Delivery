@@ -5,6 +5,7 @@ import {
   ListPaymentMethodsForCustomerResult,
   SetPreferredPaymentMethodResult,
 } from '../types/payment-method';
+import { requireActiveCustomer } from './require-active-customer';
 
 export class PaymentMethodService {
   async getActivePaymentMethodById(paymentMethodId: number): Promise<PaymentMethod> {
@@ -24,6 +25,8 @@ export class PaymentMethodService {
   async listPaymentMethodsWithPreferredOneForCustomer(
     customerId: number,
   ): Promise<ListPaymentMethodsForCustomerResult> {
+    await requireActiveCustomer(customerId);
+
     const paymentMethods =
       await paymentMethodRepository.listActiveWithPreferredForCustomer(customerId);
 

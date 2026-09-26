@@ -7,6 +7,7 @@ export type {
   UpdateAddressOptions,
 } from './address';
 export type { CartItemResponse, CheckoutCartItem, InsertCartLineData } from './cart';
+export type { DeactivateAccountResult } from './customer';
 export type {
   CustomerPaymentMethodListItem,
   ListPaymentMethodsForCustomerResult,
