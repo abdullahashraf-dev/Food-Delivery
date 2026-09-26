@@ -1,3 +1,4 @@
+export { addressController, AddressController } from './address.controller';
 export { healthController, HealthController } from './health.controller';
 export { cartController, CartController } from './cart.controller';
 export { customerController, CustomerController } from './customer.controller';

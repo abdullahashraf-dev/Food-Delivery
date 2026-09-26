@@ -13,6 +13,7 @@ export const buildOpenApiDocument = () =>
     servers: [{ url: env.apiPrefix, description: 'Current API prefix' }],
     tags: [
       { name: 'Health', description: 'Process and database health' },
+      { name: 'Addresses', description: 'Customer delivery addresses' },
       { name: 'Cart', description: 'Shopping cart' },
       { name: 'Order', description: 'Customer orders' },
     ],

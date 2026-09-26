@@ -1,3 +1,10 @@
+export {
+  AddressIdParamsDto,
+  AddressResponseDto,
+  CreateAddressDto,
+  ListAddressesResponseDto,
+  UpdateAddressDto,
+} from './address';
 export { AddCartItemDto } from './cart/add-cart-item.dto';
 export { AddCartItemResponseDto } from './cart/add-cart-item.response.dto';
 export { CartItemResponseDto } from './cart/cart-item.response.dto';

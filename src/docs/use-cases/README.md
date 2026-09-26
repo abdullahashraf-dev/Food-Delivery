@@ -1,6 +1,6 @@
 # Use cases
 
-Guest cart, checkout, order, restaurant order history, and payment method flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Guest cart, checkout, order, restaurant order history, payment method, and address flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
@@ -798,6 +798,350 @@ sequenceDiagram
                 System->>System: Update to new default method
                 System-->>App: Success
                 App-->>Customer: Show "Default payment method updated"
+            end
+        end
+    end
+```
+
+---
+
+## Address
+
+Customers manage delivery addresses used at checkout. Every route requires `x-customer-id`. An unknown customer is **401**. Another customer's address, or a soft-deleted address, is **404**. The first address is saved as the default. Setting a default clears the others in one transaction. Deleting the default promotes the newest remaining address.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [List addresses](#list-addresses) | `GET /addresses` | [flowchart](./address/list/list-addresses-flowchart.md) | [sequence](./address/list/list-addresses-sequence-diagram.md) |
+| [Create address](#create-address) | `POST /addresses` | [flowchart](./address/create/create-address-flowchart.md) | [sequence](./address/create/create-address-sequence-diagram.md) |
+| [Update address](#update-address) | `PATCH /addresses/:addressId` | [flowchart](./address/update/update-address-flowchart.md) | [sequence](./address/update/update-address-sequence-diagram.md) |
+| [Delete address](#delete-address) | `DELETE /addresses/:addressId` | [flowchart](./address/delete/delete-address-flowchart.md) | [sequence](./address/delete/delete-address-sequence-diagram.md) |
+| [Set default address](#set-default-address) | `PUT /addresses/:addressId/default` | [flowchart](./address/set-default/set-default-address-flowchart.md) | [sequence](./address/set-default/set-default-address-sequence-diagram.md) |
+
+---
+
+### List addresses
+
+`GET /addresses` — active addresses for the customer, default first. An empty list is **200** with `addresses: []`.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /addresses"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Load[(Load addresses where deleted_at is null, default first)]
+    Load --> Res200(["200 OK with customerId and addresses"])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: GET /addresses<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else valid customer header
+        API->>Customers: listAddresses(customerId)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: listForCustomer(customerId)
+            Addresses->>Store: listByCustomer(customerId)
+            Store-->>Addresses: addresses
+            Addresses-->>Customers: customerId + addresses
+            Customers-->>API: address list
+            API-->>Client: 200 OK { customerId, addresses }
+        end
+    end
+```
+
+---
+
+### Create address
+
+`POST /addresses` — required `city`, `area`, and `street`. The first address is the default. `isDefault: true` clears every other default in one transaction. Returns **201**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["POST /addresses"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> ValidateBody{Valid body?}
+    ValidateBody -- No --> Res400[400 Bad Request]
+    ValidateBody -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Count{Any active addresses?}
+    Count -- No --> SaveDefault[(Insert as default)]
+    Count -- Yes --> Flag{isDefault true?}
+    Flag -- Yes --> Tx[(Clear other defaults, then insert as default)]
+    Flag -- No --> Save[(Insert with isDefault false)]
+    SaveDefault --> Res201(["201 Created"])
+    Tx --> Res201
+    Save --> Res201
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: POST /addresses { city, area, street, ... }<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader + validateRequest body
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else body invalid
+        API-->>Client: 400 Bad Request
+    else valid
+        API->>Customers: createAddress(customerId, body)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: create(customerId, body)
+            Addresses->>Store: createForCustomer(customerId, body)
+            alt first address or isDefault true
+                Store->>Store: transaction: clear defaults, insert isDefault true
+            else not default
+                Store->>Store: insert isDefault false
+            end
+            Store-->>Addresses: address
+            Addresses-->>Customers: address
+            Customers-->>API: address
+            API-->>Client: 201 Created
+        end
+    end
+```
+
+---
+
+### Update address
+
+`PATCH /addresses/:addressId` — only fields sent in the body change. An empty body is **400**. Clearing `isDefault` on the only default is **409**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["PATCH /addresses/:addressId"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> Validate{Valid params and body?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Load{Address belongs to customer?}
+    Load -- No --> Res404[404 Address not found]
+    Load -- Yes --> Default{Setting isDefault false on the only default?}
+    Default -- Yes --> Res409[409 Conflict]
+    Default -- No --> Write{isDefault true?}
+    Write -- Yes --> Tx[(Clear other defaults, then update)]
+    Write -- No --> Save[(Update sent fields)]
+    Tx --> Res200(["200 OK"])
+    Save --> Res200
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: PATCH /addresses/:addressId<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader + validateRequest
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else params or body invalid
+        API-->>Client: 400 Bad Request
+    else valid
+        API->>Customers: updateAddress(customerId, addressId, body)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: update(customerId, addressId, body)
+
+            alt body has no fields
+                Addresses-->>API: 400 Bad Request
+                API-->>Client: 400 Bad Request
+            else address not found
+                Addresses->>Store: getById(customerId, addressId)
+                Store-->>API: 404 Address not found
+                API-->>Client: 404 Address not found
+            else clearing the only default
+                Addresses-->>API: 409 Conflict
+                API-->>Client: 409 Conflict
+            else address updated
+                Addresses->>Store: transaction: update row, clear other defaults when needed
+                Store-->>API: address
+                API-->>Client: 200 OK
+            end
+        end
+    end
+```
+
+---
+
+### Delete address
+
+`DELETE /addresses/:addressId` — soft delete. If it was the default, the newest remaining address becomes the default.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["DELETE /addresses/:addressId"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> Validate{Valid addressId?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Load{Address belongs to customer?}
+    Load -- No --> Res404[404 Address not found]
+    Load -- Yes --> Soft[(Set deleted_at)]
+    Soft --> WasDefault{Was default?}
+    WasDefault -- Yes --> Promote[(Set newest remaining address as default)]
+    WasDefault -- No --> Res200(["200 OK"])
+    Promote --> Res200
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: DELETE /addresses/:addressId<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader + validateRequest params
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else addressId invalid
+        API-->>Client: 400 Bad Request
+    else valid
+        API->>Customers: deleteAddress(customerId, addressId)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: remove(customerId, addressId)
+            Addresses->>Store: getById(customerId, addressId)
+
+            alt not found
+                Store-->>API: 404 Address not found
+                API-->>Client: 404 Address not found
+            else found
+                Addresses->>Store: transaction: softRemove
+                alt address was default
+                    Store->>Store: promote newest remaining address
+                end
+                Store-->>API: deleted address
+                API-->>Client: 200 OK
+            end
+        end
+    end
+```
+
+---
+
+### Set default address
+
+`PUT /addresses/:addressId/default` — one default per customer. Setting the current default again is **200** with no write.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["PUT /addresses/:addressId/default"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> Validate{Valid addressId?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Load{Address belongs to customer?}
+    Load -- No --> Res404[404 Address not found]
+    Load -- Yes --> Already{Already default?}
+    Already -- Yes --> Res200(["200 OK, unchanged"])
+    Already -- No --> Tx[(Clear other defaults, set this one)]
+    Tx --> Res200b(["200 OK"])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: PUT /addresses/:addressId/default<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader + validateRequest params
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else addressId invalid
+        API-->>Client: 400 Bad Request
+    else valid
+        API->>Customers: setDefaultAddress(customerId, addressId)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: setDefault(customerId, addressId)
+            Addresses->>Store: getById(customerId, addressId)
+
+            alt not found
+                Store-->>API: 404 Address not found
+                API-->>Client: 404 Address not found
+            else already default
+                Addresses-->>API: address
+                API-->>Client: 200 OK
+            else not default
+                Addresses->>Store: transaction: clear other defaults, set isDefault true
+                Store-->>API: address
+                API-->>Client: 200 OK
             end
         end
     end

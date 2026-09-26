@@ -1,3 +1,11 @@
+export type {
+  AddressFieldPatch,
+  AddressView,
+  CreateAddressInput,
+  ListAddressesResult,
+  UpdateAddressInput,
+  UpdateAddressOptions,
+} from './address';
 export type { CartItemResponse, CheckoutCartItem, InsertCartLineData } from './cart';
 export type {
   CustomerPaymentMethodListItem,
