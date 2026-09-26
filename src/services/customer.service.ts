@@ -1,8 +1,15 @@
 import { AppError, AUTH_ERRORS } from '../errors';
 import { Customer } from '../models';
 import { customerRepository } from '../repositories/customer.repository';
+import {
+  AddressView,
+  CreateAddressInput,
+  ListAddressesResult,
+  UpdateAddressInput,
+} from '../types/address';
 import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
+import { addressService } from './address.service';
 import { orderService } from './order.service';
 import { paymentMethodService } from './payment-method.service';
 
@@ -35,6 +42,40 @@ export class CustomerService {
       customerId,
       paymentMethodId,
     );
+  }
+
+  async listAddresses(customerId: number): Promise<ListAddressesResult> {
+    await this.getCustomerById(customerId);
+
+    return addressService.listForCustomer(customerId);
+  }
+
+  async createAddress(customerId: number, input: CreateAddressInput): Promise<AddressView> {
+    await this.getCustomerById(customerId);
+
+    return addressService.create(customerId, input);
+  }
+
+  async updateAddress(
+    customerId: number,
+    addressId: number,
+    input: UpdateAddressInput,
+  ): Promise<AddressView> {
+    await this.getCustomerById(customerId);
+
+    return addressService.update(customerId, addressId, input);
+  }
+
+  async deleteAddress(customerId: number, addressId: number): Promise<AddressView> {
+    await this.getCustomerById(customerId);
+
+    return addressService.remove(customerId, addressId);
+  }
+
+  async setDefaultAddress(customerId: number, addressId: number): Promise<AddressView> {
+    await this.getCustomerById(customerId);
+
+    return addressService.setDefault(customerId, addressId);
   }
 }
 

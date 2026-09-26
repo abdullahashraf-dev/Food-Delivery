@@ -1,3 +1,4 @@
+export { toAddress, toAddressList } from './address.mapper';
 export {
   toCartItemResponse,
   toCartResponse,
