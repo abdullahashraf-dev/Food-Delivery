@@ -17,6 +17,7 @@
     "lint": "oxlint src",
     "lint:arch": "node scripts/check-arch-types.cjs && depcruise \"src/**/*.ts\" --config .dependency-cruiser.cjs",
     "typecheck": "tsc --noEmit",
+    "test": "node tests/run.mjs",
     "prepare": "husky"
   },
   "packageManager": "pnpm@10.30.2",
