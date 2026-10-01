@@ -23,7 +23,7 @@ RUN pnpm build
 FROM deps AS production
 ENV NODE_ENV=production
 ENV HUSKY=0
-RUN pnpm prune --prod
+RUN pnpm prune --prod --ignore-scripts
 COPY --from=build /app/dist ./dist
 EXPOSE 3000
 CMD ["node", "dist/server.js"]
