@@ -20,11 +20,10 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN pnpm build
 
-FROM base AS production
+FROM deps AS production
 ENV NODE_ENV=production
 ENV HUSKY=0
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile --prod
+RUN pnpm prune --prod
 COPY --from=build /app/dist ./dist
 EXPOSE 3000
 CMD ["node", "dist/server.js"]
