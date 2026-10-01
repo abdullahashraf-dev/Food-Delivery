@@ -12,7 +12,7 @@ const listForRestaurant = mock.fn();
 const listCustomerOrders = mock.fn();
 
 mock.module('../../src/services/index.ts', {
-  exports: {
+  namedExports: {
     orderService: {
       getSummary,
       listForRestaurant,

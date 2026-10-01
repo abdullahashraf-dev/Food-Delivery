@@ -9,25 +9,25 @@ const requireActiveCustomer = mock.fn();
 const listCustomerOrders = mock.fn();
 
 mock.module('../../src/repositories/customer.repository.ts', {
-  exports: {
+  namedExports: {
     customerRepository: {},
   },
 });
 
 mock.module('../../src/services/address.service.ts', {
-  exports: {
+  namedExports: {
     addressService: {},
   },
 });
 
 mock.module('../../src/services/payment-method.service.ts', {
-  exports: {
+  namedExports: {
     paymentMethodService: {},
   },
 });
 
 mock.module('../../src/services/order.service.ts', {
-  exports: {
+  namedExports: {
     orderService: {
       listCustomerOrders,
     },
@@ -35,7 +35,7 @@ mock.module('../../src/services/order.service.ts', {
 });
 
 mock.module('../../src/services/require-active-customer.ts', {
-  exports: {
+  namedExports: {
     requireActiveCustomer,
   },
 });

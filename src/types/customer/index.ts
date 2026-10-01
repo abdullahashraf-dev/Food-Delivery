@@ -1,5 +1,4 @@
 export type {
-  DeactivateAccountOutcome,
   DeactivateAccountPersistence,
   DeactivateAccountResult,
 } from './deactivate-account';

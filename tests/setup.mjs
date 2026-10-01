@@ -1,3 +1,6 @@
+import { register } from 'node:module';
+
+register(new URL('./loader.mjs', import.meta.url));
 import 'reflect-metadata';
 
 process.env.NODE_ENV ??= 'test';
