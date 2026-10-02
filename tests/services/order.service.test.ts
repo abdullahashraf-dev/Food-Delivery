@@ -12,7 +12,7 @@ const findByRestaurantId = mock.fn();
 const getById = mock.fn();
 
 mock.module('../../src/repositories/order.repository.ts', {
-  exports: {
+  namedExports: {
     orderRepository: {
       getOrdersByCustomerId,
       findByRestaurantId,
@@ -21,7 +21,7 @@ mock.module('../../src/repositories/order.repository.ts', {
 });
 
 mock.module('../../src/services/cart.service.ts', {
-  exports: {
+  namedExports: {
     cartService: {
       viewCart,
       clearCartLines: mock.fn(),
@@ -30,7 +30,7 @@ mock.module('../../src/services/cart.service.ts', {
 });
 
 mock.module('../../src/services/restaurant.service.ts', {
-  exports: {
+  namedExports: {
     restaurantService: {
       getById,
     },
@@ -38,13 +38,13 @@ mock.module('../../src/services/restaurant.service.ts', {
 });
 
 mock.module('../../src/services/require-active-customer.ts', {
-  exports: {
+  namedExports: {
     requireActiveCustomer: mock.fn(),
   },
 });
 
 mock.module('../../src/handlers/place-order/index.ts', {
-  exports: {
+  namedExports: {
     buildPlaceOrderChain: mock.fn(),
   },
 });
