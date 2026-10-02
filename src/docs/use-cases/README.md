@@ -1,6 +1,6 @@
 # Use cases
 
-Guest cart, checkout, order, and restaurant order history flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Guest cart, checkout, order, restaurant order history, payment method, and address flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
@@ -293,11 +293,13 @@ sequenceDiagram
 
 ## Order
 
-Guest checkout uses `x-guest-cart-token` for the order summary quote. Place order and order details use `x-customer-id`. Place order loads the cart by `customerId`, not `x-guest-cart-token`. Order details returns one order that belongs to that customer.
+Guest checkout uses `x-guest-cart-token` for the order summary quote. Place order, order details, and customer order history use `x-customer-id`. Place order loads the cart by `customerId`, not `x-guest-cart-token`. Order details returns one order that belongs to that customer. Customer order history returns a paginated list of past orders for that customer.
 
 Order summary is a read-only checkout quote from the guest cart. It does not create an `order` row. A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
 
 Restaurant order history lists persisted orders for one restaurant. An unknown restaurant is **404**. An empty history is **200** with `orders: []`.
+
+Customer order history lists persisted orders for the authenticated customer. An unauthenticated customer is **401**. An empty history is **200** with `orders: []`.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
@@ -305,6 +307,7 @@ Restaurant order history lists persisted orders for one restaurant. An unknown r
 | [Place order](#place-order) | `POST /orders` | [flowchart](./order/place-order/place-order-flowchart.md) | [sequence](./order/place-order/place-order-sequence-diagram.md) |
 | [Order details](#order-details) | `GET /orders/:orderId` | [flowchart](./order/order-details/order-details-flowchart.md) | [sequence](./order/order-details/order-details-sequence-diagram.md) |
 | [Restaurant order history](#restaurant-order-history) | `GET /restaurants/:restaurantId/orders` | [flowchart](./order/restaurant-history/restaurant-order-history-flowchart.md) | [sequence](./order/restaurant-history/restaurant-order-history-sequence-diagram.md) |
+| [Customer order history](#customer-order-history) | `GET /customers/orders` | [flowchart](./order/customer-history/customer-order-history-flowchart.md) | [sequence](./order/customer-history/customer-order-history-sequence-diagram.md) |
 
 ---
 
@@ -374,102 +377,136 @@ sequenceDiagram
 
 ### Place order
 
-`POST /orders` — authenticate the customer, load their cart, reject mixed-restaurant or inactive-restaurant carts and unavailable items, validate address, then persist the order and clear cart lines in one transaction.
+`POST /orders` — validate customer identity and payload, run the Place Order Chain of Responsibility (CartHandler, RestaurantHandler, AddressHandler, PaymentMethodHandler, OrderCalculationHandler), then persist order, items, tracking, payment transaction, and clear cart lines inside an atomic write transaction.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    A[Customer submits order] --> B{User authenticated?}
+    A[Customer submits order POST /orders] --> B{Valid x-customer-id header?}
 
-    B -- No --> C[Return authentication error]
-    B -- Yes --> D[Load cart]
+    B -- No --> C[Return 401 Unauthorized]
+    B -- Yes --> D{Valid request body?}
 
-    D --> E{Cart has items?}
-    E -- No --> F[Return empty cart error]
-    E -- Yes --> G{Items belong to same restaurant?}
+    D -- No --> E[Return 400 Bad Request]
+    D -- Yes --> F[Build & execute Place Order Chain]
 
-    G -- No --> H[Return restaurant validation error]
-    G -- Yes --> RA{Restaurant is active?}
+    subgraph COR [Chain of Responsibility]
+        F --> H1[1. CartHandler: Load customer cart]
+        H1 --> H1_Check{Cart exists and has items?}
+        H1_Check -- No --> H1_Err[Return 400 Empty cart]
+        H1_Check -- Yes --> H1_Avail{All items available?}
+        H1_Avail -- No --> H1_AvailErr[Return 400 Items unavailable]
+        H1_Avail -- Yes --> H2[2. RestaurantHandler: Validate restaurant]
 
-    RA -- No --> RB[Return restaurant not found error]
-    RA -- Yes --> I[Validate item availability]
+        H2 --> H2_Check{Restaurant exists and active?}
+        H2_Check -- No --> H2_Err[Return 404 Restaurant not found]
+        H2_Check -- Yes --> H3[3. AddressHandler: Validate address]
 
-    I --> J{All items available?}
-    J -- No --> K[Return unavailable item error]
-    J -- Yes --> L[Validate delivery address]
+        H3 --> H3_Check{Customer address exists?}
+        H3_Check -- No --> H3_Err[Return 404 Address not found]
+        H3_Check -- Yes --> H4[4. PaymentMethodHandler: Validate payment method]
 
-    L --> M{Address valid?}
-    M -- No --> N[Return address error]
-    M -- Yes --> O[Begin database transaction]
+        H4 --> H4_Check{Payment method exists and active?}
+        H4_Check -- No --> H4_Err[Return 404 Payment method not found]
+        H4_Check -- Yes --> H5[5. OrderCalculationHandler: Calculate totals & item snapshots]
+    end
 
-    O --> P[Calculate order totals]
-    P --> Q[Create order with initial status]
-    Q --> R[Create order item snapshots]
-    R --> S[Create initial OrderTracking record]
-    S --> T[Create order Transaction record]
-    T --> U[Clear or convert cart]
-    U --> V[Commit database transaction]
+    H5 --> TX[Begin Database Transaction]
 
-    V --> W[Return order details]
+    subgraph Persistence [Write-Only Transaction]
+        TX --> W1[Insert Order with PENDING status & address snapshot]
+        W1 --> W2[Insert Order Items snapshot records]
+        W2 --> W3[Insert initial OrderTracking record PENDING]
+        W3 --> W4[Insert Payment Transaction PENDING with idempotency key]
+        W4 --> W5[Clear cart lines]
+        W5 --> W6[Commit Database Transaction]
+    end
+
+    W6 --> Res[Return 201 Created + OrderDetailsResponse]
 ```
 
 #### Sequence
 
 ```mermaid
 sequenceDiagram
+    autonumber
     actor Customer
-    participant API as Order API
+    participant API as Order API (Controller)
+    participant Orders as Order Service
+    participant Chain as Place Order Chain (CoR)
     participant Cart as Cart Service
+    participant Rest as Restaurant Service
+    participant Addr as Address Service
+    participant Pay as Payment Method Service
     participant DB as Database
 
-    Customer->>API: Submit order request
+    Customer->>API: POST /orders { addressId, paymentMethodId }<br/>[Header: x-customer-id]
 
-    API->>API: Validate authentication
+    API->>API: Validate x-customer-id & request body
 
-    alt User is not authenticated
-        API-->>Customer: Return authentication error
-    else User is authenticated
-        API->>Cart: Load customer's cart
-        Cart-->>API: Return cart items
+    alt Missing/invalid customer header
+        API-->>Customer: 401 Unauthorized
+    else Invalid request payload
+        API-->>Customer: 400 Bad Request
+    else Valid request
+        API->>Orders: placeOrder(customerId, input)
+        Orders->>Chain: buildPlaceOrderChain().handle(ctx)
 
-        alt Cart is empty
-            API-->>Customer: Return empty cart error
-        else Cart contains items
-            API->>API: Validate items belong to one restaurant
+        Note over Chain,Cart: 1. CartHandler
+        Chain->>Cart: getCartWithItemsByCustomerId(customerId)
+        Cart-->>Chain: cartWithItems (cart, items)
 
-            alt Items belong to different restaurants
-                API-->>Customer: Return restaurant validation error
-            else Items belong to same restaurant
-                API->>API: Validate restaurant is active
+        alt Cart is missing or empty
+            Chain-->>API: 400 Bad Request (EMPTY_CART)
+            API-->>Customer: 400 Bad Request
+        else Any item unavailable
+            Chain-->>API: 400 Bad Request (ITEMS_UNAVAILABLE)
+            API-->>Customer: 400 Bad Request
+        else Cart items valid
+            Note over Chain,Rest: 2. RestaurantHandler
+            Chain->>Rest: getActiveRestaurantById(restaurantId)
+            Rest-->>Chain: restaurant
 
-                alt Restaurant is missing or inactive
-                    API-->>Customer: Return restaurant not found error
-                else Restaurant is active
-                    API->>API: Validate item availability
+            alt Restaurant not found or inactive
+                Chain-->>API: 404 Not Found (RESTAURANT_NOT_FOUND)
+                API-->>Customer: 404 Not Found
+            else Restaurant is active
+                Note over Chain,Addr: 3. AddressHandler
+                Chain->>Addr: getCustomerAddressById(customerId, addressId)
+                Addr-->>Chain: address
 
-                    alt One or more items unavailable
-                        API-->>Customer: Return unavailable item error
-                    else All items available
-                        API->>API: Validate delivery address
+                alt Address not found for customer
+                    Chain-->>API: 404 Not Found (ADDRESS_NOT_FOUND)
+                    API-->>Customer: 404 Not Found
+                else Address is valid
+                    Note over Chain,Pay: 4. PaymentMethodHandler
+                    Chain->>Pay: getActiveById(paymentMethodId)
+                    Pay-->>Chain: paymentMethod
 
-                        alt Address is invalid
-                            API-->>Customer: Return address error
-                        else Address is valid
-                            API->>DB: BEGIN TRANSACTION
+                    alt Payment method not found or inactive
+                        Chain-->>API: 404 Not Found (PAYMENT_METHOD_NOT_FOUND)
+                        API-->>Customer: 404 Not Found
+                    else Payment method is active
+                        Note over Chain: 5. OrderCalculationHandler
+                        Chain->>Chain: Compute serviceFees & totalAmount
+                        Chain->>Chain: Build order item snapshot data
+                        Chain-->>Orders: Populated PlaceOrderContext
 
-                            API->>DB: Calculate order totals
-                            API->>DB: Create Order with initial status
-                            API->>DB: Create OrderItem records with snapshots
-                            API->>DB: Create initial OrderTracking record
-                            API->>DB: Create order Transaction record
-                            API->>DB: Clear or convert cart
+                        Note over Orders,DB: Write-Only Database Transaction
+                        Orders->>DB: BEGIN TRANSACTION (runInTransaction)
+                        Orders->>DB: insertOrder(PENDING, addressSnapshot, totalAmount)
+                        DB-->>Orders: order (orderId)
+                        Orders->>DB: insertOrderItems(orderId, orderItems)
+                        Orders->>DB: insertTrackingOrder(orderId, PENDING)
+                        Orders->>DB: insertPaymentTransaction(customerId, amount, idempotencyKey, PENDING)
+                        Orders->>Cart: clearCartLines(cartId, manager)
+                        Cart->>DB: delete cart items
+                        Orders->>DB: COMMIT TRANSACTION
+                        DB-->>Orders: Transaction committed
 
-                            API->>DB: COMMIT TRANSACTION
-
-                            DB-->>API: Transaction committed
-                            API-->>Customer: Return order details
-                        end
+                        Orders-->>API: { order, items }
+                        API-->>Customer: 201 Created (OrderDetailsResponseDto)
                     end
                 end
             end
@@ -581,3 +618,532 @@ sequenceDiagram
         end
     end
 ```
+
+---
+
+### Customer order history
+
+`GET /customers/orders` — authenticate the customer via `x-customer-id`, validate query parameters (`status`, `page`, `limit`), fetch paginated orders newest first, and return paginated order history with item counts. An unauthenticated customer is **401**. An empty history is **200** with `orders: []`.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /customers/orders?status&page&limit"]) --> CheckAuth{Valid x-customer-id header?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> ValidateQuery{Valid query params: status, page, limit?}
+
+    ValidateQuery -- No --> Res400[400 Bad Request]
+    ValidateQuery -- Yes --> LoadCustomer[(Load customer by customerId)]
+
+    LoadCustomer --> CustomerExists{Customer exists?}
+    CustomerExists -- No --> Res401Customer[401 Unauthorized: Customer not found]
+    CustomerExists -- Yes --> LoadOrders[(Query orders by customerId newest first with pagination)]
+
+    LoadOrders --> OrdersFound{Has orders?}
+    OrdersFound -- No --> Res200Empty(["200 OK with empty orders list [] & total: 0"])
+    OrdersFound -- Yes --> MapHistory[Map orders with item counts & snapshots]
+    MapHistory --> Res200(["200 OK with paginated order history"])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Customers as Customer Service
+    participant Orders as Order Service
+    participant Store as Order Repository
+
+    Client->>API: GET /customers/orders?status&page&limit<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader middleware
+
+    alt x-customer-id header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else valid customer header
+        API->>API: validateRequest query (status, page, limit)
+
+        alt invalid query params
+            API-->>Client: 400 Bad Request
+        else valid query
+            API->>Customers: listOrders(customerId, query)
+            Customers->>Customers: getCustomerById(customerId)
+
+            alt customer not found
+                Customers-->>API: 401 Unauthorized
+                API-->>Client: 401 Unauthorized
+            else customer exists
+                Customers->>Orders: listForCustomer(customerId, query)
+                Orders->>Store: findByCustomerId(customerId, status, skip, take)
+                Store-->>Orders: { rows, total }
+                Orders-->>Customers: { customerId, orders, page, limit, total }
+                Customers-->>API: paginated history
+                API-->>Client: 200 OK { customerId, orders, page, limit, total }
+            end
+        end
+    end
+```
+
+---
+
+## Payment method
+
+The customer opens Payment Settings, views available payment methods, then sets one as the default. List uses `GET /payment-methods`. Set default uses `PUT /customers/preferred-payment-method`.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [List payment methods for customer](#list-payment-methods-for-customer) | `GET /payment-methods` | [flowchart](./payment-method/list-for-customer/list-payment-methods-for-customer-flowchart.md) | [sequence](./payment-method/list-for-customer/list-payment-methods-for-customer-sequence-diagram.md) |
+| [Add customer preferred method](#add-customer-preferred-method) | `PUT /customers/preferred-payment-method` | [flowchart](./payment-method/add-customer-prefered-method/add-customer-prefered-method-flowchart%20copy.md) | [sequence](./payment-method/add-customer-prefered-method/add-customer-prefered-method-sequence-diagram.md) |
+
+---
+
+### List payment methods for customer
+
+`GET /payment-methods` — the customer opens Payment Settings and the app requests available payment methods. Requires `x-customer-id`. Returns display fields plus `isPreferred`. Does not return `config`.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /payment-methods"]) --> CheckAuth{Valid x-customer-id header?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> LoadMethods["Load active methods left-joined to preferred for this customer"]
+    LoadMethods --> Res200(["200 OK with customerId and paymentMethods"])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant System
+
+    Customer->>App: Opens Payment Settings
+    App->>System: Request available payment methods
+    System-->>App: Return list of methods
+    App-->>Customer: Display payment methods
+```
+
+---
+
+### Add customer preferred method
+
+`PUT /customers/preferred-payment-method` — the customer selects a method and clicks Set as Default. The system validates the method is active, then creates the preferred method, leaves it unchanged if it is already the same, or updates it if it is different.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["Customer opens Payment Settings"]) --> ViewMethods["View available payment methods"]
+    ViewMethods --> SelectMethod["Customer selects a payment method"]
+    SelectMethod --> SetDefault["Customer sets it as default"]
+    SetDefault --> ValidateMethod{Is method valid and active?}
+    
+    ValidateMethod -- No --> Error["Show error message"]
+    ValidateMethod -- Yes --> HasExisting{Does customer have existing preferred method?}
+    
+    HasExisting -- No --> SetAsDefault["Set selected as preferred"]
+    HasExisting -- Yes --> IsSame{Is this the same as current preferred?}
+    
+    IsSame -- Yes --> NoChange["No change needed"]
+    IsSame -- No --> UpdateDefault["Update to new default method"]
+    
+    SetAsDefault --> Success["Show confirmation"]
+    NoChange --> Success
+    UpdateDefault --> Success
+    Error --> EndNode(["End"])
+    Success --> EndNode
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant System
+
+    Customer->>App: Opens Payment Settings
+    App->>System: Request available payment methods
+    System-->>App: Return list of methods
+    App-->>Customer: Display payment methods
+
+    Customer->>App: Selects a method + clicks "Set as Default"
+    App->>System: Request to set method as default
+
+    System->>System: Validate method exists and is active
+
+    alt Method invalid or inactive
+        System-->>App: Error
+        App-->>Customer: Show error message
+    else Method valid and active
+        System->>System: Check if customer has existing preferred method
+
+        alt No existing preferred
+            System->>System: Set selected as preferred
+            System-->>App: Success
+            App-->>Customer: Show "Default payment method set"
+        else Has existing preferred
+            System->>System: Check if same as current preferred
+
+            alt Same method
+                System-->>App: No change needed
+                App-->>Customer: Show "Already set as default"
+            else Different method
+                System->>System: Update to new default method
+                System-->>App: Success
+                App-->>Customer: Show "Default payment method updated"
+            end
+        end
+    end
+```
+
+---
+
+## Address
+
+Customers manage delivery addresses used at checkout. Every route requires `x-customer-id`. An unknown customer is **401**. Another customer's address, or a soft-deleted address, is **404**. The first address is saved as the default. Setting a default clears the others in one transaction. Deleting the default promotes the newest remaining address.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [List addresses](#list-addresses) | `GET /addresses` | [flowchart](./address/list/list-addresses-flowchart.md) | [sequence](./address/list/list-addresses-sequence-diagram.md) |
+| [Create address](#create-address) | `POST /addresses` | [flowchart](./address/create/create-address-flowchart.md) | [sequence](./address/create/create-address-sequence-diagram.md) |
+| [Update address](#update-address) | `PATCH /addresses/:addressId` | [flowchart](./address/update/update-address-flowchart.md) | [sequence](./address/update/update-address-sequence-diagram.md) |
+| [Delete address](#delete-address) | `DELETE /addresses/:addressId` | [flowchart](./address/delete/delete-address-flowchart.md) | [sequence](./address/delete/delete-address-sequence-diagram.md) |
+| [Set default address](#set-default-address) | `PUT /addresses/:addressId/default` | [flowchart](./address/set-default/set-default-address-flowchart.md) | [sequence](./address/set-default/set-default-address-sequence-diagram.md) |
+
+---
+
+### List addresses
+
+`GET /addresses` — active addresses for the customer, default first. An empty list is **200** with `addresses: []`.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /addresses"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Load[(Load addresses where deleted_at is null, default first)]
+    Load --> Res200(["200 OK with customerId and addresses"])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: GET /addresses<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else valid customer header
+        API->>Customers: listAddresses(customerId)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: listForCustomer(customerId)
+            Addresses->>Store: listByCustomer(customerId)
+            Store-->>Addresses: addresses
+            Addresses-->>Customers: customerId + addresses
+            Customers-->>API: address list
+            API-->>Client: 200 OK { customerId, addresses }
+        end
+    end
+```
+
+---
+
+### Create address
+
+`POST /addresses` — required `city`, `area`, and `street`. The first address is the default. `isDefault: true` clears every other default in one transaction. Returns **201**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["POST /addresses"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> ValidateBody{Valid body?}
+    ValidateBody -- No --> Res400[400 Bad Request]
+    ValidateBody -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Count{Any active addresses?}
+    Count -- No --> SaveDefault[(Insert as default)]
+    Count -- Yes --> Flag{isDefault true?}
+    Flag -- Yes --> Tx[(Clear other defaults, then insert as default)]
+    Flag -- No --> Save[(Insert with isDefault false)]
+    SaveDefault --> Res201(["201 Created"])
+    Tx --> Res201
+    Save --> Res201
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: POST /addresses { city, area, street, ... }<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader + validateRequest body
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else body invalid
+        API-->>Client: 400 Bad Request
+    else valid
+        API->>Customers: createAddress(customerId, body)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: create(customerId, body)
+            Addresses->>Store: createForCustomer(customerId, body)
+            alt first address or isDefault true
+                Store->>Store: transaction: clear defaults, insert isDefault true
+            else not default
+                Store->>Store: insert isDefault false
+            end
+            Store-->>Addresses: address
+            Addresses-->>Customers: address
+            Customers-->>API: address
+            API-->>Client: 201 Created
+        end
+    end
+```
+
+---
+
+### Update address
+
+`PATCH /addresses/:addressId` — only fields sent in the body change. An empty body is **400**. Clearing `isDefault` on the only default is **409**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["PATCH /addresses/:addressId"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> Validate{Valid params and body?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Load{Address belongs to customer?}
+    Load -- No --> Res404[404 Address not found]
+    Load -- Yes --> Default{Setting isDefault false on the only default?}
+    Default -- Yes --> Res409[409 Conflict]
+    Default -- No --> Write{isDefault true?}
+    Write -- Yes --> Tx[(Clear other defaults, then update)]
+    Write -- No --> Save[(Update sent fields)]
+    Tx --> Res200(["200 OK"])
+    Save --> Res200
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: PATCH /addresses/:addressId<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader + validateRequest
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else params or body invalid
+        API-->>Client: 400 Bad Request
+    else valid
+        API->>Customers: updateAddress(customerId, addressId, body)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: update(customerId, addressId, body)
+
+            alt body has no fields
+                Addresses-->>API: 400 Bad Request
+                API-->>Client: 400 Bad Request
+            else address not found
+                Addresses->>Store: getById(customerId, addressId)
+                Store-->>API: 404 Address not found
+                API-->>Client: 404 Address not found
+            else clearing the only default
+                Addresses-->>API: 409 Conflict
+                API-->>Client: 409 Conflict
+            else address updated
+                Addresses->>Store: transaction: update row, clear other defaults when needed
+                Store-->>API: address
+                API-->>Client: 200 OK
+            end
+        end
+    end
+```
+
+---
+
+### Delete address
+
+`DELETE /addresses/:addressId` — soft delete. If it was the default, the newest remaining address becomes the default.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["DELETE /addresses/:addressId"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> Validate{Valid addressId?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Load{Address belongs to customer?}
+    Load -- No --> Res404[404 Address not found]
+    Load -- Yes --> Soft[(Set deleted_at)]
+    Soft --> WasDefault{Was default?}
+    WasDefault -- Yes --> Promote[(Set newest remaining address as default)]
+    WasDefault -- No --> Res200(["200 OK"])
+    Promote --> Res200
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: DELETE /addresses/:addressId<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader + validateRequest params
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else addressId invalid
+        API-->>Client: 400 Bad Request
+    else valid
+        API->>Customers: deleteAddress(customerId, addressId)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: remove(customerId, addressId)
+            Addresses->>Store: getById(customerId, addressId)
+
+            alt not found
+                Store-->>API: 404 Address not found
+                API-->>Client: 404 Address not found
+            else found
+                Addresses->>Store: transaction: softRemove
+                alt address was default
+                    Store->>Store: promote newest remaining address
+                end
+                Store-->>API: deleted address
+                API-->>Client: 200 OK
+            end
+        end
+    end
+```
+
+---
+
+### Set default address
+
+`PUT /addresses/:addressId/default` — one default per customer. Setting the current default again is **200** with no write.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["PUT /addresses/:addressId/default"]) --> CheckAuth{Valid x-customer-id?}
+    CheckAuth -- No --> Res401[401 Unauthorized]
+    CheckAuth -- Yes --> Validate{Valid addressId?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadCustomer{Customer exists?}
+    LoadCustomer -- No --> Res401b[401 Unauthorized]
+    LoadCustomer -- Yes --> Load{Address belongs to customer?}
+    Load -- No --> Res404[404 Address not found]
+    Load -- Yes --> Already{Already default?}
+    Already -- Yes --> Res200(["200 OK, unchanged"])
+    Already -- No --> Tx[(Clear other defaults, set this one)]
+    Tx --> Res200b(["200 OK"])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Address Controller
+    participant Customers as Customer Service
+    participant Addresses as Address Service
+    participant Store as Address Repository
+
+    Client->>API: PUT /addresses/:addressId/default<br/>[Header: x-customer-id]
+    API->>API: requireCustomerHeader + validateRequest params
+
+    alt header missing or invalid
+        API-->>Client: 401 Unauthorized
+    else addressId invalid
+        API-->>Client: 400 Bad Request
+    else valid
+        API->>Customers: setDefaultAddress(customerId, addressId)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer not found
+            Customers-->>API: 401 Unauthorized
+            API-->>Client: 401 Unauthorized
+        else customer exists
+            Customers->>Addresses: setDefault(customerId, addressId)
+            Addresses->>Store: getById(customerId, addressId)
+
+            alt not found
+                Store-->>API: 404 Address not found
+                API-->>Client: 404 Address not found
+            else already default
+                Addresses-->>API: address
+                API-->>Client: 200 OK
+            else not default
+                Addresses->>Store: transaction: clear other defaults, set isDefault true
+                Store-->>API: address
+                API-->>Client: 200 OK
+            end
+        end
+    end
+```
+

@@ -1,4 +1,10 @@
 export type {
+  FindCustomerOrdersInput,
+  FindCustomerOrdersResult,
+  ListCustomerOrdersQuery,
+  ListCustomerOrdersResult,
+} from './find-customer-orders';
+export type {
   FindRestaurantOrdersInput,
   FindRestaurantOrdersResult,
   ListRestaurantOrdersQuery,

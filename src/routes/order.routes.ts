@@ -84,6 +84,10 @@ registry.registerPath({
       description: 'Authentication required',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
+    403: {
+      description: 'Account is deactivated',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
     404: {
       description: 'Address, payment method, or restaurant not found',
       content: { 'application/json': { schema: ErrorResponseDto } },
@@ -124,6 +128,10 @@ registry.registerPath({
     },
     401: {
       description: 'Authentication required',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    403: {
+      description: 'Account is deactivated',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
     404: {

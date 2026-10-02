@@ -3,19 +3,21 @@ import type { EntityManager } from 'typeorm';
 import { OrderAddressSnapshotDto, PlaceOrderDto } from '../dtos';
 import { OrderStatus, PaymentStatus, TransactionStatus } from '../enums';
 import { AppError, CART_ERRORS, ORDER_ERRORS } from '../errors';
-import { Address, Cart, Order } from '../models';
+import { Address, Order } from '../models';
+import { buildPlaceOrderChain } from '../handlers/place-order';
 import { orderRepository } from '../repositories/order.repository';
-import { CartItemResponse, CheckoutCartItem } from '../types/cart';
+import { CartItemResponse } from '../types/cart';
 import {
   InsertOrderItemData,
+  ListCustomerOrdersQuery,
+  ListCustomerOrdersResult,
   ListRestaurantOrdersQuery,
   ListRestaurantOrdersResult,
   PlaceOrderPersistInput,
 } from '../types/order';
-import { addressService } from './address.service';
+import { PAGINATION_DEFAULTS, toPaginationParams } from '../types/shared';
 import { cartService } from './cart.service';
-import { customerService } from './customer.service';
-import { paymentMethodService } from './payment-method.service';
+import { requireActiveCustomer } from './require-active-customer';
 import { restaurantService } from './restaurant.service';
 
 export class OrderService {
@@ -27,7 +29,7 @@ export class OrderService {
     }
 
     if (result.items.length === 0) {
-      throw AppError.unprocessable(ORDER_ERRORS.CART_EMPTY);
+      throw AppError.unprocessable(CART_ERRORS.EMPTY_CART);
     }
 
     return result.items;
@@ -37,38 +39,53 @@ export class OrderService {
     customerId: number,
     input: PlaceOrderDto,
   ): Promise<{ order: Order; items: InsertOrderItemData[] }> {
-    await customerService.getById(customerId);
+    await requireActiveCustomer(customerId);
 
-    const { cart, items } = await this.getCartWithItems(customerId);
-    const restaurantId = this.validateCartItemsBelongsToOneRestaurant(items);
+    const chain = buildPlaceOrderChain();
+    const ctx = await chain.handle({ customerId, input });
 
-    await restaurantService.getActiveById(restaurantId);
-    this.validateCartItemsAvailable(items);
-
-    const address = await addressService.getById(customerId, input.addressId);
-    await paymentMethodService.getActiveById(input.paymentMethodId);
-
-    const { serviceFees, totalAmount } = this.calculateTotalAmount(items);
-    const orderItems = this.buildOrderItems(items);
     const order = await this.persistPlacedOrder({
-      customerId,
-      restaurantId,
-      addressId: address.addressId,
-      paymentMethodId: input.paymentMethodId,
-      cart,
-      addressSnapshot: this.buildAddressSnapshot(address),
-      orderItems,
-      serviceFees,
-      totalAmount,
+      customerId: ctx.customerId,
+      restaurantId: ctx.restaurantId!,
+      addressId: ctx.address!.addressId,
+      paymentMethodId: ctx.input.paymentMethodId,
+      cart: ctx.cart!,
+      addressSnapshot: this.buildAddressSnapshot(ctx.address!),
+      orderItems: ctx.orderItems!,
+      serviceFees: ctx.serviceFees!,
+      totalAmount: ctx.totalAmount!,
     });
 
-    return { order, items: orderItems };
+    return { order, items: ctx.orderItems! };
   }
 
   async getOrderDetails(customerId: number, orderId: number): Promise<Order> {
-    await customerService.getById(customerId);
+    await requireActiveCustomer(customerId);
 
     return this.getOrderByIdAndCustomerId(customerId, orderId);
+  }
+
+  async listCustomerOrders(
+    customerId: number,
+    query: ListCustomerOrdersQuery,
+  ): Promise<ListCustomerOrdersResult> {
+    const page = query.page ?? PAGINATION_DEFAULTS.PAGE;
+    const limit = query.limit ?? PAGINATION_DEFAULTS.LIMIT;
+    const pagination = toPaginationParams({ page, limit });
+
+    const { rows, total } = await orderRepository.getOrdersByCustomerId({
+      customerId,
+      status: query.status,
+      ...pagination,
+    });
+
+    return {
+      customerId,
+      orders: rows,
+      page,
+      limit,
+      total,
+    };
   }
 
   async listForRestaurant(
@@ -103,51 +120,6 @@ export class OrderService {
     return order;
   }
 
-  private async getCartWithItems(
-    customerId: number,
-  ): Promise<{ cart: Cart; items: CheckoutCartItem[] }> {
-    const result = await cartService.getCartWithItemsByCustomerId(customerId);
-
-    if (!result) {
-      throw AppError.badRequest(ORDER_ERRORS.EMPTY_CART);
-    }
-
-    return result;
-  }
-
-  private validateCartItemsBelongsToOneRestaurant(items: CheckoutCartItem[]): number {
-    const [firstItem] = items;
-    const restaurantIds = new Set(items.map((item) => item.restaurantId));
-
-    if (!firstItem || restaurantIds.size !== 1) {
-      throw AppError.conflict(ORDER_ERRORS.MIXED_RESTAURANT);
-    }
-
-    return firstItem.restaurantId;
-  }
-
-  private validateCartItemsAvailable(items: CheckoutCartItem[]): void {
-    const itemIds = items
-      .filter((item) => !item.isAvailable)
-      .map((item) => item.itemId);
-
-    if (itemIds.length > 0) {
-      throw AppError.conflict(ORDER_ERRORS.ITEMS_UNAVAILABLE, { itemIds });
-    }
-  }
-
-  private calculateTotalAmount(
-    items: CheckoutCartItem[],
-  ): { serviceFees: string; totalAmount: string } {
-    const serviceFees = 0;
-    const subtotal = items.reduce((sum, item) => sum + item.totalPrice, 0);
-
-    return {
-      serviceFees: this.toMoney(serviceFees),
-      totalAmount: this.toMoney(subtotal + serviceFees),
-    };
-  }
-
   private buildAddressSnapshot(address: Address): OrderAddressSnapshotDto {
     return {
       addressId: address.addressId,
@@ -158,16 +130,6 @@ export class OrderService {
       building: address.building,
       floor: address.floor,
     };
-  }
-
-  private buildOrderItems(items: CheckoutCartItem[]): InsertOrderItemData[] {
-    return items.map((item) => ({
-      itemId: item.itemId,
-      itemName: item.name,
-      quantity: item.quantity,
-      unitPrice: this.toMoney(item.unitPrice),
-      totalPrice: this.toMoney(item.totalPrice),
-    }));
   }
 
   private async persistPlacedOrder(input: PlaceOrderPersistInput): Promise<Order> {
@@ -216,10 +178,6 @@ export class OrderService {
     await cartService.clearCartLines(input.cart.cartId, manager);
 
     return order;
-  }
-
-  private toMoney(value: number): string {
-    return (Math.round(value * 100) / 100).toFixed(2);
   }
 }
 

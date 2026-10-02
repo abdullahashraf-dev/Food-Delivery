@@ -1,3 +1,10 @@
+export {
+  AddressIdParamsDto,
+  AddressResponseDto,
+  CreateAddressDto,
+  ListAddressesResponseDto,
+  UpdateAddressDto,
+} from './address';
 export { AddCartItemDto } from './cart/add-cart-item.dto';
 export { AddCartItemResponseDto } from './cart/add-cart-item.response.dto';
 export { CartItemResponseDto } from './cart/cart-item.response.dto';
@@ -28,4 +35,17 @@ export {
   OrderItemResponseDto,
 } from './order/order-details.response.dto';
 export { PlaceOrderDto, CustomerIdOpenApiHeaders } from './order/place-order.dto';
+export {
+  CustomerOrderHistoryItemDto,
+  CustomerOrderHistoryQueryDto,
+  CustomerOrderHistoryResponseDto,
+  DeactivateAccountResponseDto,
+  SetPreferredPaymentMethodDto,
+  SetPreferredPaymentMethodResponseDto,
+} from './customer';
+export {
+  CustomerPaymentMethodItemDto,
+  ListPaymentMethodsForCustomerResponseDto,
+} from './payment-method';
 export { ErrorResponseDto, successResponse } from './shared/api-response.dto';
+

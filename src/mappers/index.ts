@@ -1,3 +1,4 @@
+export { toAddress, toAddressList } from './address.mapper';
 export {
   toCartItemResponse,
   toCartResponse,
@@ -7,3 +8,10 @@ export {
   toOrderSummary,
   toRestaurantOrderHistory,
 } from './order.mapper';
+export {
+  toCustomerOrderHistory,
+  toDeactivateAccount,
+  toSetPreferredPaymentMethod,
+} from './customer.mapper';
+export { toCustomerPaymentMethodList } from './payment-method.mapper';
+

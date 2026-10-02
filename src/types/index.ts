@@ -1,12 +1,39 @@
-export type { CartItemResponse, CheckoutCartItem, InsertCartLineData } from './cart';
 export type {
+  AddressFieldPatch,
+  AddressView,
+  CreateAddressInput,
+  ListAddressesResult,
+  UpdateAddressInput,
+  UpdateAddressOptions,
+} from './address';
+export type { CartItemResponse, CheckoutCartItem, InsertCartLineData } from './cart';
+export type { DeactivateAccountResult } from './customer';
+export type {
+  CustomerPaymentMethodListItem,
+  ListPaymentMethodsForCustomerResult,
+  SetPreferredPaymentMethodResult,
+} from './payment-method';
+export type {
+  FindCustomerOrdersInput,
+  FindCustomerOrdersResult,
   FindRestaurantOrdersInput,
   FindRestaurantOrdersResult,
   InsertOrderData,
   InsertOrderItemData,
   InsertPaymentTransactionData,
+  ListCustomerOrdersQuery,
+  ListCustomerOrdersResult,
   ListRestaurantOrdersQuery,
   ListRestaurantOrdersResult,
   OrderListRow,
   PlaceOrderPersistInput,
 } from './order';
+export type {
+  PaginatedResult,
+  PaginatedRows,
+  PaginationParams,
+  PaginationQuery,
+} from './shared';
+export { PAGINATION_DEFAULTS, toPaginationParams } from './shared';
+
+

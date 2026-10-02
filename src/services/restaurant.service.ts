@@ -13,8 +13,8 @@ export class RestaurantService {
     return restaurant;
   }
 
-  async getActiveById(restaurantId: number): Promise<Restaurant> {
-    const restaurant = await restaurantRepository.getActiveById(restaurantId);
+  async getActiveRestaurantById(restaurantId: number): Promise<Restaurant> {
+    const restaurant = await restaurantRepository.getActiveRestaurantById(restaurantId);
 
     if (!restaurant) {
       throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);

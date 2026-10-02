@@ -1,0 +1,9 @@
+import { restaurantService } from '../../services/restaurant.service';
+import { BaseOrderHandler } from './base-order.handler';
+import { PlaceOrderContext } from './place-order-context';
+
+export class RestaurantHandler extends BaseOrderHandler {
+  protected async process(ctx: PlaceOrderContext): Promise<void> {
+    await restaurantService.getActiveRestaurantById(ctx.restaurantId!);
+  }
+}
