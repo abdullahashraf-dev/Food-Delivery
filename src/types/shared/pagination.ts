@@ -1,6 +1,6 @@
 export const PAGINATION_DEFAULTS = {
   PAGE: 1,
-  LIMIT: 10,
+  LIMIT: 15,
 } as const;
 
 export interface PaginationQuery {

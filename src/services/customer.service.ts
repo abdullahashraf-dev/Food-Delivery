@@ -1,4 +1,4 @@
-import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../errors';
+import { AppError, CUSTOMER_ERRORS } from '../errors';
 import { Customer } from '../models';
 import { customerRepository } from '../repositories/customer.repository';
 import {
@@ -7,7 +7,7 @@ import {
   ListAddressesResult,
   UpdateAddressInput,
 } from '../types/address';
-import { DeactivateAccountOutcome, DeactivateAccountResult } from '../types/customer';
+import { DeactivateAccountResult } from '../types/customer';
 import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
 import { addressService } from './address.service';
@@ -21,30 +21,30 @@ export class CustomerService {
   }
 
   async deactivateAccount(customerId: number): Promise<DeactivateAccountResult> {
-    const result = await customerRepository.deactivateAccount(customerId);
-
-    if (result.outcome === DeactivateAccountOutcome.MISSING) {
-      throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
-    }
-
-    if (result.outcome === DeactivateAccountOutcome.BLOCKED) {
-      throw AppError.conflict(CUSTOMER_ERRORS.ORDERS_IN_PROGRESS);
-    }
+    await this.rejectWhenCustomerHasOrderInProgress(customerId);
+    await customerRepository.deactivateAccount(customerId);
 
     return {
       customerId,
       isActive: false,
-      alreadyDeactivated: result.outcome === DeactivateAccountOutcome.ALREADY,
     };
   }
 
-  async listCustomerOrders(
+  private async rejectWhenCustomerHasOrderInProgress(customerId: number): Promise<void> {
+    const customerHasInProgressOrder = await orderService.CustomerhasInProgressOrder(customerId);
+
+    if (customerHasInProgressOrder) {
+      throw AppError.conflict(CUSTOMER_ERRORS.ORDERS_IN_PROGRESS);
+    }
+  }
+
+  async getCustomerOrders(
     customerId: number,
     query: ListCustomerOrdersQuery,
   ): Promise<ListCustomerOrdersResult> {
     await this.getCustomerById(customerId);
 
-    return orderService.listCustomerOrders(customerId, query);
+    return orderService.getCustomerOrders(customerId, query);
   }
 
   async setCustomerPreferredPaymentMethod(

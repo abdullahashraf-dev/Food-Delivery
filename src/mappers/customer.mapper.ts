@@ -39,7 +39,6 @@ export const toDeactivateAccount = (
 ): DeactivateAccountResponseDto => ({
   customerId: input.customerId,
   isActive: input.isActive,
-  alreadyDeactivated: input.alreadyDeactivated,
 });
 
 export const toSetPreferredPaymentMethod = (
