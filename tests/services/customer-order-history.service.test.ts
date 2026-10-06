@@ -6,7 +6,7 @@ import type { CustomerService } from '../../src/services/customer.service';
 import { orderListRow } from '../helpers/order-list-row';
 
 const requireActiveCustomer = mock.fn();
-const listCustomerOrders = mock.fn();
+const getCustomerOrders = mock.fn();
 
 mock.module('../../src/repositories/customer.repository.ts', {
   namedExports: {
@@ -29,7 +29,7 @@ mock.module('../../src/services/payment-method.service.ts', {
 mock.module('../../src/services/order.service.ts', {
   namedExports: {
     orderService: {
-      listCustomerOrders,
+      getCustomerOrders,
     },
   },
 });
@@ -54,10 +54,10 @@ const assertAppError = (statusCode: number, message: string) => (error: unknown)
   return true;
 };
 
-describe('CustomerService.listCustomerOrders', () => {
+describe('CustomerService.getCustomerOrders', () => {
   beforeEach(() => {
     requireActiveCustomer.mock.resetCalls();
-    listCustomerOrders.mock.resetCalls();
+    getCustomerOrders.mock.resetCalls();
   });
 
   it('returns the order history for an active customer', async () => {
@@ -70,11 +70,11 @@ describe('CustomerService.listCustomerOrders', () => {
     };
     const query = { status: OrderStatus.DELIVERED, page: 1, limit: 10 };
     requireActiveCustomer.mock.mockImplementation(async () => ({ customerId: 4 }));
-    listCustomerOrders.mock.mockImplementation(async () => history);
+    getCustomerOrders.mock.mockImplementation(async () => history);
 
-    assert.deepEqual(await service.listCustomerOrders(4, query), history);
+    assert.deepEqual(await service.getCustomerOrders(4, query), history);
     assert.deepEqual(requireActiveCustomer.mock.calls[0].arguments, [4]);
-    assert.deepEqual(listCustomerOrders.mock.calls[0].arguments, [4, query]);
+    assert.deepEqual(getCustomerOrders.mock.calls[0].arguments, [4, query]);
   });
 
   it('returns 401 and does not load orders when the customer is missing', async () => {
@@ -83,10 +83,10 @@ describe('CustomerService.listCustomerOrders', () => {
     });
 
     await assert.rejects(
-      () => service.listCustomerOrders(4, {}),
+      () => service.getCustomerOrders(4, {}),
       assertAppError(401, AUTH_ERRORS.UNAUTHENTICATED),
     );
-    assert.equal(listCustomerOrders.mock.calls.length, 0);
+    assert.equal(getCustomerOrders.mock.calls.length, 0);
   });
 
   it('returns 403 and does not load orders when the account is deactivated', async () => {
@@ -95,9 +95,9 @@ describe('CustomerService.listCustomerOrders', () => {
     });
 
     await assert.rejects(
-      () => service.listCustomerOrders(4, {}),
+      () => service.getCustomerOrders(4, {}),
       assertAppError(403, CUSTOMER_ERRORS.ACCOUNT_DEACTIVATED),
     );
-    assert.equal(listCustomerOrders.mock.calls.length, 0);
+    assert.equal(getCustomerOrders.mock.calls.length, 0);
   });
 });

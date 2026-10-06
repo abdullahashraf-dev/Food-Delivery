@@ -9,7 +9,7 @@ import { orderListRow } from '../helpers/order-list-row';
 
 const getSummary = mock.fn();
 const listForRestaurant = mock.fn();
-const listCustomerOrders = mock.fn();
+const getCustomerOrders = mock.fn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -18,7 +18,7 @@ mock.module('../../src/services/index.ts', {
       listForRestaurant,
     },
     customerService: {
-      listCustomerOrders,
+      getCustomerOrders,
     },
   },
 });
@@ -28,7 +28,7 @@ let orderController: {
   listOrders: RequestHandler;
 };
 let customerController: {
-  listCustomerOrders: RequestHandler;
+  getCustomerOrders: RequestHandler;
 };
 
 before(async () => {
@@ -50,7 +50,7 @@ describe('order summary and history controllers', () => {
   beforeEach(() => {
     getSummary.mock.resetCalls();
     listForRestaurant.mock.resetCalls();
-    listCustomerOrders.mock.resetCalls();
+    getCustomerOrders.mock.resetCalls();
   });
 
   it('returns 200 with the checkout quote', async () => {
@@ -143,7 +143,7 @@ describe('order summary and history controllers', () => {
 
   it('returns 200 with customer order history', async () => {
     const query = { page: 1, limit: 10 };
-    listCustomerOrders.mock.mockImplementation(async () => ({
+    getCustomerOrders.mock.mockImplementation(async () => ({
       customerId: 4,
       orders: [],
       page: 1,
@@ -151,12 +151,12 @@ describe('order summary and history controllers', () => {
       total: 0,
     }));
 
-    const response = await invokeHandler(customerController.listCustomerOrders, {
+    const response = await invokeHandler(customerController.getCustomerOrders, {
       customerId: 4,
       validated: { query },
     });
 
-    assert.deepEqual(listCustomerOrders.mock.calls[0].arguments, [4, query]);
+    assert.deepEqual(getCustomerOrders.mock.calls[0].arguments, [4, query]);
     assert.deepEqual(response, {
       statusCode: 200,
       body: {
