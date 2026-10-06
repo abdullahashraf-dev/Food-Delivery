@@ -27,6 +27,9 @@ export class Customer {
   @JoinColumn({ name: 'user_id' })
   user: User;
 
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;
 

@@ -222,7 +222,7 @@ async function ensureCustomer(user: User): Promise<Customer> {
     return existing;
   }
 
-  return customers.save(customers.create({ userId: user.userId }));
+  return customers.save(customers.create({ userId: user.userId, isActive: true }));
 }
 
 async function ensureCustomerCart(customer: Customer): Promise<Cart> {

@@ -110,23 +110,23 @@ describe('OrderService order summary and history', () => {
     });
   });
 
-  describe('listCustomerOrders', () => {
-    it('defaults to page 1 and limit 10', async () => {
+  describe('getCustomerOrders', () => {
+    it('defaults to page 1 and limit 15', async () => {
       getOrdersByCustomerId.mock.mockImplementation(async () => ({ rows: [], total: 0 }));
 
-      const result = await service.listCustomerOrders(4, {});
+      const result = await service.getCustomerOrders(4, {});
 
       assert.deepEqual(getOrdersByCustomerId.mock.calls[0].arguments[0], {
         customerId: 4,
         status: undefined,
         skip: 0,
-        take: 10,
+        take: 15,
       });
       assert.deepEqual(result, {
         customerId: 4,
         orders: [],
         page: 1,
-        limit: 10,
+        limit: 15,
         total: 0,
       });
     });
@@ -135,7 +135,7 @@ describe('OrderService order summary and history', () => {
       const row = orderListRow();
       getOrdersByCustomerId.mock.mockImplementation(async () => ({ rows: [row], total: 11 }));
 
-      const result = await service.listCustomerOrders(4, {
+      const result = await service.getCustomerOrders(4, {
         status: OrderStatus.DELIVERED,
         page: 2,
         limit: 5,

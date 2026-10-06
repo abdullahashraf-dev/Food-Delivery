@@ -65,7 +65,11 @@ export class OrderService {
     return this.getOrderByIdAndCustomerId(customerId, orderId);
   }
 
-  async listCustomerOrders(
+  async CustomerhasInProgressOrder(customerId: number): Promise<boolean> {
+    return orderRepository.customerHasInProgressOrder(customerId);
+  }
+
+  async getCustomerOrders(
     customerId: number,
     query: ListCustomerOrdersQuery,
   ): Promise<ListCustomerOrdersResult> {

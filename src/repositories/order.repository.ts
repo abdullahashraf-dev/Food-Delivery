@@ -1,6 +1,6 @@
 import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
-import { OrderStatus } from '../enums';
+import { IN_PROGRESS_ORDER_STATUSES, OrderStatus } from '../enums';
 import { Order, OrderItem, OrderTracking, Transaction } from '../models';
 import {
   FindCustomerOrdersInput,
@@ -129,18 +129,31 @@ export class OrderRepository {
     };
   }
 
-  async getOrdersByCustomerId(input: FindCustomerOrdersInput): Promise<FindCustomerOrdersResult> {
-    const qb = this.orders
+  async customerHasInProgressOrder(customerId: number): Promise<boolean> {
+    const inProgressOrders = await this.orders
       .createQueryBuilder('order')
-      .where('order.customerId = :customerId', { customerId: input.customerId });
+      .where('order.customerId = :customerId', { customerId })
+      .andWhere('order.status IN (:...statuses)', {
+        statuses: [...IN_PROGRESS_ORDER_STATUSES],
+      })
+      .getCount();
+
+    return inProgressOrders > 0;
+  }
+
+  async getOrdersByCustomerId(input: FindCustomerOrdersInput): Promise<FindCustomerOrdersResult> {
+    const ordersQuery = this.orders
+      .createQueryBuilder('order')
+      .where('order.customerId = :customerId', { customerId: input.customerId })
+      .andWhere(`"order"."created_at" >= NOW() - INTERVAL '6 months'`);
 
     if (input.status) {
-      qb.andWhere('order.status = :status', { status: input.status });
+      ordersQuery.andWhere('order.status = :status', { status: input.status });
     }
 
-    qb.orderBy('"order"."created_at"', 'DESC').skip(input.skip).take(input.take);
+    ordersQuery.orderBy('"order"."created_at"', 'DESC').skip(input.skip).take(input.take);
 
-    const [orders, total] = await qb.getManyAndCount();
+    const [orders, total] = await ordersQuery.getManyAndCount();
 
     if (orders.length === 0) {
       return { rows: [], total };

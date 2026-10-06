@@ -50,7 +50,7 @@ customerRoutes.get(
   '/orders',
   requireCustomerHeader,
   validateRequest({ query: CustomerOrderHistoryQueryDto }),
-  customerController.listCustomerOrders,
+  customerController.getCustomerOrders,
 );
 
 registry.registerPath({
@@ -99,13 +99,13 @@ registry.registerPath({
   tags: ['Customer'],
   summary: 'Deactivate customer account',
   description:
-    'Turns off the authenticated customer account. Clears the cart and keeps orders, addresses, and payment history. An account that is already off returns success. An order in progress returns 409. Requires the x-customer-id header.',
+    'Sets the authenticated customer is_active to false. Returns 409 when the customer has an order that is pending, confirmed, or on the way. Requires the x-customer-id header.',
   request: {
     headers: CustomerIdOpenApiHeaders,
   },
   responses: {
     200: {
-      description: 'Account deactivated or already deactivated',
+      description: 'Account deactivated',
       content: { 'application/json': { schema: successResponse(DeactivateAccountResponseDto) } },
     },
     401: {
@@ -129,7 +129,7 @@ customerRoutes.put(
   '/preferred-payment-method',
   requireCustomerHeader,
   validateRequest({ body: SetPreferredPaymentMethodDto }),
-  customerController.setPreferredPaymentMethod,
+  customerController.setCustomerPreferredPaymentMethod,
 );
 
 export { customerRoutes };
