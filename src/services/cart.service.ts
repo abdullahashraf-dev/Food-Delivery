@@ -13,7 +13,7 @@ export class CartService {
     return cartRepository.insertGuestCart(guestToken);
   }
 
-  async addItem(cartId: string, itemId: string): Promise<CartItem> {
+  async addItem(cartId: string, itemId: string, quantity: number = 1): Promise<CartItem> {
     const numericCartId = Number(cartId);
     const numericItemId = Number(itemId);
     const targetItem = await this.getItemOrFail(numericItemId);
@@ -21,7 +21,7 @@ export class CartService {
 
     this.assertSameRestaurant(existingCartItems, targetItem.restaurantId);
 
-    return this.addOrIncrementLine(numericCartId, targetItem, existingCartItems);
+    return this.addOrIncrementLine(numericCartId, targetItem, existingCartItems, quantity);
   }
 
   async removeItem(guestToken: string, itemId: number): Promise<{ cart: Cart; items: CartItemResponse[] }> {
@@ -106,13 +106,15 @@ export class CartService {
     cartId: number,
     targetItem: Item,
     existingCartItems: CartItem[],
+    quantity: number,
   ): Promise<CartItem> {
     const existingCartItem = existingCartItems.find(
       (cartItem) => Number(cartItem.itemId) === targetItem.itemId,
     );
 
     if (existingCartItem) {
-      existingCartItem.quantity += 1;
+      existingCartItem.quantity += quantity;
+      existingCartItem.totalPrice = (Number(existingCartItem.price) * existingCartItem.quantity).toFixed(2);
       return cartRepository.saveLine(existingCartItem);
     }
 
@@ -120,7 +122,9 @@ export class CartService {
       cartId,
       restaurantId: targetItem.restaurantId,
       itemId: targetItem.itemId,
-      quantity: 1,
+      quantity,
+      price: targetItem.price,
+      totalPrice: (Number(targetItem.price) * quantity).toFixed(2),
     });
   }
 

@@ -3,4 +3,7 @@ export interface InsertCartLineData {
   restaurantId: number;
   itemId: number;
   quantity: number;
+  price: string;
+  totalPrice: string;
 }
+

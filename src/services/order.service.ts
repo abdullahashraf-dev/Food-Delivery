@@ -8,6 +8,7 @@ import { buildPlaceOrderChain } from '../handlers/place-order';
 import { orderRepository } from '../repositories/order.repository';
 import { CartItemResponse } from '../types/cart';
 import {
+  CancelActor,
   InsertOrderItemData,
   ListCustomerOrdersQuery,
   ListCustomerOrdersResult,
@@ -57,6 +58,61 @@ export class OrderService {
     });
 
     return { order, items: ctx.orderItems! };
+  }
+
+  async cancelOrder(actor: CancelActor, orderId: number, reason?: string): Promise<Order> {
+    if (actor.type === 'customer') {
+      await requireActiveCustomer(actor.customerId);
+    } else {
+      await restaurantService.getById(actor.restaurantId);
+    }
+
+    return orderRepository.runInTransaction(async (manager) => {
+      const order = await orderRepository.getOrderByIdForUpdate(orderId, manager);
+
+      if (!order) {
+        throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);
+      }
+
+      const owns =
+        actor.type === 'customer'
+          ? order.customerId === actor.customerId
+          : order.restaurantId === actor.restaurantId;
+
+      if (!owns) {
+        throw AppError.forbidden(ORDER_ERRORS.FORBIDDEN);
+      }
+
+      const allowed =
+        actor.type === 'customer'
+          ? order.status === OrderStatus.PENDING
+          : order.status === OrderStatus.PENDING || order.status === OrderStatus.CONFIRMED;
+
+      if (!allowed) {
+        throw AppError.conflict(ORDER_ERRORS.NOT_CANCELABLE);
+      }
+
+      const cancelledAt = new Date();
+      const cancelled = await orderRepository.markOrderCanceled(
+        orderId,
+        {
+          cancelledAt,
+          cancellationInfo: {
+            cancelledBy: actor.type,
+            reason: reason ?? null,
+          },
+        },
+        manager,
+      );
+
+      await orderRepository.insertTrackingOrder(orderId, OrderStatus.CANCELED, cancelledAt, manager);
+      await orderRepository.cancelPendingTransactions(orderId, manager);
+
+      const items = await orderRepository.getOrderItems(orderId, manager);
+      cancelled.orderItems = items;
+
+      return cancelled;
+    });
   }
 
   async getOrderDetails(customerId: number, orderId: number): Promise<Order> {

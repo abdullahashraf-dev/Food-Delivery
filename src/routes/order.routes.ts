@@ -13,7 +13,8 @@ import {
   PlaceOrderDto,
   successResponse,
 } from '../dtos';
-import { requireCustomerHeader, validateRequest } from '../middlewares';
+import { requireCustomerHeader, requireOrderActor, validateRequest } from '../middlewares';
+import { CancelActorOpenApiHeaders, CancelOrderDto } from '../dtos';
 
 const mapGuestToken = (req: Request) => ({
   guestToken: req.header(GUEST_CART_TOKEN_HEADER),
@@ -146,6 +147,56 @@ orderRoutes.get(
   requireCustomerHeader,
   validateRequest({ params: OrderDetailsParamsDto }),
   orderController.getOrderDetails,
+);
+
+registry.registerPath({
+  method: 'patch',
+  path: '/orders/{orderId}/cancel',
+  tags: ['Order'],
+  summary: 'Cancel order',
+  description:
+    'Cancels an order. Customers (x-customer-id) can cancel pending orders; restaurants (x-restaurant-id) can cancel pending or confirmed orders. Provide exactly one actor header.',
+  request: {
+    headers: CancelActorOpenApiHeaders,
+    params: OrderDetailsParamsDto,
+    body: {
+      required: false,
+      content: { 'application/json': { schema: CancelOrderDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Order canceled',
+      content: { 'application/json': { schema: successResponse(OrderDetailsResponseDto) } },
+    },
+    400: {
+      description: 'Invalid order id, body, or ambiguous actor headers',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    401: {
+      description: 'Missing or invalid actor header',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    403: {
+      description: 'Order belongs to a different customer or restaurant',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Order, customer, or restaurant not found',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    409: {
+      description: 'Order cannot be canceled in its current status',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+orderRoutes.patch(
+  '/:orderId/cancel',
+  requireOrderActor,
+  validateRequest({ params: OrderDetailsParamsDto, body: CancelOrderDto }),
+  orderController.cancelOrder,
 );
 
 export { orderRoutes };

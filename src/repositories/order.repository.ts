@@ -1,6 +1,6 @@
 import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
-import { IN_PROGRESS_ORDER_STATUSES, OrderStatus } from '../enums';
+import { IN_PROGRESS_ORDER_STATUSES, OrderStatus, TransactionStatus } from '../enums';
 import { Order, OrderItem, OrderTracking, Transaction } from '../models';
 import {
   FindCustomerOrdersInput,
@@ -139,6 +139,49 @@ export class OrderRepository {
       .getCount();
 
     return inProgressOrders > 0;
+  }
+
+  async getOrderByIdForUpdate(orderId: number, manager: EntityManager): Promise<Order | null> {
+    return manager
+      .getRepository(Order)
+      .createQueryBuilder('order')
+      .setLock('pessimistic_write')
+      .where('order.orderId = :orderId', { orderId })
+      .getOne();
+  }
+
+  async getOrderItems(orderId: number, manager: EntityManager): Promise<OrderItem[]> {
+    return manager.getRepository(OrderItem).find({
+      where: { orderId },
+      order: { orderItemId: 'ASC' },
+    });
+  }
+
+  async markOrderCanceled(
+    orderId: number,
+    data: { cancelledAt: Date; cancellationInfo: Record<string, unknown> },
+    manager: EntityManager,
+  ): Promise<Order> {
+    const orders = manager.getRepository(Order);
+    const order = await orders.findOne({ where: { orderId } });
+
+    order!.status = OrderStatus.CANCELED;
+    order!.cancelledAt = data.cancelledAt;
+    order!.cancellationInfo = data.cancellationInfo;
+
+    return orders.save(order!);
+  }
+
+  async cancelPendingTransactions(orderId: number, manager: EntityManager): Promise<void> {
+    const transactions = manager.getRepository(Transaction);
+
+    await transactions
+      .createQueryBuilder()
+      .update()
+      .set({ status: TransactionStatus.CANCELLED })
+      .where('orderId = :orderId', { orderId })
+      .andWhere('status = :status', { status: TransactionStatus.PENDING })
+      .execute();
   }
 
   async getOrdersByCustomerId(input: FindCustomerOrdersInput): Promise<FindCustomerOrdersResult> {

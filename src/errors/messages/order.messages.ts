@@ -7,4 +7,8 @@ export const ORDER_ERRORS = {
   INVALID_PAGE: 'Page must be a positive integer',
   INVALID_LIMIT: 'Limit must be an integer between 1 and 100',
   NOT_FOUND: 'Order not found',
+  NOT_CANCELABLE: 'Order cannot be canceled in its current status',
+  FORBIDDEN: 'You are not allowed to modify this order',
+  MISSING_ACTOR: 'Provide either x-customer-id or x-restaurant-id',
+  AMBIGUOUS_ACTOR: 'Provide only one of x-customer-id or x-restaurant-id',
 } as const;

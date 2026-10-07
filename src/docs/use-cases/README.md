@@ -301,6 +301,8 @@ Restaurant order history lists persisted orders for one restaurant. An unknown r
 
 Customer order history lists persisted orders for the authenticated customer. An unauthenticated customer is **401**. An empty history is **200** with `orders: []`.
 
+Cancel order lets a customer or a restaurant cancel an order. Exactly one of `x-customer-id` or `x-restaurant-id` is required. A customer can cancel only `pending` orders; a restaurant can cancel `pending` and `confirmed` orders. Otherwise the order is **404** when missing, **403** when it belongs to another actor, and **409** when the status is not cancelable. Cancellation runs in one transaction: the order is marked `canceled` with `cancelledAt` and `cancellationInfo`, an `OrderTracking` row is added, and any pending payment transaction is canceled.
+
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
 | [Order summary](#order-summary) | `GET /orders/summary` | [flowchart](./order/summary/order-summary-flowchart.md) | [sequence](./order/summary/order-summary-sequence-diagram.md) |
@@ -308,6 +310,7 @@ Customer order history lists persisted orders for the authenticated customer. An
 | [Order details](#order-details) | `GET /orders/:orderId` | [flowchart](./order/order-details/order-details-flowchart.md) | [sequence](./order/order-details/order-details-sequence-diagram.md) |
 | [Restaurant order history](#restaurant-order-history) | `GET /restaurants/:restaurantId/orders` | [flowchart](./order/restaurant-history/restaurant-order-history-flowchart.md) | [sequence](./order/restaurant-history/restaurant-order-history-sequence-diagram.md) |
 | [Customer order history](#customer-order-history) | `GET /customers/orders` | [flowchart](./order/customer-history/customer-order-history-flowchart.md) | [sequence](./order/customer-history/customer-order-history-sequence-diagram.md) |
+| [Cancel order](#cancel-order) | `PATCH /orders/:orderId/cancel` | [flowchart](./order/cancel-order/cancel-order-flowchart.md) | [sequence](./order/cancel-order/cancel-order-sequence-diagram.md) |
 
 ---
 
@@ -682,6 +685,107 @@ sequenceDiagram
                 Customers-->>API: paginated history
                 API-->>Client: 200 OK { customerId, orders, page, limit, total }
             end
+        end
+    end
+```
+
+---
+
+### Cancel order
+
+`PATCH /orders/:orderId/cancel` — exactly one of `x-customer-id` or `x-restaurant-id` is required. Customers cancel `pending` orders only; restaurants cancel `pending` and `confirmed` orders. Unknown order is **404**, wrong owner **403**, non-cancelable status **409**, both headers **400**. Order status, tracking row, and pending payment transaction are updated in one transaction.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([PATCH /orders/:orderId/cancel]) --> Actor{Exactly one of x-customer-id or x-restaurant-id?}
+    Actor -- No --> Res400_401[400 Bad Request / 401 Unauthorized]
+    Actor -- Yes --> Validate{Valid orderId and body?}
+
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> Identify{Actor type?}
+
+    Identify -- customer --> RequireCustomer[requireActiveCustomer]
+    Identify -- restaurant --> RequireRestaurant[restaurantService.getById]
+
+    RequireCustomer --> Load[(Load order by orderId, FOR UPDATE lock)]
+    RequireRestaurant --> Load
+
+    Load --> Found{Order exists?}
+    Found -- No --> Res404[404 Order not found]
+    Found -- Yes --> Owner{Order belongs to actor?}
+    Owner -- No --> Res403[403 Forbidden]
+    Owner -- Yes --> Status{Status cancelable?}
+
+    Status -- customer: not pending --> Res409[409 Order cannot be canceled]
+    Status -- restaurant: not pending/confirmed --> Res409
+    Status -- Yes --> Tx[Begin Database Transaction]
+
+    subgraph Persistence [Write-Only Transaction]
+        Tx --> W1[Set order status canceled, cancelledAt, cancellationInfo]
+        W1 --> W2[Insert OrderTracking canceled]
+        W2 --> W3[Cancel pending payment transaction]
+        W3 --> Commit[(Commit Transaction)]
+    end
+
+    Commit --> Res200([200 OK + OrderDetailsResponse])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer or Restaurant
+    participant API as Order Controller
+    participant Orders as Order Service
+    participant Rest as Restaurant Service
+    participant DB as Database
+
+    Client->>API: PATCH /orders/{orderId}/cancel { reason? }<br/>[Header: x-customer-id OR x-restaurant-id]
+
+    API->>API: requireOrderActor (exactly one valid header)
+
+    alt Missing or invalid actor header
+        API-->>Client: 401 Unauthorized
+    else Both headers provided
+        API-->>Client: 400 Bad Request
+    else Invalid orderId or body
+        API-->>Client: 400 Bad Request
+    else Valid request
+        API->>Orders: cancelOrder(actor, orderId, reason)
+
+        alt Actor is customer
+            Orders->>Orders: requireActiveCustomer(customerId)
+        else Actor is restaurant
+            Orders->>Rest: getById(restaurantId)
+            Rest-->>Orders: restaurant or 404
+        end
+
+        Orders->>DB: BEGIN TRANSACTION (runInTransaction)
+        Orders->>DB: getOrderByIdForUpdate(orderId)
+
+        alt Order not found
+            DB-->>Orders: null
+            Orders-->>API: 404 Order not found
+            API-->>Client: 404 Not Found
+        else Order belongs to another actor
+            Orders-->>API: 403 Forbidden
+            API-->>Client: 403 Forbidden
+        else Status not cancelable for actor
+            Orders-->>API: 409 Conflict (NOT_CANCELABLE)
+            API-->>Client: 409 Conflict
+        else Cancelable
+            Orders->>DB: markOrderCanceled (status canceled, cancelledAt, cancellationInfo)
+            Orders->>DB: insertTrackingOrder(orderId, canceled)
+            Orders->>DB: cancelPendingTransactions(orderId)
+            Orders->>DB: getOrderItems(orderId)
+            Orders->>DB: COMMIT TRANSACTION
+            DB-->>Orders: Transaction committed
+
+            Orders-->>API: order
+            API-->>Client: 200 OK (OrderDetailsResponseDto)
         end
     end
 ```

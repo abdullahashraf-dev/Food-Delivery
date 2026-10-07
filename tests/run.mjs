@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,7 +22,7 @@ const collect = (dir) => {
   return files;
 };
 
-const files = collect(new URL('.', import.meta.url).pathname);
+const files = collect(fileURLToPath(new URL('.', import.meta.url)));
 let failed = 0;
 
 for (const file of files) {
