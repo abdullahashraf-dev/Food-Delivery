@@ -311,6 +311,7 @@ Cancel order lets a customer or a restaurant cancel an order. Exactly one of `x-
 | [Restaurant order history](#restaurant-order-history) | `GET /restaurants/:restaurantId/orders` | [flowchart](./order/restaurant-history/restaurant-order-history-flowchart.md) | [sequence](./order/restaurant-history/restaurant-order-history-sequence-diagram.md) |
 | [Customer order history](#customer-order-history) | `GET /customers/orders` | [flowchart](./order/customer-history/customer-order-history-flowchart.md) | [sequence](./order/customer-history/customer-order-history-sequence-diagram.md) |
 | [Cancel order](#cancel-order) | `PATCH /orders/:orderId/cancel` | [flowchart](./order/cancel-order/cancel-order-flowchart.md) | [sequence](./order/cancel-order/cancel-order-sequence-diagram.md) |
+| [Update order status](#update-order-status) | `PATCH /orders/:orderId/status` | [flowchart](./order/update-orderStatus/update-order-status-flowchart.md) | [sequence](./order/update-orderStatus/update-order-status-sequence-diagram.md) |
 
 ---
 
@@ -788,6 +789,61 @@ sequenceDiagram
             API-->>Client: 200 OK (OrderDetailsResponseDto)
         end
     end
+```
+
+---
+
+### Update order status
+
+`PATCH /orders/:orderId/status` — role-based delivery flow. Restaurants move `pending -> confirmed -> preparing -> onTheWay`; delivery drivers move `onTheWay -> delivered`. Provide exactly one of `x-restaurant-id` or `x-driver-id`. Customers cannot update status. Unknown order is **404**, wrong restaurant **403**, invalid transition or wrong actor **409**, missing/invalid actor **401**, ambiguous actor **400**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([PATCH /orders/:orderId/status]) --> Actor{Exactly one of x-restaurant-id or x-driver-id?}
+    Actor -- No --> Res400_401[400 Bad Request / 401 Unauthorized]
+    Actor -- Customer header present --> Res403[403 Forbidden]
+    Actor -- Yes --> Validate{Valid orderId and status?}
+
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> Load[(Load order by orderId, FOR UPDATE lock)]
+    Load --> Found{Order exists?}
+    Found -- No --> Res404[404 Order not found]
+    Found -- Yes --> Transition{Defined transition?}
+    Transition -- No --> Res409[409 Invalid transition]
+    Transition -- Yes --> Allowed{Requested actor allowed?}
+    Allowed -- No --> Res409Actor[409 Wrong actor for transition]
+    Allowed -- Yes --> Tx[Begin Transaction]
+    Tx --> W1[Update order status]
+    W1 --> W2[Set confirmedAt if confirmed]
+    W2 --> W3[Insert OrderTracking]
+    W3 --> Commit[(Commit Transaction)]
+    Commit --> Res200([200 OK + OrderDetailsResponse])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant or Driver
+    participant API as Order Controller
+    participant Orders as Order Service
+    participant Rest as Restaurant Service
+    participant DB as Database
+
+    Client->>API: PATCH /orders/{orderId}/status { status }
+    API->>API: requireOrderStatusActor
+    API->>Orders: updateOrderStatus(actor, orderId, status)
+    Orders->>Rest: getById(restaurantId) if restaurant actor
+    Orders->>DB: BEGIN TRANSACTION
+    Orders->>DB: getOrderByIdForUpdate(orderId)
+    Orders->>DB: updateOrderStatus(status)
+    Orders->>DB: insertTrackingOrder(orderId, status)
+    Orders->>DB: COMMIT TRANSACTION
+    Orders-->>API: order
+    API-->>Client: 200 OK
 ```
 
 ---

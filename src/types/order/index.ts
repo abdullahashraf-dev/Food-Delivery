@@ -12,6 +12,10 @@ export type {
 } from './find-restaurant-orders';
 export type { CancelActor, CancelOrderInput } from './cancel-order';
 export type {
+  UpdateOrderStatusActor,
+  UpdateOrderStatusInput,
+} from './update-order-status';
+export type {
   InsertOrderData,
   InsertOrderItemData,
   InsertPaymentTransactionData,

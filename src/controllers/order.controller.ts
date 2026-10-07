@@ -44,6 +44,20 @@ export class OrderController {
       .json(ok(toOrderDetailsResponse(order, order.orderItems ?? []), 'Order canceled'));
   });
 
+  public updateOrderStatus: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+    const actor =
+      req.restaurantId !== undefined
+        ? { type: 'restaurant' as const, restaurantId: req.restaurantId }
+        : { type: 'driver' as const, driverId: req.driverId! };
+
+    const order = await orderService.updateOrderStatus(actor, params.orderId, body.status);
+
+    res
+      .status(HttpStatus.OK)
+      .json(ok(toOrderDetailsResponse(order, order.orderItems ?? []), 'Order status updated'));
+  });
+
   public listOrders: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, query } = req.validated!;
     const history = await orderService.listForRestaurant(params.restaurantId, query);

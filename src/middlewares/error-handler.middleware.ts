@@ -20,6 +20,24 @@ export const errorHandlerMiddleware = (
     return;
   }
 
+  const httpError = err as {
+    status?: number;
+    statusCode?: number;
+    type?: string;
+    expose?: boolean;
+  };
+  const httpStatus = httpError.statusCode ?? httpError.status;
+
+  if (
+    typeof httpStatus === 'number' &&
+    httpStatus >= 400 &&
+    httpStatus < 500 &&
+    (httpError.expose === undefined || httpError.expose)
+  ) {
+    res.status(httpStatus).json(fail(getErrorMessage(err)));
+    return;
+  }
+
   logger.error(err);
 
   const message = env.isProduction ? 'Internal server error' : getErrorMessage(err);

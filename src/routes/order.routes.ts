@@ -11,9 +11,11 @@ import {
   OrderDetailsResponseDto,
   OrderSummaryResponseDto,
   PlaceOrderDto,
+  UpdateOrderStatusActorHeaders,
+  UpdateOrderStatusDto,
   successResponse,
 } from '../dtos';
-import { requireCustomerHeader, requireOrderActor, validateRequest } from '../middlewares';
+import { requireCustomerHeader, requireOrderActor, requireOrderStatusActor, validateRequest } from '../middlewares';
 import { CancelActorOpenApiHeaders, CancelOrderDto } from '../dtos';
 
 const mapGuestToken = (req: Request) => ({
@@ -197,6 +199,56 @@ orderRoutes.patch(
   requireOrderActor,
   validateRequest({ params: OrderDetailsParamsDto, body: CancelOrderDto }),
   orderController.cancelOrder,
+);
+
+registry.registerPath({
+  method: 'patch',
+  path: '/orders/{orderId}/status',
+  tags: ['Order'],
+  summary: 'Update order status',
+  description:
+    'Moves an order through its role-based delivery flow. Restaurants handle pending -> confirmed -> preparing -> onTheWay. Delivery drivers handle onTheWay -> delivered. Provide exactly one of x-restaurant-id or x-driver-id.',
+  request: {
+    headers: UpdateOrderStatusActorHeaders,
+    params: OrderDetailsParamsDto,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: UpdateOrderStatusDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Order status updated',
+      content: { 'application/json': { schema: successResponse(OrderDetailsResponseDto) } },
+    },
+    400: {
+      description: 'Invalid order id, body, or ambiguous actor headers',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    401: {
+      description: 'Missing or invalid actor header',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    403: {
+      description: 'Order belongs to a different restaurant or customer actor used',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Order or restaurant not found',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    409: {
+      description: 'Invalid status transition for the current order state',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+orderRoutes.patch(
+  '/:orderId/status',
+  requireOrderStatusActor,
+  validateRequest({ params: OrderDetailsParamsDto, body: UpdateOrderStatusDto }),
+  orderController.updateOrderStatus,
 );
 
 export { orderRoutes };

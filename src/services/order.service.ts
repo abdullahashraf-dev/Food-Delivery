@@ -15,11 +15,19 @@ import {
   ListRestaurantOrdersQuery,
   ListRestaurantOrdersResult,
   PlaceOrderPersistInput,
+  UpdateOrderStatusActor,
 } from '../types/order';
 import { PAGINATION_DEFAULTS, toPaginationParams } from '../types/shared';
 import { cartService } from './cart.service';
 import { requireActiveCustomer } from './require-active-customer';
 import { restaurantService } from './restaurant.service';
+
+const STATUS_TRANSITION_ACTOR: Record<string, 'restaurant' | 'driver'> = {
+  [`${OrderStatus.PENDING}->${OrderStatus.CONFIRMED}`]: 'restaurant',
+  [`${OrderStatus.CONFIRMED}->${OrderStatus.PREPARING}`]: 'restaurant',
+  [`${OrderStatus.PREPARING}->${OrderStatus.ON_THE_WAY}`]: 'restaurant',
+  [`${OrderStatus.ON_THE_WAY}->${OrderStatus.DELIVERED}`]: 'driver',
+};
 
 export class OrderService {
   async getSummary(guestToken: string): Promise<CartItemResponse[]> {
@@ -112,6 +120,51 @@ export class OrderService {
       cancelled.orderItems = items;
 
       return cancelled;
+    });
+  }
+
+  async updateOrderStatus(
+    actor: UpdateOrderStatusActor,
+    orderId: number,
+    status: OrderStatus,
+  ): Promise<Order> {
+    if (actor.type === 'restaurant') {
+      await restaurantService.getById(actor.restaurantId);
+    }
+
+    return orderRepository.runInTransaction(async (manager) => {
+      const order = await orderRepository.getOrderByIdForUpdate(orderId, manager);
+
+      if (!order) {
+        throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);
+      }
+
+      if (actor.type === 'restaurant' && order.restaurantId !== actor.restaurantId) {
+        throw AppError.forbidden(ORDER_ERRORS.FORBIDDEN);
+      }
+
+      const allowedActor = STATUS_TRANSITION_ACTOR[`${order.status}->${status}`];
+
+      if (!allowedActor) {
+        throw AppError.conflict(ORDER_ERRORS.INVALID_STATUS_TRANSITION);
+      }
+
+      if (allowedActor !== actor.type) {
+        throw AppError.conflict(
+          allowedActor === 'restaurant'
+            ? ORDER_ERRORS.RESTAURANT_ONLY_TRANSITION
+            : ORDER_ERRORS.DRIVER_ONLY_TRANSITION,
+        );
+      }
+
+      const updated = await orderRepository.updateOrderStatus(orderId, status, manager);
+
+      await orderRepository.insertTrackingOrder(orderId, status, new Date(), manager);
+
+      const items = await orderRepository.getOrderItems(orderId, manager);
+      updated.orderItems = items;
+
+      return updated;
     });
   }
 

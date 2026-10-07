@@ -157,6 +157,27 @@ export class OrderRepository {
     });
   }
 
+  async updateOrderStatus(
+    orderId: number,
+    status: OrderStatus,
+    manager: EntityManager,
+  ): Promise<Order> {
+    const orders = manager.getRepository(Order);
+    const order = await orders.findOne({ where: { orderId } });
+
+    if (!order) {
+      throw new Error('Order not found');
+    }
+
+    order.status = status;
+
+    if (status === OrderStatus.CONFIRMED && !order.confirmedAt) {
+      order.confirmedAt = new Date();
+    }
+
+    return orders.save(order);
+  }
+
   async markOrderCanceled(
     orderId: number,
     data: { cancelledAt: Date; cancellationInfo: Record<string, unknown> },

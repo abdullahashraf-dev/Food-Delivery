@@ -15,6 +15,7 @@ const getOrderItems = mock.fn(async () => []);
 const markOrderCanceled = mock.fn();
 const insertTrackingOrder = mock.fn();
 const cancelPendingTransactions = mock.fn();
+const updateOrderStatusRepo = mock.fn();
 const runInTransaction = mock.fn((work: (manager: unknown) => Promise<unknown>) => work({}));
 
 mock.module('../../src/repositories/order.repository.ts', {
@@ -27,6 +28,7 @@ mock.module('../../src/repositories/order.repository.ts', {
       markOrderCanceled,
       insertTrackingOrder,
       cancelPendingTransactions,
+      updateOrderStatus: updateOrderStatusRepo,
       runInTransaction,
     },
   },
@@ -97,6 +99,7 @@ describe('OrderService order summary and history', () => {
     markOrderCanceled.mock.resetCalls();
     insertTrackingOrder.mock.resetCalls();
     cancelPendingTransactions.mock.resetCalls();
+    updateOrderStatusRepo.mock.resetCalls();
     runInTransaction.mock.resetCalls();
     runInTransaction.mock.mockImplementation((work: (manager: unknown) => Promise<unknown>) =>
       work({}),
@@ -236,6 +239,97 @@ describe('OrderService order summary and history', () => {
 
       await assert.rejects(
         () => service.cancelOrder({ type: 'customer', customerId: 4 }, 5),
+        assertAppError(404, ORDER_ERRORS.NOT_FOUND),
+      );
+    });
+  });
+
+  describe('updateOrderStatus', () => {
+    const order = (overrides: Record<string, unknown> = {}) => ({
+      orderId: 5,
+      customerId: 4,
+      restaurantId: 7,
+      status: OrderStatus.PENDING,
+      orderItems: [],
+      ...overrides,
+    });
+
+    it('lets a restaurant confirm a pending order', async () => {
+      getById.mock.mockImplementation(async () => ({ restaurantId: 7 }));
+      getOrderByIdForUpdate.mock.mockImplementation(async () => order());
+      updateOrderStatusRepo.mock.mockImplementation(async (_id: number, status: string) => ({
+        ...order(),
+        status,
+      }));
+
+      const result = await service.updateOrderStatus(
+        { type: 'restaurant', restaurantId: 7 },
+        5,
+        OrderStatus.CONFIRMED,
+      );
+
+      assert.equal(result.status, OrderStatus.CONFIRMED);
+      assert.equal(insertTrackingOrder.mock.calls.length, 1);
+    });
+
+    it('rejects invalid transitions', async () => {
+      getById.mock.mockImplementation(async () => ({ restaurantId: 7 }));
+      getOrderByIdForUpdate.mock.mockImplementation(async () =>
+        order({ status: OrderStatus.DELIVERED }),
+      );
+
+      await assert.rejects(
+        () => service.updateOrderStatus({ type: 'restaurant', restaurantId: 7 }, 5, OrderStatus.CONFIRMED),
+        assertAppError(409, ORDER_ERRORS.INVALID_STATUS_TRANSITION),
+      );
+    });
+
+    it('rejects wrong actor for a transition', async () => {
+      getOrderByIdForUpdate.mock.mockImplementation(async () =>
+        order({ status: OrderStatus.ON_THE_WAY }),
+      );
+
+      await assert.rejects(
+        () => service.updateOrderStatus({ type: 'restaurant', restaurantId: 7 }, 5, OrderStatus.DELIVERED),
+        assertAppError(409, ORDER_ERRORS.DRIVER_ONLY_TRANSITION),
+      );
+    });
+
+    it('lets a driver mark an on-the-way order delivered', async () => {
+      getOrderByIdForUpdate.mock.mockImplementation(async () =>
+        order({ status: OrderStatus.ON_THE_WAY }),
+      );
+      updateOrderStatusRepo.mock.mockImplementation(async (_id: number, status: string) => ({
+        ...order({ status: OrderStatus.ON_THE_WAY }),
+        status,
+      }));
+
+      const result = await service.updateOrderStatus(
+        { type: 'driver', driverId: 9 },
+        5,
+        OrderStatus.DELIVERED,
+      );
+
+      assert.equal(result.status, OrderStatus.DELIVERED);
+      assert.equal(insertTrackingOrder.mock.calls.length, 1);
+    });
+
+    it('rejects when restaurant does not own the order', async () => {
+      getById.mock.mockImplementation(async () => ({ restaurantId: 7 }));
+      getOrderByIdForUpdate.mock.mockImplementation(async () => order({ restaurantId: 8 }));
+
+      await assert.rejects(
+        () => service.updateOrderStatus({ type: 'restaurant', restaurantId: 7 }, 5, OrderStatus.CONFIRMED),
+        assertAppError(403, ORDER_ERRORS.FORBIDDEN),
+      );
+    });
+
+    it('returns 404 when the order does not exist', async () => {
+      getById.mock.mockImplementation(async () => ({ restaurantId: 7 }));
+      getOrderByIdForUpdate.mock.mockImplementation(async () => null);
+
+      await assert.rejects(
+        () => service.updateOrderStatus({ type: 'restaurant', restaurantId: 7 }, 5, OrderStatus.CONFIRMED),
         assertAppError(404, ORDER_ERRORS.NOT_FOUND),
       );
     });

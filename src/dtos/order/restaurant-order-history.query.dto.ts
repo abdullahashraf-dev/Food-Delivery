@@ -9,6 +9,7 @@ export const RestaurantOrderHistoryQueryDto = z.object({
       [
         OrderStatus.PENDING,
         OrderStatus.CONFIRMED,
+        OrderStatus.PREPARING,
         OrderStatus.ON_THE_WAY,
         OrderStatus.DELIVERED,
         OrderStatus.CANCELED,

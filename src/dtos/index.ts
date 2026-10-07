@@ -31,6 +31,10 @@ export { ReadinessDataDto } from './health/readiness.response.dto';
 export { OrderDetailsParamsDto } from './order/order-details-params.dto';
 export { CancelActorOpenApiHeaders, CancelOrderDto } from './order/cancel-order.dto';
 export {
+  UpdateOrderStatusActorHeaders,
+  UpdateOrderStatusDto,
+} from './order/update-order-status.dto';
+export {
   OrderAddressSnapshotDto,
   OrderDetailsResponseDto,
   OrderItemResponseDto,
