@@ -7,8 +7,10 @@ import {
   CustomerOrderHistoryResponseDto,
   DeactivateAccountResponseDto,
   ErrorResponseDto,
+  OrderDetailsParamsDto,
   SetPreferredPaymentMethodDto,
   SetPreferredPaymentMethodResponseDto,
+  TrackOrderStatusResponseDto,
   successResponse,
 } from '../dtos';
 import { requireCustomerHeader, validateRequest } from '../middlewares';
@@ -51,6 +53,48 @@ customerRoutes.get(
   requireCustomerHeader,
   validateRequest({ query: CustomerOrderHistoryQueryDto }),
   customerController.getCustomerOrders,
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/customers/orders/{orderId}/track',
+  tags: ['Customer'],
+  summary: 'Track order status',
+  description:
+    'Returns the current status of one order that belongs to the authenticated customer. Requires the x-customer-id header.',
+  request: {
+    headers: CustomerIdOpenApiHeaders,
+    params: OrderDetailsParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Current order status',
+      content: { 'application/json': { schema: successResponse(TrackOrderStatusResponseDto) } },
+    },
+    400: {
+      description: 'Invalid order id',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    401: {
+      description: 'Authentication required',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    403: {
+      description: 'Account is deactivated',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Order not found',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+customerRoutes.get(
+  '/orders/:orderId/track',
+  requireCustomerHeader,
+  validateRequest({ params: OrderDetailsParamsDto }),
+  customerController.trackOrderStatus,
 );
 
 registry.registerPath({

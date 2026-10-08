@@ -7,6 +7,7 @@ export {
   toOrderDetailsResponse,
   toOrderSummary,
   toRestaurantOrderHistory,
+  toTrackOrderStatus,
 } from './order.mapper';
 export {
   toCustomerOrderHistory,

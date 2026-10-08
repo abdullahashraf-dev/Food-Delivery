@@ -29,6 +29,7 @@ export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';
 export { OrderDetailsParamsDto } from './order/order-details-params.dto';
+export { TrackOrderStatusResponseDto } from './order/track-order-status.response.dto';
 export { CancelActorOpenApiHeaders, CancelOrderDto } from './order/cancel-order.dto';
 export {
   UpdateOrderStatusActorHeaders,

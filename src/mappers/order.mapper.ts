@@ -4,6 +4,7 @@ import {
   OrderSummaryResponseDto,
   RestaurantOrderHistoryItemDto,
   RestaurantOrderHistoryResponseDto,
+  TrackOrderStatusResponseDto,
 } from '../dtos';
 import { OrderStatus, PaymentStatus } from '../enums';
 import { Order } from '../models';
@@ -60,6 +61,13 @@ export const toRestaurantOrderHistory = (
   page: input.page,
   limit: input.limit,
   total: input.total,
+});
+
+export const toTrackOrderStatus = (order: Order): TrackOrderStatusResponseDto => ({
+  orderId: order.orderId,
+  status: order.status ?? OrderStatus.PENDING,
+  paymentStatus: order.paymentStatus ?? PaymentStatus.PENDING,
+  updatedAt: order.updatedAt ? order.updatedAt.toISOString() : null,
 });
 
 export const toOrderDetailsResponse = (

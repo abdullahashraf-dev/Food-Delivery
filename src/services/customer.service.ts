@@ -1,5 +1,5 @@
 import { AppError, CUSTOMER_ERRORS } from '../errors';
-import { Customer } from '../models';
+import { Customer, Order } from '../models';
 import { customerRepository } from '../repositories/customer.repository';
 import {
   AddressView,
@@ -36,6 +36,12 @@ export class CustomerService {
     if (customerHasInProgressOrder) {
       throw AppError.conflict(CUSTOMER_ERRORS.ORDERS_IN_PROGRESS);
     }
+  }
+
+  async trackOrderStatus(customerId: number, orderId: number): Promise<Order> {
+    await this.getCustomerById(customerId);
+
+    return orderService.getOrderDetails(customerId, orderId);
   }
 
   async getCustomerOrders(
