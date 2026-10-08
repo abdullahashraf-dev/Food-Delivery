@@ -6,6 +6,7 @@ export {
   CUSTOMER_ERRORS,
   ORDER_ERRORS,
   PAYMENT_METHOD_ERRORS,
+  RATING_ERRORS,
   RESTAURANT_ERRORS,
 } from './messages';
 

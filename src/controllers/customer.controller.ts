@@ -1,6 +1,6 @@
 import { Request, RequestHandler, Response } from 'express';
 import { HttpStatus } from '../enums';
-import { toCustomerOrderHistory, toDeactivateAccount, toSetPreferredPaymentMethod, toTrackOrderStatus } from '../mappers';
+import { toCustomerOrderHistory, toDeactivateAccount, toRatingAndComments, toSetPreferredPaymentMethod, toTrackOrderStatus } from '../mappers';
 import { asyncHandler } from '../middlewares';
 import { customerService } from '../services';
 import { ok } from '../shared';
@@ -30,6 +30,17 @@ export class CustomerController {
 
     res.status(HttpStatus.OK).json(ok(toDeactivateAccount(account)));
   });
+
+  public ratingAndComments: RequestHandler = asyncHandler(
+    async (req: Request, res: Response) => {
+      const rating = await customerService.ratingAndComments(
+        req.customerId!,
+        req.validated!.body,
+      );
+
+      res.status(HttpStatus.OK).json(ok(toRatingAndComments(rating)));
+    },
+  );
 
   public setCustomerPreferredPaymentMethod: RequestHandler = asyncHandler(
     async (req: Request, res: Response) => {

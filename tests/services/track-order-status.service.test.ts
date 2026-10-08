@@ -25,6 +25,12 @@ mock.module('../../src/services/payment-method.service.ts', {
   },
 });
 
+mock.module('../../src/services/rating.service.ts', {
+  namedExports: {
+    ratingService: {},
+  },
+});
+
 mock.module('../../src/services/order.service.ts', {
   namedExports: {
     orderService: {

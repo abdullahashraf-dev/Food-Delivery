@@ -10,9 +10,11 @@ import {
 import { DeactivateAccountResult } from '../types/customer';
 import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
+import { RatingAndCommentsInput, RatingAndCommentsResult } from '../types/rating';
 import { addressService } from './address.service';
 import { orderService } from './order.service';
 import { paymentMethodService } from './payment-method.service';
+import { ratingService } from './rating.service';
 import { requireActiveCustomer } from './require-active-customer';
 
 export class CustomerService {
@@ -63,6 +65,13 @@ export class CustomerService {
       customerId,
       paymentMethodId,
     );
+  }
+
+  async ratingAndComments(
+    customerId: number,
+    input: RatingAndCommentsInput,
+  ): Promise<RatingAndCommentsResult> {
+    return ratingService.ratingAndComments(customerId, input);
   }
 
   async listAddresses(customerId: number): Promise<ListAddressesResult> {

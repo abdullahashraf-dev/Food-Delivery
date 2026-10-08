@@ -12,6 +12,7 @@ export {
 export {
   toCustomerOrderHistory,
   toDeactivateAccount,
+  toRatingAndComments,
   toSetPreferredPaymentMethod,
 } from './customer.mapper';
 export { toCustomerPaymentMethodList } from './payment-method.mapper';

@@ -8,3 +8,4 @@ export {
   PaymentMethodRepository,
 } from './payment-method.repository';
 export { restaurantRepository, RestaurantRepository } from './restaurant.repository';
+export { ratingRepository, RatingRepository } from './rating.repository';

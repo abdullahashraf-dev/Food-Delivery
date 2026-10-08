@@ -2,11 +2,13 @@ import {
   CustomerOrderHistoryItemDto,
   CustomerOrderHistoryResponseDto,
   DeactivateAccountResponseDto,
+  RatingAndCommentsResponseDto,
   SetPreferredPaymentMethodResponseDto,
 } from '../dtos';
 import { DeactivateAccountResult } from '../types/customer';
 import { ListCustomerOrdersResult, OrderListRow } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
+import { RatingAndCommentsResult } from '../types/rating';
 
 const round = (value: number): number => Math.round(value * 100) / 100;
 
@@ -39,6 +41,19 @@ export const toDeactivateAccount = (
 ): DeactivateAccountResponseDto => ({
   customerId: input.customerId,
   isActive: input.isActive,
+});
+
+export const toRatingAndComments = (
+  input: RatingAndCommentsResult,
+): RatingAndCommentsResponseDto => ({
+  ratingId: input.ratingId,
+  customerId: input.customerId,
+  orderId: input.orderId,
+  restaurantId: input.restaurantId,
+  rating: input.rating,
+  comment: input.comment,
+  createdAt: input.createdAt.toISOString(),
+  created: input.created,
 });
 
 export const toSetPreferredPaymentMethod = (

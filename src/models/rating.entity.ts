@@ -1,16 +1,20 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Unique,
 } from 'typeorm';
 import { Order } from './order.entity';
 import { Restaurant } from './restaurant.entity';
 import { User } from './user.entity';
 
 @Entity({ name: 'rating' })
+@Unique('UQ_rating_order_id', ['orderId'])
+@Check('CHK_rating_range', '"rating" >= 1 AND "rating" <= 5')
 export class Rating {
   @PrimaryGeneratedColumn({ name: 'rating_id', type: 'int' })
   ratingId: number;

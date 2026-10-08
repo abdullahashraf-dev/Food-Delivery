@@ -312,6 +312,7 @@ Cancel order lets a customer or a restaurant cancel an order. Exactly one of `x-
 | [Customer order history](#customer-order-history) | `GET /customers/orders` | [flowchart](./order/customer-history/customer-order-history-flowchart.md) | [sequence](./order/customer-history/customer-order-history-sequence-diagram.md) |
 | [Cancel order](#cancel-order) | `PATCH /orders/:orderId/cancel` | [flowchart](./order/cancel-order/cancel-order-flowchart.md) | [sequence](./order/cancel-order/cancel-order-sequence-diagram.md) |
 | [Update order status](#update-order-status) | `PATCH /orders/:orderId/status` | [flowchart](./order/update-orderStatus/update-order-status-flowchart.md) | [sequence](./order/update-orderStatus/update-order-status-sequence-diagram.md) |
+| [Rating and comments](#rating-and-comments) | `POST /customers/ratingAndComments` | [flowchart](./order/ratingAndComments/ratingAndComments-flowchart.md) | [sequence](./order/ratingAndComments/ratingAndComments-sequence-diagram.md) |
 
 ---
 
@@ -843,6 +844,64 @@ sequenceDiagram
     Orders->>DB: insertTrackingOrder(orderId, status)
     Orders->>DB: COMMIT TRANSACTION
     Orders-->>API: order
+    API-->>Client: 200 OK
+```
+
+---
+
+### Rating and comments
+
+`POST /customers/ratingAndComments` — create or update a rating/comment for a delivered order owned by the authenticated customer. The customer must be active; the order must be delivered. Rating is an integer from 1 to 5. Comment is optional. Re-submitting for the same order updates the existing rating/comment instead of creating a duplicate.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/ratingAndComments]) --> Auth{Valid x-customer-id?}
+    Auth -- No --> Res401[401 Unauthorized]
+    Auth -- Yes --> Validate{Valid body?}
+    Validate -- No --> Res400[400 Bad Request]
+    Validate -- Yes --> LoadOrder[(Load order by orderId and customerId)]
+    LoadOrder --> Owned{Exists and owned?}
+    Owned -- No --> Res404[404 Order not found]
+    Owned -- Yes --> Delivered{Delivered?}
+    Delivered -- No --> Res409[409 Order is not delivered yet]
+    Delivered -- Yes --> Existing{Existing rating?}
+    Existing -- No --> Insert[(Insert rating/comment)]
+    Existing -- Yes --> Update[(Update rating/comment)]
+    Insert --> Res200([200 OK created=true])
+    Update --> Res200b([200 OK created=false])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Customers as Customer Service
+    participant Ratings as Rating Service
+    participant Orders as Order Service
+    participant Store as Rating Repository
+
+    Client->>API: POST /customers/ratingAndComments
+    API->>API: requireCustomerHeader + validateRequest
+    API->>Customers: ratingAndComments(customerId, body)
+    Customers->>Ratings: ratingAndComments(customerId, input)
+    Ratings->>Orders: getOrderDetails(customerId, orderId)
+    Orders-->>Ratings: order or 404
+    Ratings->>Orders: assert status == delivered
+    Ratings->>Store: findByOrderId(orderId)
+    Store-->>Ratings: existing or null
+    alt no existing rating
+        Ratings->>Store: create(...)
+        Store-->>Ratings: rating
+    else existing rating
+        Ratings->>Store: update(...)
+        Store-->>Ratings: updated rating
+    end
+    Ratings-->>API: rating payload
     API-->>Client: 200 OK
 ```
 

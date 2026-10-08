@@ -48,6 +48,8 @@ export {
   DeactivateAccountResponseDto,
   SetPreferredPaymentMethodDto,
   SetPreferredPaymentMethodResponseDto,
+  RatingAndCommentsDto,
+  RatingAndCommentsResponseDto,
 } from './customer';
 export {
   CustomerPaymentMethodItemDto,

@@ -8,6 +8,8 @@ import {
   DeactivateAccountResponseDto,
   ErrorResponseDto,
   OrderDetailsParamsDto,
+  RatingAndCommentsDto,
+  RatingAndCommentsResponseDto,
   SetPreferredPaymentMethodDto,
   SetPreferredPaymentMethodResponseDto,
   TrackOrderStatusResponseDto,
@@ -167,6 +169,57 @@ customerRoutes.post(
   '/deactivate',
   requireCustomerHeader,
   customerController.deactivateAccount,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/ratingAndComments',
+  tags: ['Customer'],
+  summary: 'Create or update a rating and comment',
+  description:
+    'Creates a rating/comment for a delivered order owned by the authenticated customer, or updates the existing rating/comment for that order. Requires the x-customer-id header.',
+  request: {
+    headers: CustomerIdOpenApiHeaders,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: RatingAndCommentsDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Rating created or updated',
+      content: {
+        'application/json': { schema: successResponse(RatingAndCommentsResponseDto) },
+      },
+    },
+    400: {
+      description: 'Invalid request body',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    401: {
+      description: 'Authentication required',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    403: {
+      description: 'Account is deactivated',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Order not found',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    409: {
+      description: 'Order is not delivered yet',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+customerRoutes.post(
+  '/ratingAndComments',
+  requireCustomerHeader,
+  validateRequest({ body: RatingAndCommentsDto }),
+  customerController.ratingAndComments,
 );
 
 customerRoutes.put(
