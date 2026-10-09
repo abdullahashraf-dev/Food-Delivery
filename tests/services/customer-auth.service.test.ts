@@ -1,0 +1,332 @@
+import assert from 'node:assert/strict';
+import { before, beforeEach, describe, it, mock } from 'node:test';
+import { RoleName, UserTypeName } from '../../src/enums';
+import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../src/errors';
+import type { CustomerAuthService } from '../../src/services/customer-auth.service';
+
+const checkPhoneAndEmailAreAvailable = mock.fn();
+const createUserWithTypeCustomer = mock.fn();
+const getUserByPhone = mock.fn();
+const markPhoneVerified = mock.fn();
+const getCustomerById = mock.fn();
+const createCustomer = mock.fn();
+const getActiveCustomer = mock.fn();
+const createOtp = mock.fn();
+const verifyOtp = mock.fn();
+const createCartForCustomer = mock.fn();
+const insertRefreshToken = mock.fn();
+const consumeRefreshToken = mock.fn();
+const runInTransaction = mock.fn();
+const comparePassword = mock.fn();
+const signAccessToken = mock.fn();
+const signRefreshToken = mock.fn();
+const getAccessExpiresInSeconds = mock.fn();
+const verifyRefreshToken = mock.fn();
+const parseUserIdFromSub = mock.fn();
+
+mock.module('../../src/services/user.service.ts', {
+  namedExports: {
+    userService: {
+      checkPhoneAndEmailAreAvailable,
+      createUserWithTypeCustomer,
+      getUserByPhone,
+      markPhoneVerified,
+    },
+  },
+});
+
+mock.module('../../src/services/customer.service.ts', {
+  namedExports: {
+    customerService: {
+      getCustomerById,
+      createCustomer,
+      getActiveCustomer,
+    },
+  },
+});
+
+mock.module('../../src/services/cart.service.ts', {
+  namedExports: {
+    cartService: {
+      createCartForCustomer,
+    },
+  },
+});
+
+mock.module('../../src/services/otp.service.ts', {
+  namedExports: {
+    otpService: {
+      createOtp,
+      verifyOtp,
+    },
+  },
+});
+
+mock.module('../../src/services/refresh-token.service.ts', {
+  namedExports: {
+    refreshTokenService: {
+      insertRefreshToken,
+      consumeRefreshToken,
+    },
+  },
+});
+
+mock.module('../../src/repositories/customer-auth.repository.ts', {
+  namedExports: {
+    customerAuthRepository: {
+      runInTransaction,
+    },
+  },
+});
+
+mock.module('../../src/shared/jwt.ts', {
+  namedExports: {
+    signAccessToken,
+    signRefreshToken,
+    getAccessExpiresInSeconds,
+    verifyRefreshToken,
+    parseUserIdFromSub,
+  },
+});
+
+mock.module('../../src/shared/index.ts', {
+  namedExports: {
+    comparePassword,
+    logger: { info: mock.fn() },
+  },
+});
+
+let service: CustomerAuthService;
+
+before(async () => {
+  const { CustomerAuthService } = await import('../../src/services/customer-auth.service.ts');
+  service = new CustomerAuthService();
+});
+
+const customer = {
+  customerId: 4,
+  userId: 9,
+  isActive: true,
+  user: {
+    userId: 9,
+    phone: '+970599000001',
+    phoneVerified: false,
+    password: 'hashed',
+    userType: { name: UserTypeName.CUSTOMER },
+  },
+};
+
+const session = {
+  accessToken: 'access-token',
+  refreshToken: 'refresh-token',
+  tokenType: 'Bearer',
+  expiresIn: 900,
+  customerId: 4,
+};
+
+const assertAppError = (statusCode: number, message: string) => (error: unknown) => {
+  assert.ok(error instanceof AppError);
+  assert.equal(error.statusCode, statusCode);
+  assert.equal(error.message, message);
+  return true;
+};
+
+describe('CustomerAuthService', () => {
+  beforeEach(() => {
+    for (const fn of [
+      checkPhoneAndEmailAreAvailable,
+      createUserWithTypeCustomer,
+      getUserByPhone,
+      markPhoneVerified,
+      getCustomerById,
+      createCustomer,
+      getActiveCustomer,
+      createOtp,
+      verifyOtp,
+      insertRefreshToken,
+      consumeRefreshToken,
+      createCartForCustomer,
+      runInTransaction,
+      comparePassword,
+      signAccessToken,
+      signRefreshToken,
+      getAccessExpiresInSeconds,
+      verifyRefreshToken,
+      parseUserIdFromSub,
+    ]) {
+      fn.mock.resetCalls();
+    }
+
+    signAccessToken.mock.mockImplementation(() => 'access-token');
+    signRefreshToken.mock.mockImplementation(() => 'refresh-token');
+    getAccessExpiresInSeconds.mock.mockImplementation(() => 900);
+    insertRefreshToken.mock.mockImplementation(async () => undefined);
+  });
+
+  describe('registerCustomer', () => {
+    it('creates the user, customer, and OTP in one transaction', async () => {
+      checkPhoneAndEmailAreAvailable.mock.mockImplementation(async () => undefined);
+      runInTransaction.mock.mockImplementation(async (work: (manager: object) => Promise<unknown>) =>
+        work({}),
+      );
+      createUserWithTypeCustomer.mock.mockImplementation(async () => ({ userId: 9 }));
+      createCustomer.mock.mockImplementation(async () => ({ customerId: 4 }));
+      createOtp.mock.mockImplementation(async () => ({ code: '123456' }));
+
+      const input = {
+        fullName: 'Ada',
+        phoneNumber: '+970599000001',
+        password: 'password1',
+        email: 'ada@food.local',
+      };
+
+      assert.deepEqual(await service.registerCustomer(input), { customerId: 4 });
+      assert.equal(checkPhoneAndEmailAreAvailable.mock.calls.length, 1);
+      assert.equal(runInTransaction.mock.calls.length, 1);
+      assert.deepEqual(createUserWithTypeCustomer.mock.calls[0].arguments[0], input);
+      assert.equal(createCustomer.mock.calls[0].arguments[0], 9);
+      assert.equal(createOtp.mock.calls[0].arguments[0], 9);
+    });
+  });
+
+  describe('verifyPhone', () => {
+    it('marks the phone verified, creates a cart, and issues a session', async () => {
+      getCustomerById.mock.mockImplementation(async () => customer);
+      verifyOtp.mock.mockImplementation(async () => undefined);
+      markPhoneVerified.mock.mockImplementation(async () => undefined);
+      createCartForCustomer.mock.mockImplementation(async () => ({ cartId: 1, customerId: 4 }));
+
+      assert.deepEqual(await service.verifyPhone({ customerId: 4, otp: '123456' }), session);
+      assert.deepEqual(verifyOtp.mock.calls[0].arguments, [9, '123456']);
+      assert.deepEqual(markPhoneVerified.mock.calls[0].arguments, [9]);
+      assert.deepEqual(createCartForCustomer.mock.calls[0].arguments, [4]);
+      assert.deepEqual(signAccessToken.mock.calls[0].arguments[0], {
+        userId: 9,
+        role: RoleName.CUSTOMER,
+      });
+    });
+
+    it('returns 409 when the phone is already verified', async () => {
+      getCustomerById.mock.mockImplementation(async () => ({
+        ...customer,
+        user: { ...customer.user, phoneVerified: true },
+      }));
+
+      await assert.rejects(
+        () => service.verifyPhone({ customerId: 4, otp: '123456' }),
+        assertAppError(409, AUTH_ERRORS.PHONE_ALREADY_VERIFIED),
+      );
+      assert.equal(verifyOtp.mock.calls.length, 0);
+      assert.equal(createCartForCustomer.mock.calls.length, 0);
+    });
+  });
+
+  describe('resendOtp', () => {
+    it('stores a new OTP for an unverified customer', async () => {
+      getCustomerById.mock.mockImplementation(async () => customer);
+      createOtp.mock.mockImplementation(async () => ({ code: '654321' }));
+
+      assert.deepEqual(await service.resendOtp({ customerId: 4 }), { customerId: 4 });
+      assert.deepEqual(createOtp.mock.calls[0].arguments, [9]);
+    });
+
+    it('returns 409 when the phone is already verified', async () => {
+      getCustomerById.mock.mockImplementation(async () => ({
+        ...customer,
+        user: { ...customer.user, phoneVerified: true },
+      }));
+
+      await assert.rejects(
+        () => service.resendOtp({ customerId: 4 }),
+        assertAppError(409, AUTH_ERRORS.PHONE_ALREADY_VERIFIED),
+      );
+      assert.equal(createOtp.mock.calls.length, 0);
+    });
+  });
+
+  describe('login', () => {
+    it('issues a session for an active verified customer', async () => {
+      getUserByPhone.mock.mockImplementation(async () => ({
+        ...customer.user,
+        phoneVerified: true,
+        customer: { customerId: 4, userId: 9, isActive: true },
+      }));
+      comparePassword.mock.mockImplementation(async () => true);
+
+      assert.deepEqual(
+        await service.login({ phoneNumber: '+970599000001', password: 'password1' }),
+        session,
+      );
+    });
+
+    it('returns 401 when the password does not match', async () => {
+      getUserByPhone.mock.mockImplementation(async () => ({
+        ...customer.user,
+        phoneVerified: true,
+        customer: { customerId: 4, userId: 9, isActive: true },
+      }));
+      comparePassword.mock.mockImplementation(async () => false);
+
+      await assert.rejects(
+        () => service.login({ phoneNumber: '+970599000001', password: 'wrong' }),
+        assertAppError(401, AUTH_ERRORS.INVALID_CREDENTIALS),
+      );
+    });
+
+    it('returns 403 when the phone is not verified', async () => {
+      getUserByPhone.mock.mockImplementation(async () => ({
+        ...customer.user,
+        phoneVerified: false,
+        customer: { customerId: 4, userId: 9, isActive: true },
+      }));
+      comparePassword.mock.mockImplementation(async () => true);
+
+      await assert.rejects(
+        () => service.login({ phoneNumber: '+970599000001', password: 'password1' }),
+        assertAppError(403, AUTH_ERRORS.PHONE_NOT_VERIFIED),
+      );
+    });
+
+    it('returns 403 when the account is deactivated', async () => {
+      getUserByPhone.mock.mockImplementation(async () => ({
+        ...customer.user,
+        phoneVerified: true,
+        customer: { customerId: 4, userId: 9, isActive: false },
+      }));
+      comparePassword.mock.mockImplementation(async () => true);
+
+      await assert.rejects(
+        () => service.login({ phoneNumber: '+970599000001', password: 'password1' }),
+        assertAppError(403, CUSTOMER_ERRORS.ACCOUNT_DEACTIVATED),
+      );
+    });
+  });
+
+  describe('createrefreshToken', () => {
+    it('rotates the refresh token and issues a new session', async () => {
+      verifyRefreshToken.mock.mockImplementation(() => ({ sub: '9', typ: 'refresh' }));
+      parseUserIdFromSub.mock.mockImplementation(() => 9);
+      consumeRefreshToken.mock.mockImplementation(async () => undefined);
+      getActiveCustomer.mock.mockImplementation(async () => ({
+        ...customer,
+        user: { ...customer.user, phoneVerified: true },
+      }));
+
+      assert.deepEqual(await service.createrefreshToken({ refreshToken: 'old-refresh' }), session);
+      assert.deepEqual(consumeRefreshToken.mock.calls[0].arguments, ['old-refresh']);
+      assert.deepEqual(getActiveCustomer.mock.calls[0].arguments, [{ userId: 9 }]);
+    });
+
+    it('returns 401 when the refresh token is invalid', async () => {
+      verifyRefreshToken.mock.mockImplementation(() => {
+        throw new Error('invalid');
+      });
+
+      await assert.rejects(
+        () => service.createrefreshToken({ refreshToken: 'bad' }),
+        assertAppError(401, AUTH_ERRORS.UNAUTHENTICATED),
+      );
+      assert.equal(consumeRefreshToken.mock.calls.length, 0);
+    });
+  });
+});

@@ -1,6 +1,6 @@
 ```mermaid
 flowchart TD
-    Start(["PATCH /addresses/:addressId"]) --> CheckAuth{Valid x-customer-id?}
+    Start(["PATCH /addresses/:addressId"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> Validate{Valid params and body?}
     Validate -- No --> Res400[400 Bad Request]

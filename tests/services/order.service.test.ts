@@ -37,12 +37,6 @@ mock.module('../../src/services/restaurant.service.ts', {
   },
 });
 
-mock.module('../../src/services/require-active-customer.ts', {
-  namedExports: {
-    requireActiveCustomer: mock.fn(),
-  },
-});
-
 mock.module('../../src/handlers/place-order/index.ts', {
   namedExports: {
     buildPlaceOrderChain: mock.fn(),
@@ -83,19 +77,19 @@ describe('OrderService order summary and history', () => {
   });
 
   describe('getSummary', () => {
-    it('returns cart lines for a guest token', async () => {
+    it('returns cart lines for the authenticated customer', async () => {
       const items = [line()];
       viewCart.mock.mockImplementation(async () => ({ cart: { cartId: 1 }, items }));
 
-      assert.deepEqual(await service.getSummary('guest-token'), items);
-      assert.deepEqual(viewCart.mock.calls[0].arguments, ['guest-token']);
+      assert.deepEqual(await service.getSummary(4), items);
+      assert.deepEqual(viewCart.mock.calls[0].arguments, [4]);
     });
 
     it('returns 404 when the cart does not exist', async () => {
       viewCart.mock.mockImplementation(async () => null);
 
       await assert.rejects(
-        () => service.getSummary('missing'),
+        () => service.getSummary(4),
         assertAppError(404, CART_ERRORS.CART_NOT_FOUND),
       );
     });
@@ -104,7 +98,7 @@ describe('OrderService order summary and history', () => {
       viewCart.mock.mockImplementation(async () => ({ cart: { cartId: 1 }, items: [] }));
 
       await assert.rejects(
-        () => service.getSummary('empty'),
+        () => service.getSummary(4),
         assertAppError(422, CART_ERRORS.EMPTY_CART),
       );
     });

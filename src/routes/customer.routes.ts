@@ -1,19 +1,181 @@
 import { Router } from 'express';
-import { customerController } from '../controllers';
-import { registry } from '../docs/registry';
+import { customerAuthController, customerController } from '../controllers';
+import { CUSTOMER_BEARER_SECURITY, PUBLIC_ROUTE_SECURITY, registry } from '../docs/registry';
 import {
-  CustomerIdOpenApiHeaders,
+  AuthSessionResponseDto,
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,
   DeactivateAccountResponseDto,
   ErrorResponseDto,
+  LoginDto,
+  RefreshTokenDto,
+  RegisterCustomerDto,
+  RegisterCustomerResponseDto,
+  ResendOtpDto,
   SetPreferredPaymentMethodDto,
   SetPreferredPaymentMethodResponseDto,
+  VerifyPhoneDto,
   successResponse,
 } from '../dtos';
-import { requireCustomerHeader, validateRequest } from '../middlewares';
+import { requireCustomerAuth, validateRequest } from '../middlewares';
 
 const customerRoutes = Router();
+
+const errorContent = {
+  content: { 'application/json': { schema: ErrorResponseDto } },
+};
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/register',
+  tags: ['Auth'],
+  summary: 'Register a customer',
+  description:
+    'Creates an unverified customer and stores a phone verification code. Email is optional. SMS sending is not implemented yet.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: RegisterCustomerDto } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Customer created and verification code stored',
+      content: { 'application/json': { schema: successResponse(RegisterCustomerResponseDto) } },
+    },
+    400: { description: 'Invalid request body', ...errorContent },
+    409: { description: 'Phone or email already registered', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/register',
+  validateRequest({ body: RegisterCustomerDto }),
+  customerAuthController.registerCustomer,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/verify-phone',
+  tags: ['Auth'],
+  summary: 'Verify customer phone',
+  description:
+    'Verifies the latest unused OTP for the customer, marks the phone as verified, and returns access and refresh tokens.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: VerifyPhoneDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Phone verified and session created',
+      content: { 'application/json': { schema: successResponse(AuthSessionResponseDto) } },
+    },
+    400: { description: 'Invalid input, missing/expired OTP, or incorrect code', ...errorContent },
+    404: { description: 'Customer not found', ...errorContent },
+    409: { description: 'Phone already verified', ...errorContent },
+    429: { description: 'Too many incorrect OTP attempts', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/verify-phone',
+  validateRequest({ body: VerifyPhoneDto }),
+  customerAuthController.verifyPhone,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/resend-otp',
+  tags: ['Auth'],
+  summary: 'Resend verification code',
+  description: 'Invalidates unused codes and stores a new OTP for an unverified customer.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: ResendOtpDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'New verification code stored',
+      content: { 'application/json': { schema: successResponse(RegisterCustomerResponseDto) } },
+    },
+    400: { description: 'Invalid request body', ...errorContent },
+    404: { description: 'Customer not found', ...errorContent },
+    409: { description: 'Phone already verified', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/resend-otp',
+  validateRequest({ body: ResendOtpDto }),
+  customerAuthController.resendOtp,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/login',
+  tags: ['Auth'],
+  summary: 'Customer login',
+  description: 'Authenticates a verified customer with phone number and password.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: LoginDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Session created',
+      content: { 'application/json': { schema: successResponse(AuthSessionResponseDto) } },
+    },
+    400: { description: 'Invalid request body', ...errorContent },
+    401: { description: 'Invalid credentials', ...errorContent },
+    403: { description: 'Phone not verified or account deactivated', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/login',
+  validateRequest({ body: LoginDto }),
+  customerAuthController.login,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/refresh',
+  tags: ['Auth'],
+  summary: 'Refresh customer session',
+  description: 'Revokes the current refresh token and issues a new access and refresh pair.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: RefreshTokenDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'New session created',
+      content: { 'application/json': { schema: successResponse(AuthSessionResponseDto) } },
+    },
+    400: { description: 'Invalid request body', ...errorContent },
+    401: { description: 'Refresh token is invalid or expired', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/refresh',
+  validateRequest({ body: RefreshTokenDto }),
+  customerAuthController.refresh,
+);
 
 registry.registerPath({
   method: 'get',
@@ -21,9 +183,9 @@ registry.registerPath({
   tags: ['Customer'],
   summary: 'Customer order history',
   description:
-    'Returns a paginated list of past orders for the authenticated customer, newest first. Requires the x-customer-id header.',
+    'Returns a paginated list of past orders for the authenticated customer, newest first. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
-    headers: CustomerIdOpenApiHeaders,
     query: CustomerOrderHistoryQueryDto,
   },
   responses: {
@@ -48,7 +210,7 @@ registry.registerPath({
 
 customerRoutes.get(
   '/orders',
-  requireCustomerHeader,
+  requireCustomerAuth,
   validateRequest({ query: CustomerOrderHistoryQueryDto }),
   customerController.getCustomerOrders,
 );
@@ -59,9 +221,9 @@ registry.registerPath({
   tags: ['Customer'],
   summary: 'Set preferred payment method',
   description:
-    'Sets the authenticated customer default payment method. Creates the preferred row if none exists, leaves it unchanged if it is already the same method, or replaces it if it is different. Requires the x-customer-id header.',
+    'Sets the authenticated customer default payment method. Creates the preferred row if none exists, leaves it unchanged if it is already the same method, or replaces it if it is different. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
-    headers: CustomerIdOpenApiHeaders,
     body: {
       required: true,
       content: { 'application/json': { schema: SetPreferredPaymentMethodDto } },
@@ -99,10 +261,9 @@ registry.registerPath({
   tags: ['Customer'],
   summary: 'Deactivate customer account',
   description:
-    'Sets the authenticated customer is_active to false. Returns 409 when the customer has an order that is pending, confirmed, or on the way. Requires the x-customer-id header.',
-  request: {
-    headers: CustomerIdOpenApiHeaders,
-  },
+    'Sets the authenticated customer is_active to false. Returns 409 when the customer has an order that is pending, confirmed, or on the way. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
+  request: {},
   responses: {
     200: {
       description: 'Account deactivated',
@@ -121,13 +282,13 @@ registry.registerPath({
 
 customerRoutes.post(
   '/deactivate',
-  requireCustomerHeader,
+  requireCustomerAuth,
   customerController.deactivateAccount,
 );
 
 customerRoutes.put(
   '/preferred-payment-method',
-  requireCustomerHeader,
+  requireCustomerAuth,
   validateRequest({ body: SetPreferredPaymentMethodDto }),
   customerController.setCustomerPreferredPaymentMethod,
 );

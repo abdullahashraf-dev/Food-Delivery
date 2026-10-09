@@ -1,3 +1,4 @@
+export { toAuthSession, toRegisterCustomer } from './auth.mapper';
 export { toAddress, toAddressList } from './address.mapper';
 export {
   toCartItemResponse,

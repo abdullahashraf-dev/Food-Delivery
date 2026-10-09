@@ -1,0 +1,45 @@
+import { Request, RequestHandler, Response } from 'express';
+import { HttpStatus } from '../enums';
+import { AUTH_MESSAGES } from '../errors';
+import { toAuthSession, toRegisterCustomer } from '../mappers';
+import { asyncHandler } from '../middlewares';
+import { customerAuthService } from '../services';
+import { ok } from '../shared';
+
+export class CustomerAuthController {
+  public registerCustomer: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const customer = await customerAuthService.registerCustomer(req.validated!.body);
+
+    res
+      .status(HttpStatus.CREATED)
+      .json(ok(toRegisterCustomer(customer), AUTH_MESSAGES.VERIFICATION_CODE_SENT));
+  });
+
+  public verifyPhone: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const session = await customerAuthService.verifyPhone(req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok(toAuthSession(session)));
+  });
+
+  public resendOtp: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const customer = await customerAuthService.resendOtp(req.validated!.body);
+
+    res
+      .status(HttpStatus.OK)
+      .json(ok(toRegisterCustomer(customer), AUTH_MESSAGES.VERIFICATION_CODE_SENT));
+  });
+
+  public login: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const session = await customerAuthService.login(req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok(toAuthSession(session)));
+  });
+
+  public refresh: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const session = await customerAuthService.createrefreshToken(req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok(toAuthSession(session)));
+  });
+}
+
+export const customerAuthController = new CustomerAuthController();

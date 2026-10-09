@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { healthController } from '../controllers';
-import { registry } from '../docs/registry';
+import { PUBLIC_ROUTE_SECURITY, registry } from '../docs/registry';
 import { ErrorResponseDto, LivenessDataDto, ReadinessDataDto, successResponse } from '../dtos';
 
 const healthRoutes = Router();
@@ -11,6 +11,7 @@ registry.registerPath({
   tags: ['Health'],
   summary: 'Liveness',
   description: 'Process is up.',
+  security: PUBLIC_ROUTE_SECURITY,
   responses: {
     200: {
       description: 'Service is alive',
@@ -27,6 +28,7 @@ registry.registerPath({
   tags: ['Health'],
   summary: 'Readiness',
   description: 'Process and database are ready.',
+  security: PUBLIC_ROUTE_SECURITY,
   responses: {
     200: {
       description: 'Service is ready',

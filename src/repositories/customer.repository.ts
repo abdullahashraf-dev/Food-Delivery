@@ -1,20 +1,32 @@
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { Customer } from '../models';
+import { FindCustomerInput } from '../types/customer';
 
 export class CustomerRepository {
-  private get customers(): Repository<Customer> {
-    return AppDataSource.getRepository(Customer);
+  private customers(manager?: EntityManager): Repository<Customer> {
+    return (manager ?? AppDataSource.manager).getRepository(Customer);
   }
 
-  async getCustomerById(customerId: number): Promise<Customer | null> {
-    return this.customers.findOne({
-      where: { customerId },
+  async getCustomer(where: FindCustomerInput, manager?: EntityManager): Promise<Customer | null> {
+    return this.customers(manager).findOne({
+      where,
+      relations: { user: true },
     });
   }
 
+  async insertCustomer(userId: number, manager?: EntityManager): Promise<Customer> {
+    const customers = this.customers(manager);
+
+    return customers.save(customers.create({ userId, isActive: true }));
+  }
+
+  async deleteCustomerByUserId(userId: number): Promise<void> {
+    await this.customers().delete({ userId });
+  }
+
   async deactivateAccount(customerId: number): Promise<void> {
-    await this.customers.update({ customerId }, { isActive: false, updatedAt: new Date() });
+    await this.customers().update({ customerId }, { isActive: false, updatedAt: new Date() });
   }
 }
 

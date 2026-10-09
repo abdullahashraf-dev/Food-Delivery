@@ -1,42 +1,60 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
+import { RoleName } from '../enums';
 import { AppError, AUTH_ERRORS } from '../errors';
-
-export const CUSTOMER_ID_HEADER = 'x-customer-id';
+import { customerService } from '../services/customer.service';
+import { parseUserIdFromSub, verifyAccessToken } from '../shared/jwt';
+import { asyncHandler } from './async-handler.middleware';
 
 declare global {
   namespace Express {
     interface Request {
+      userId?: number;
       customerId?: number;
     }
   }
 }
 
-const parseCustomerId = (raw: string | undefined): number | null => {
-  if (!raw) {
+const parseBearerToken = (header: string | undefined): string | null => {
+  if (!header) {
     return null;
   }
 
-  const customerId = Number(raw);
+  const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
 
-  if (!Number.isInteger(customerId) || customerId < 1) {
-    return null;
-  }
-
-  return customerId;
+  return match?.[1] ?? null;
 };
 
-export const requireCustomerHeader: RequestHandler = (
-  req: Request,
-  _res: Response,
-  next: NextFunction,
-) => {
-  const customerId = parseCustomerId(req.header(CUSTOMER_ID_HEADER));
+const getCustomerAccessUserId = (header: string | undefined): number => {
+  const token = parseBearerToken(header);
 
-  if (customerId === null) {
-    next(AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED));
-    return;
+  if (!token) {
+    throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
   }
 
-  req.customerId = customerId;
-  next();
+  try {
+    const payload = verifyAccessToken(token);
+
+    if (payload.role !== RoleName.CUSTOMER) {
+      throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
+    }
+
+    return parseUserIdFromSub(payload.sub);
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+
+    throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
+  }
 };
+
+export const requireCustomerAuth: RequestHandler = asyncHandler(
+  async (req: Request, _res: Response, next: NextFunction) => {
+    const userId = getCustomerAccessUserId(req.header('authorization'));
+    const customer = await customerService.getActiveCustomer({ userId });
+
+    req.userId = userId;
+    req.customerId = customer.customerId;
+    next();
+  },
+);

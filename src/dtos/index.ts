@@ -6,19 +6,11 @@ export {
   UpdateAddressDto,
 } from './address';
 export { AddCartItemDto } from './cart/add-cart-item.dto';
-export { AddCartItemResponseDto } from './cart/add-cart-item.response.dto';
 export { CartItemResponseDto } from './cart/cart-item.response.dto';
 export { CartResponseDto } from './cart/cart.response.dto';
 export { ClearCartResponseDto } from './cart/clear-cart.response.dto';
 export { EditCartItemDto } from './cart/edit-cart-item.dto';
 export { EditCartItemParamsDto } from './cart/edit-cart-item-params.dto';
-export {
-  GUEST_CART_TOKEN_HEADER,
-  GuestCartHeadersDto,
-  GuestCartTokenOpenApiHeaders,
-  OptionalGuestCartHeadersDto,
-  OptionalGuestCartTokenOpenApiHeaders,
-} from './cart/guest-cart-headers.dto';
 export { OrderSummaryResponseDto } from './order/order-summary.response.dto';
 export { RestaurantOrderHistoryQueryDto } from './order/restaurant-order-history.query.dto';
 export {
@@ -34,7 +26,16 @@ export {
   OrderDetailsResponseDto,
   OrderItemResponseDto,
 } from './order/order-details.response.dto';
-export { PlaceOrderDto, CustomerIdOpenApiHeaders } from './order/place-order.dto';
+export {
+  AuthSessionResponseDto,
+  LoginDto,
+  RefreshTokenDto,
+  RegisterCustomerDto,
+  RegisterCustomerResponseDto,
+  ResendOtpDto,
+  VerifyPhoneDto,
+} from './auth';
+export { PlaceOrderDto } from './order/place-order.dto';
 export {
   CustomerOrderHistoryItemDto,
   CustomerOrderHistoryQueryDto,

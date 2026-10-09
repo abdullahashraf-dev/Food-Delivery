@@ -17,12 +17,11 @@ import {
 } from '../types/order';
 import { PAGINATION_DEFAULTS, toPaginationParams } from '../types/shared';
 import { cartService } from './cart.service';
-import { requireActiveCustomer } from './require-active-customer';
 import { restaurantService } from './restaurant.service';
 
 export class OrderService {
-  async getSummary(guestToken: string): Promise<CartItemResponse[]> {
-    const result = await cartService.viewCart(guestToken);
+  async getSummary(customerId: number): Promise<CartItemResponse[]> {
+    const result = await cartService.viewCart(customerId);
 
     if (!result) {
       throw AppError.notFound(CART_ERRORS.CART_NOT_FOUND);
@@ -39,8 +38,6 @@ export class OrderService {
     customerId: number,
     input: PlaceOrderDto,
   ): Promise<{ order: Order; items: InsertOrderItemData[] }> {
-    await requireActiveCustomer(customerId);
-
     const chain = buildPlaceOrderChain();
     const ctx = await chain.handle({ customerId, input });
 
@@ -60,8 +57,6 @@ export class OrderService {
   }
 
   async getOrderDetails(customerId: number, orderId: number): Promise<Order> {
-    await requireActiveCustomer(customerId);
-
     return this.getOrderByIdAndCustomerId(customerId, orderId);
   }
 

@@ -1,7 +1,5 @@
 export const CART_ERRORS = {
-  GUEST_TOKEN_REQUIRED: 'Guest cart token header is required',
-  GUEST_TOKEN_INVALID: 'Guest cart token must be a valid UUID',
-  CART_NOT_FOUND: 'Cart not found for this guest token',
+  CART_NOT_FOUND: 'Cart not found',
   ITEM_NOT_IN_CART: 'Item not in cart',
   INVALID_QUANTITY: 'Quantity must be an integer greater than or equal to 0',
   INVALID_ADD_QUANTITY: 'Quantity must be a positive integer',

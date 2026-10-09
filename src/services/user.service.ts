@@ -1,0 +1,83 @@
+import type { EntityManager } from 'typeorm';
+import { RoleName, UserTypeName } from '../enums';
+import { AppError, AUTH_ERRORS } from '../errors';
+import { User } from '../models';
+import { userRepository } from '../repositories/user.repository';
+import { hashPassword, normalizeEmail } from '../shared';
+import { CreateUnverifiedCustomerInput } from '../types/user';
+
+export class UserService {
+  async checkPhoneAndEmailAreAvailable(
+    phoneNumber: string,
+    email: string | null | undefined,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const normalizedEmail = normalizeEmail(email);
+    const users = await userRepository.findUsersByPhoneOrEmail(
+      {
+        phone: phoneNumber,
+        email: normalizedEmail,
+      },
+      manager,
+    );
+
+    this.checkIsPhoneTaken(users, phoneNumber);
+    this.checkIsEmailTaken(users, normalizedEmail);
+  }
+
+  private checkIsPhoneTaken(users: User[], phoneNumber: string): void {
+    if (users.some((user) => user.phone === phoneNumber)) {
+      throw AppError.conflict(AUTH_ERRORS.PHONE_ALREADY_REGISTERED);
+    }
+  }
+
+  private checkIsEmailTaken(users: User[], email: string | null): void {
+    if (email && users.some((user) => user.email === email)) {
+      throw AppError.conflict(AUTH_ERRORS.EMAIL_ALREADY_REGISTERED);
+    }
+  }
+
+  async createUserWithTypeCustomer(
+    input: CreateUnverifiedCustomerInput,
+    manager?: EntityManager,
+  ): Promise<User> {
+    const userType = await userRepository.getUserTypeByName(UserTypeName.CUSTOMER, manager);
+    const role = await userRepository.getRoleByName(RoleName.CUSTOMER, manager);
+
+    if (!userType || !role) {
+      throw new Error('Customer identity is not seeded');
+    }
+
+    return userRepository.insertUser(
+      {
+        name: input.fullName,
+        phone: input.phoneNumber,
+        email: normalizeEmail(input.email),
+        password: await hashPassword(input.password),
+        userTypeId: userType.userTypeId,
+        roleId: role.roleId,
+      },
+      manager,
+    );
+  }
+
+  async getUserByPhone(phoneNumber: string): Promise<User> {
+    const user = await userRepository.getUserByPhone(phoneNumber);
+
+    if (!user) {
+      throw AppError.unauthorized(AUTH_ERRORS.INVALID_CREDENTIALS);
+    }
+
+    return user;
+  }
+
+  async markPhoneVerified(userId: number): Promise<void> {
+    await userRepository.markPhoneVerified(userId);
+  }
+
+  async deleteUserById(userId: number): Promise<void> {
+    await userRepository.deleteUserById(userId);
+  }
+}
+
+export const userService = new UserService();

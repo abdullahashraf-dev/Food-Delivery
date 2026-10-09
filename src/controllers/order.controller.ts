@@ -7,8 +7,7 @@ import { ok } from '../shared';
 
 export class OrderController {
   public getSummary: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const { headers } = req.validated!;
-    const items = await orderService.getSummary(headers.guestToken);
+    const items = await orderService.getSummary(req.customerId!);
 
     res.status(HttpStatus.OK).json(ok(toOrderSummary(items)));
   });

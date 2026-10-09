@@ -1,6 +1,6 @@
 import { OpenApiGeneratorV3 } from '@asteasolutions/zod-to-openapi';
 import { env } from '../config';
-import { registry } from './registry';
+import { CUSTOMER_BEARER_SECURITY, registry } from './registry';
 
 export const buildOpenApiDocument = () =>
   new OpenApiGeneratorV3(registry.definitions).generateDocument({
@@ -8,11 +8,14 @@ export const buildOpenApiDocument = () =>
     info: {
       title: 'Food Delivery API',
       version: '1.0.0',
-      description: 'Food delivery API.',
+      description:
+        'Food delivery API. Customer endpoints require a Bearer access token from login or verify-phone. Use Authorize in Swagger, then try those routes.',
     },
     servers: [{ url: env.apiPrefix, description: 'Current API prefix' }],
+    security: CUSTOMER_BEARER_SECURITY,
     tags: [
       { name: 'Health', description: 'Process and database health' },
+      { name: 'Auth', description: 'Customer registration, verification, and login' },
       { name: 'Addresses', description: 'Customer delivery addresses' },
       { name: 'Cart', description: 'Shopping cart' },
       { name: 'Order', description: 'Customer orders' },

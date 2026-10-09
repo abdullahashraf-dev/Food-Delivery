@@ -1,4 +1,4 @@
-import { RestaurantStatus } from '../../enums';
+import { RestaurantStatus, RoleName, UserTypeName } from '../../enums';
 import { Address } from '../../models/address.entity';
 import { Cart } from '../../models/cart/cart.entity';
 import { CartItem } from '../../models/cart/cart-item.entity';
@@ -10,10 +10,12 @@ import { PaymentMethod } from '../../models/payment-method.entity';
 import { Restaurant } from '../../models/restaurant.entity';
 import { Role } from '../../models/role.entity';
 import { User } from '../../models/user.entity';
+import { UserType } from '../../models/user-type.entity';
 import { AppDataSource } from '../data-source';
-import { logger } from '../../shared';
+import { hashPassword, isHashedPassword, logger } from '../../shared';
 
 const PLACEHOLDER_IMAGE = 'https://picsum.photos/seed';
+const SEED_PASSWORD = 'password';
 
 type SeedItem = {
   name: string;
@@ -42,23 +44,30 @@ type SeedRestaurant = {
 };
 
 const ROLES = [
-  { name: 'admin', label: 'Admin' },
-  { name: 'customer', label: 'Customer' },
-  { name: 'restaurant', label: 'Restaurant' },
+  { name: RoleName.ADMIN, label: 'Admin' },
+  { name: RoleName.SUPER_ADMIN, label: 'Super Admin' },
+  { name: RoleName.CUSTOMER, label: 'Customer' },
+  { name: RoleName.RESTAURANT_ADMIN, label: 'Restaurant Admin' },
+] as const;
+
+const USER_TYPES = [
+  { name: UserTypeName.ADMIN, label: 'Admin' },
+  { name: UserTypeName.CUSTOMER, label: 'Customer' },
+  { name: UserTypeName.RESTAURANT_USER, label: 'Restaurant User' },
 ] as const;
 
 const CUSTOMER = {
   name: 'Cart Customer',
   email: 'customer@food.local',
   phone: '+970599000001',
-  role: 'customer',
+  role: RoleName.CUSTOMER,
 };
 
 const OTHER_CUSTOMER = {
   name: 'Other Customer',
   email: 'other@food.local',
   phone: '+970599000002',
-  role: 'customer',
+  role: RoleName.CUSTOMER,
 };
 
 const RESTAURANTS: SeedRestaurant[] = [
@@ -189,6 +198,29 @@ async function upsertRole(name: string, label: string): Promise<Role> {
   );
 }
 
+async function upsertUserType(name: string, label: string): Promise<UserType> {
+  const userTypes = AppDataSource.getRepository(UserType);
+  const existing = await userTypes.findOneBy({ name });
+
+  if (existing) {
+    return existing;
+  }
+
+  return userTypes.save(
+    userTypes.create({
+      name,
+      label,
+    }),
+  );
+}
+
+const userTypeNameByRole: Record<string, (typeof UserTypeName)[keyof typeof UserTypeName]> = {
+  [RoleName.ADMIN]: UserTypeName.ADMIN,
+  [RoleName.SUPER_ADMIN]: UserTypeName.ADMIN,
+  [RoleName.CUSTOMER]: UserTypeName.CUSTOMER,
+  [RoleName.RESTAURANT_ADMIN]: UserTypeName.RESTAURANT_USER,
+};
+
 async function upsertUser(input: {
   name: string;
   email: string;
@@ -199,19 +231,41 @@ async function upsertUser(input: {
   const existing = await users.findOneBy({ email: input.email });
 
   if (existing) {
+    if (!isHashedPassword(existing.password)) {
+      existing.password = await hashPassword(SEED_PASSWORD);
+      existing.updatedAt = new Date();
+      return users.save(existing);
+    }
+
     return existing;
   }
 
-  return users.save(
-    users.create({
-      name: input.name,
-      email: input.email,
-      phone: input.phone,
-      role: input.role,
-      password: 'password',
-      isActive: true,
-    }),
-  );
+  const passwordHash = await hashPassword(SEED_PASSWORD);
+
+  const userTypeName = userTypeNameByRole[input.role] ?? UserTypeName.CUSTOMER;
+  const userType = await AppDataSource.getRepository(UserType).findOneBy({ name: userTypeName });
+  const role = await AppDataSource.getRepository(Role).findOneBy({ name: input.role });
+
+  if (!userType) {
+    throw new Error(`User type "${userTypeName}" is missing. Run migrations before seed.`);
+  }
+
+  if (!role) {
+    throw new Error(`Role "${input.role}" is missing. Run migrations before seed.`);
+  }
+
+  const user = users.create({
+    name: input.name,
+    email: input.email,
+    phone: input.phone,
+    password: passwordHash,
+    isActive: true,
+    phoneVerified: true,
+    userTypeId: userType.userTypeId,
+    roles: [role],
+  });
+
+  return users.save(user);
 }
 
 async function ensureCustomer(user: User): Promise<Customer> {
@@ -321,7 +375,7 @@ async function seedRestaurant(seed: SeedRestaurant): Promise<void> {
 
   const owner = await upsertUser({
     ...seed.owner,
-    role: 'restaurant',
+    role: RoleName.RESTAURANT_ADMIN,
   });
 
   let restaurant = await restaurants.findOne({
@@ -425,6 +479,10 @@ async function seedRestaurant(seed: SeedRestaurant): Promise<void> {
 }
 
 export async function seedRestaurantCatalog(): Promise<void> {
+  for (const userType of USER_TYPES) {
+    await upsertUserType(userType.name, userType.label);
+  }
+
   for (const role of ROLES) {
     await upsertRole(role.name, role.label);
   }
@@ -450,6 +508,6 @@ export async function seedRestaurantCatalog(): Promise<void> {
   });
 
   logger.info(
-    `Place-order ready: POST /api/v1/orders with header x-customer-id: ${customer.customerId} and body { "addressId": ${address.addressId}, "paymentMethodId": ${paymentMethod.paymentMethodId} } (${cartItemCount} cart item(s); other address ${otherAddress.addressId} is not owned by this customer)`,
+    `Place-order ready: POST /api/v1/customers/login with { "phoneNumber": "${CUSTOMER.phone}", "password": "${SEED_PASSWORD}" }, then POST /api/v1/orders with Authorization: Bearer <accessToken> and body { "addressId": ${address.addressId}, "paymentMethodId": ${paymentMethod.paymentMethodId} } (${cartItemCount} cart item(s); other address ${otherAddress.addressId} is not owned by this customer)`,
   );
 }

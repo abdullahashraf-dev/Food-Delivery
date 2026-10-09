@@ -4,10 +4,6 @@ import { CartItemResponseDto } from './cart-item.response.dto';
 
 export const CartResponseDto = z
   .object({
-    guestToken: z
-      .uuid()
-      .nullable()
-      .openapi({ example: '550e8400-e29b-41d4-a716-446655440000' }),
     restaurantId: z
       .number()
       .int()

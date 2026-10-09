@@ -16,19 +16,19 @@ export class CartRepository {
     return AppDataSource.getRepository(Item);
   }
 
-  async findByGuestToken(guestToken: string): Promise<Cart | null> {
-    return this.carts.findOne({ where: { guestToken } });
+  async findByCustomerId(customerId: number): Promise<Cart | null> {
+    return this.carts.findOne({ where: { customerId } });
   }
 
-  async insertGuestCart(guestToken: string): Promise<Cart> {
-    return this.carts.save(this.carts.create({ guestToken }));
+  async insertCustomerCart(customerId: number): Promise<Cart> {
+    return this.carts.save(this.carts.create({ customerId }));
   }
 
   async findItemById(itemId: number): Promise<Item | null> {
     return this.items.findOne({ where: { itemId } });
   }
 
-  async findLinesByCartId(cartId: number): Promise<CartItem[]> {
+  async findItemsByCartId(cartId: number): Promise<CartItem[]> {
     return this.cartItems.find({ where: { cartId } });
   }
 
@@ -41,11 +41,11 @@ export class CartRepository {
     return saved;
   }
 
-  async getCartByGuestTokenWithItems(guestToken: string, itemId: number): Promise<Cart | null> {
+  async getCartByCustomerIdWithItem(customerId: number, itemId: number): Promise<Cart | null> {
     return this.carts
       .createQueryBuilder('cart')
       .leftJoinAndSelect('cart.cartItems', 'cartItem', 'cartItem.itemId = :itemId', { itemId })
-      .where('cart.guestToken = :guestToken', { guestToken })
+      .where('cart.customerId = :customerId', { customerId })
       .getOne();
   }
 

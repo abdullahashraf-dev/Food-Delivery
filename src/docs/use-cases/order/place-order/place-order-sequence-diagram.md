@@ -11,11 +11,11 @@ sequenceDiagram
     participant Pay as Payment Method Service
     participant DB as Database
 
-    Customer->>API: POST /orders { addressId, paymentMethodId }<br/>[Header: x-customer-id]
+    Customer->>API: POST /orders { addressId, paymentMethodId }<br/>[Header: Authorization: Bearer]
 
-    API->>API: Validate x-customer-id & request body
+    API->>API: Validate Bearer token & request body
 
-    alt Missing/invalid customer header
+    alt Missing/invalid access token
         API-->>Customer: 401 Unauthorized
     else Invalid request payload
         API-->>Customer: 400 Bad Request

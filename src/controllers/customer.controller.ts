@@ -8,7 +8,10 @@ import { ok } from '../shared';
 export class CustomerController {
   public getCustomerOrders: RequestHandler = asyncHandler(
     async (req: Request, res: Response) => {
-      const customerOrders = await customerService.getCustomerOrders(req.customerId!, req.validated!.query);
+      const customerOrders = await customerService.getCustomerOrders(
+        req.customerId!,
+        req.validated!.query,
+      );
 
       res.status(HttpStatus.OK).json(ok(toCustomerOrderHistory(customerOrders)));
     },

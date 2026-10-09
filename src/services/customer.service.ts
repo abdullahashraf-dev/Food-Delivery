@@ -1,4 +1,5 @@
-import { AppError, CUSTOMER_ERRORS } from '../errors';
+import type { EntityManager } from 'typeorm';
+import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../errors';
 import { Customer } from '../models';
 import { customerRepository } from '../repositories/customer.repository';
 import {
@@ -7,21 +8,42 @@ import {
   ListAddressesResult,
   UpdateAddressInput,
 } from '../types/address';
-import { DeactivateAccountResult } from '../types/customer';
+import { DeactivateAccountResult, FindCustomerInput } from '../types/customer';
 import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
 import { addressService } from './address.service';
 import { orderService } from './order.service';
 import { paymentMethodService } from './payment-method.service';
-import { requireActiveCustomer } from './require-active-customer';
 
 export class CustomerService {
+  async getActiveCustomer(where: FindCustomerInput): Promise<Customer> {
+    const customer = await customerRepository.getCustomer(where);
+    this.checkCustomerIsExist(customer);
+    this.checkCustomerIsActiveAndVerified(customer);
+
+    return customer;
+  }
+
   async getCustomerById(customerId: number): Promise<Customer> {
-    return requireActiveCustomer(customerId);
+    const customer = await customerRepository.getCustomer({ customerId });
+
+    if (!customer?.user) {
+      throw AppError.notFound(CUSTOMER_ERRORS.NOT_FOUND);
+    }
+
+    return customer;
+  }
+
+  async createCustomer(userId: number, manager?: EntityManager): Promise<Customer> {
+    return customerRepository.insertCustomer(userId, manager);
+  }
+
+  async deleteCustomerByUserId(userId: number): Promise<void> {
+    await customerRepository.deleteCustomerByUserId(userId);
   }
 
   async deactivateAccount(customerId: number): Promise<DeactivateAccountResult> {
-    await this.rejectWhenCustomerHasOrderInProgress(customerId);
+    await this.checkCustomerHasOrderInProgress(customerId);
     await customerRepository.deactivateAccount(customerId);
 
     return {
@@ -30,20 +52,10 @@ export class CustomerService {
     };
   }
 
-  private async rejectWhenCustomerHasOrderInProgress(customerId: number): Promise<void> {
-    const customerHasInProgressOrder = await orderService.CustomerhasInProgressOrder(customerId);
-
-    if (customerHasInProgressOrder) {
-      throw AppError.conflict(CUSTOMER_ERRORS.ORDERS_IN_PROGRESS);
-    }
-  }
-
   async getCustomerOrders(
     customerId: number,
     query: ListCustomerOrdersQuery,
   ): Promise<ListCustomerOrdersResult> {
-    await this.getCustomerById(customerId);
-
     return orderService.getCustomerOrders(customerId, query);
   }
 
@@ -51,23 +63,14 @@ export class CustomerService {
     customerId: number,
     paymentMethodId: number,
   ): Promise<SetPreferredPaymentMethodResult> {
-    await this.getCustomerById(customerId);
-
-    return paymentMethodService.setCustomerPreferredPaymentMethod(
-      customerId,
-      paymentMethodId,
-    );
+    return paymentMethodService.setCustomerPreferredPaymentMethod(customerId, paymentMethodId);
   }
 
-  async listAddresses(customerId: number): Promise<ListAddressesResult> {
-    await this.getCustomerById(customerId);
-
-    return addressService.listForCustomer(customerId);
+  async getCustomerAddresses(customerId: number): Promise<ListAddressesResult> {
+    return addressService.getCustomerAddresses(customerId);
   }
 
   async createAddress(customerId: number, input: CreateAddressInput): Promise<AddressView> {
-    await this.getCustomerById(customerId);
-
     return addressService.create(customerId, input);
   }
 
@@ -76,21 +79,41 @@ export class CustomerService {
     addressId: number,
     input: UpdateAddressInput,
   ): Promise<AddressView> {
-    await this.getCustomerById(customerId);
-
     return addressService.update(customerId, addressId, input);
   }
 
   async deleteAddress(customerId: number, addressId: number): Promise<AddressView> {
-    await this.getCustomerById(customerId);
-
     return addressService.remove(customerId, addressId);
   }
 
   async setDefaultAddress(customerId: number, addressId: number): Promise<AddressView> {
-    await this.getCustomerById(customerId);
-
     return addressService.setDefault(customerId, addressId);
+  }
+
+  private checkCustomerIsExist(
+    customer: Customer | null,
+  ): asserts customer is Customer & { user: NonNullable<Customer['user']> } {
+    if (!customer?.user) {
+      throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
+    }
+  }
+
+  private checkCustomerIsActiveAndVerified(customer: Customer): void {
+    if (!customer.isActive) {
+      throw AppError.forbidden(CUSTOMER_ERRORS.ACCOUNT_DEACTIVATED);
+    }
+
+    if (!customer.user.phoneVerified) {
+      throw AppError.forbidden(AUTH_ERRORS.PHONE_NOT_VERIFIED);
+    }
+  }
+
+  private async checkCustomerHasOrderInProgress(customerId: number): Promise<void> {
+    const customerHasInProgressOrder = await orderService.CustomerhasInProgressOrder(customerId);
+
+    if (customerHasInProgressOrder) {
+      throw AppError.conflict(CUSTOMER_ERRORS.ORDERS_IN_PROGRESS);
+    }
   }
 }
 
