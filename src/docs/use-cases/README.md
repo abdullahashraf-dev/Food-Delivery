@@ -757,7 +757,7 @@ sequenceDiagram
         end
 
         Orders->>DB: BEGIN TRANSACTION (runInTransaction)
-        Orders->>DB: getOrderByIdAndOwnerForUpdate(orderId, ownerId)
+        Orders->>DB: lockCustomerOrder / lockRestaurantOrder(orderId, ownerId)
 
         alt Order not found for this owner
             DB-->>Orders: null
@@ -823,7 +823,7 @@ sequenceDiagram
     API->>API: requireOrderStatusActor
     API->>Orders: updateOrderStatus(restaurantId, orderId, status)
     Orders->>DB: BEGIN TRANSACTION
-    Orders->>DB: getOrderByIdAndRestaurantIdForUpdate(orderId, restaurantId)
+    Orders->>DB: lockRestaurantOrder(orderId, restaurantId)
     Orders->>DB: updateOrderStatus(status)
     Orders->>DB: insertTrackingOrder(orderId, status)
     Orders->>DB: COMMIT TRANSACTION

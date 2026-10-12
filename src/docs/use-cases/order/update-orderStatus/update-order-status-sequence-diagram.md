@@ -20,7 +20,7 @@ sequenceDiagram
         API->>Orders: updateOrderStatus(restaurantId, orderId, status)
 
         Orders->>DB: BEGIN TRANSACTION (runInTransaction)
-        Orders->>DB: getOrderByIdAndRestaurantIdForUpdate(orderId, restaurantId)
+        Orders->>DB: lockRestaurantOrder(orderId, restaurantId)
 
         alt Order not found for this restaurant
             DB-->>Orders: null

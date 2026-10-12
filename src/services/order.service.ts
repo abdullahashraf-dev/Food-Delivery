@@ -75,16 +75,8 @@ export class OrderService {
     return orderRepository.runInTransaction(async (manager) => {
       const order =
         actor.type === 'customer'
-          ? await orderRepository.getOrderByIdAndCustomerIdForUpdate(
-              orderId,
-              actor.customerId,
-              manager,
-            )
-          : await orderRepository.getOrderByIdAndRestaurantIdForUpdate(
-              orderId,
-              actor.restaurantId,
-              manager,
-            );
+          ? await orderRepository.lockCustomerOrder(orderId, actor.customerId, manager)
+          : await orderRepository.lockRestaurantOrder(orderId, actor.restaurantId, manager);
 
       if (!order) {
         throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);
@@ -128,11 +120,7 @@ export class OrderService {
     status: OrderStatus,
   ): Promise<Order> {
     return orderRepository.runInTransaction(async (manager) => {
-      const order = await orderRepository.getOrderByIdAndRestaurantIdForUpdate(
-        orderId,
-        restaurantId,
-        manager,
-      );
+      const order = await orderRepository.lockRestaurantOrder(orderId, restaurantId, manager);
 
       if (!order) {
         throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);
@@ -166,7 +154,7 @@ export class OrderService {
   async getOrderDetails(customerId: number, orderId: number): Promise<Order> {
     await requireActiveCustomer(customerId);
 
-    return this.getOrderByIdAndCustomerId(customerId, orderId);
+    return this.requireCustomerOrder(customerId, orderId);
   }
 
   async CustomerhasInProgressOrder(customerId: number): Promise<boolean> {
@@ -218,8 +206,8 @@ export class OrderService {
     };
   }
 
-  private async getOrderByIdAndCustomerId(customerId: number, orderId: number): Promise<Order> {
-    const order = await orderRepository.getOrderByIdAndCustomerId(orderId, customerId);
+  private async requireCustomerOrder(customerId: number, orderId: number): Promise<Order> {
+    const order = await orderRepository.getCustomerOrder(orderId, customerId);
 
     if (!order) {
       throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);

@@ -74,7 +74,7 @@ export class OrderRepository {
     await transactions.save(transactions.create(data));
   }
 
-  async getOrderByIdAndCustomerId(orderId: number, customerId: number): Promise<Order | null> {
+  async getCustomerOrder(orderId: number, customerId: number): Promise<Order | null> {
     return this.orders
       .createQueryBuilder('order')
       .leftJoinAndSelect('order.orderItems', 'orderItem')
@@ -141,7 +141,7 @@ export class OrderRepository {
     return inProgressOrders > 0;
   }
 
-  async getOrderByIdAndRestaurantIdForUpdate(
+  async lockRestaurantOrder(
     orderId: number,
     restaurantId: number,
     manager: EntityManager,
@@ -155,7 +155,7 @@ export class OrderRepository {
       .getOne();
   }
 
-  async getOrderByIdAndCustomerIdForUpdate(
+  async lockCustomerOrder(
     orderId: number,
     customerId: number,
     manager: EntityManager,

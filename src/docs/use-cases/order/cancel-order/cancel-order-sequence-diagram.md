@@ -24,7 +24,7 @@ sequenceDiagram
         end
 
         Orders->>DB: BEGIN TRANSACTION (runInTransaction)
-        Orders->>DB: getOrderByIdAndOwnerForUpdate(orderId, ownerId)
+        Orders->>DB: lockCustomerOrder / lockRestaurantOrder(orderId, ownerId)
 
         alt Order not found for this owner
             DB-->>Orders: null

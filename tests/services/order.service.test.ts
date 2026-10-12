@@ -10,8 +10,8 @@ const viewCart = mock.fn();
 const getOrdersByCustomerId = mock.fn();
 const findByRestaurantId = mock.fn();
 const getById = mock.fn();
-const getOrderByIdAndRestaurantIdForUpdate = mock.fn();
-const getOrderByIdAndCustomerIdForUpdate = mock.fn();
+const lockRestaurantOrder = mock.fn();
+const lockCustomerOrder = mock.fn();
 const getOrderItems = mock.fn(async () => []);
 const markOrderCanceled = mock.fn();
 const insertTrackingOrder = mock.fn();
@@ -24,8 +24,8 @@ mock.module('../../src/repositories/order.repository.ts', {
     orderRepository: {
       getOrdersByCustomerId,
       findByRestaurantId,
-      getOrderByIdAndRestaurantIdForUpdate,
-      getOrderByIdAndCustomerIdForUpdate,
+      lockRestaurantOrder,
+      lockCustomerOrder,
       getOrderItems,
       markOrderCanceled,
       insertTrackingOrder,
@@ -96,8 +96,8 @@ describe('OrderService order summary and history', () => {
     getOrdersByCustomerId.mock.resetCalls();
     findByRestaurantId.mock.resetCalls();
     getById.mock.resetCalls();
-    getOrderByIdAndRestaurantIdForUpdate.mock.resetCalls();
-    getOrderByIdAndCustomerIdForUpdate.mock.resetCalls();
+    lockRestaurantOrder.mock.resetCalls();
+    lockCustomerOrder.mock.resetCalls();
     getOrderItems.mock.resetCalls();
     markOrderCanceled.mock.resetCalls();
     insertTrackingOrder.mock.resetCalls();
@@ -195,7 +195,7 @@ describe('OrderService order summary and history', () => {
     });
 
     it('lets a customer cancel a pending order', async () => {
-      getOrderByIdAndCustomerIdForUpdate.mock.mockImplementation(async () => order());
+      lockCustomerOrder.mock.mockImplementation(async () => order());
       markOrderCanceled.mock.mockImplementation(async (_id: number, data: unknown) => ({
         ...order(),
         status: OrderStatus.CANCELED,
@@ -210,7 +210,7 @@ describe('OrderService order summary and history', () => {
     });
 
     it('blocks a customer from canceling a confirmed order', async () => {
-      getOrderByIdAndCustomerIdForUpdate.mock.mockImplementation(async () =>
+      lockCustomerOrder.mock.mockImplementation(async () =>
         order({ status: OrderStatus.CONFIRMED }),
       );
 
@@ -221,7 +221,7 @@ describe('OrderService order summary and history', () => {
     });
 
     it('lets a restaurant cancel a confirmed order', async () => {
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () =>
+      lockRestaurantOrder.mock.mockImplementation(async () =>
         order({ status: OrderStatus.CONFIRMED }),
       );
       markOrderCanceled.mock.mockImplementation(async () => ({
@@ -235,7 +235,7 @@ describe('OrderService order summary and history', () => {
     });
 
     it('returns 404 when the order belongs to someone else', async () => {
-      getOrderByIdAndCustomerIdForUpdate.mock.mockImplementation(async () => null);
+      lockCustomerOrder.mock.mockImplementation(async () => null);
 
       await assert.rejects(
         () => service.cancelOrder({ type: 'customer', customerId: 4 }, 5),
@@ -244,7 +244,7 @@ describe('OrderService order summary and history', () => {
     });
 
     it('returns 404 when the order does not exist', async () => {
-      getOrderByIdAndCustomerIdForUpdate.mock.mockImplementation(async () => null);
+      lockCustomerOrder.mock.mockImplementation(async () => null);
 
       await assert.rejects(
         () => service.cancelOrder({ type: 'customer', customerId: 4 }, 5),
@@ -282,7 +282,7 @@ describe('OrderService order summary and history', () => {
 
     for (const [from, to] of allowedTransitions) {
       it(`allows the restaurant to move ${from} -> ${to}`, async () => {
-        getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () => order({ status: from }));
+        lockRestaurantOrder.mock.mockImplementation(async () => order({ status: from }));
 
         const result = await service.updateOrderStatus(7, 5, to);
 
@@ -293,7 +293,7 @@ describe('OrderService order summary and history', () => {
     }
 
     it('sets confirmedAt only when confirming', async () => {
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () => order());
+      lockRestaurantOrder.mock.mockImplementation(async () => order());
 
       await service.updateOrderStatus(7, 5, OrderStatus.CONFIRMED);
 
@@ -302,7 +302,7 @@ describe('OrderService order summary and history', () => {
 
     it('does not overwrite confirmedAt when the order was already confirmed', async () => {
       const alreadyConfirmedAt = new Date('2026-01-01T00:00:00.000Z');
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () =>
+      lockRestaurantOrder.mock.mockImplementation(async () =>
         order({ status: OrderStatus.PENDING, confirmedAt: alreadyConfirmedAt }),
       );
 
@@ -313,7 +313,7 @@ describe('OrderService order summary and history', () => {
 
     it('persists the order it already locked instead of re-reading it', async () => {
       const locked = order();
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () => locked);
+      lockRestaurantOrder.mock.mockImplementation(async () => locked);
 
       await service.updateOrderStatus(7, 5, OrderStatus.CONFIRMED);
 
@@ -321,18 +321,18 @@ describe('OrderService order summary and history', () => {
     });
 
     it('scopes the locked lookup to the requesting restaurant', async () => {
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () => order());
+      lockRestaurantOrder.mock.mockImplementation(async () => order());
 
       await service.updateOrderStatus(7, 5, OrderStatus.CONFIRMED);
 
       assert.deepEqual(
-        getOrderByIdAndRestaurantIdForUpdate.mock.calls[0].arguments.slice(0, 2),
+        lockRestaurantOrder.mock.calls[0].arguments.slice(0, 2),
         [5, 7],
       );
     });
 
     it('writes the tracking row with the same timestamp used for confirmedAt', async () => {
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () => order());
+      lockRestaurantOrder.mock.mockImplementation(async () => order());
 
       await service.updateOrderStatus(7, 5, OrderStatus.CONFIRMED);
 
@@ -341,7 +341,7 @@ describe('OrderService order summary and history', () => {
     });
 
     it('rejects a transition that skips a step', async () => {
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () =>
+      lockRestaurantOrder.mock.mockImplementation(async () =>
         order({ status: OrderStatus.PENDING }),
       );
 
@@ -353,7 +353,7 @@ describe('OrderService order summary and history', () => {
 
     for (const terminal of [OrderStatus.DELIVERED, OrderStatus.CANCELED, OrderStatus.FAILED]) {
       it(`rejects any transition from the terminal status ${terminal}`, async () => {
-        getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () => order({ status: terminal }));
+        lockRestaurantOrder.mock.mockImplementation(async () => order({ status: terminal }));
 
         await assert.rejects(
           () => service.updateOrderStatus(7, 5, OrderStatus.CONFIRMED),
@@ -364,7 +364,7 @@ describe('OrderService order summary and history', () => {
     }
 
     it('rejects a null stored status as a conflict, not a 500', async () => {
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () => order({ status: null }));
+      lockRestaurantOrder.mock.mockImplementation(async () => order({ status: null }));
 
       await assert.rejects(
         () => service.updateOrderStatus(7, 5, OrderStatus.CONFIRMED),
@@ -373,7 +373,7 @@ describe('OrderService order summary and history', () => {
     });
 
     it('returns 404 when the order does not exist', async () => {
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () => null);
+      lockRestaurantOrder.mock.mockImplementation(async () => null);
 
       await assert.rejects(
         () => service.updateOrderStatus(7, 5, OrderStatus.CONFIRMED),
@@ -382,7 +382,7 @@ describe('OrderService order summary and history', () => {
     });
 
     it('returns 404 when the order belongs to another restaurant', async () => {
-      getOrderByIdAndRestaurantIdForUpdate.mock.mockImplementation(async () => null);
+      lockRestaurantOrder.mock.mockImplementation(async () => null);
 
       await assert.rejects(
         () => service.updateOrderStatus(7, 5, OrderStatus.CONFIRMED),
