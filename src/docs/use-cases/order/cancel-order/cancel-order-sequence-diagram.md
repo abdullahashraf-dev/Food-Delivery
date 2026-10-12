@@ -4,7 +4,6 @@ sequenceDiagram
     actor Client as Customer or Restaurant
     participant API as Order Controller
     participant Orders as Order Service
-    participant Rest as Restaurant Service
     participant DB as Database
 
     Client->>API: PATCH /orders/{orderId}/cancel { reason? }<br/>[Header: x-customer-id OR x-restaurant-id]
@@ -22,21 +21,15 @@ sequenceDiagram
 
         alt Actor is customer
             Orders->>Orders: requireActiveCustomer(customerId)
-        else Actor is restaurant
-            Orders->>Rest: getById(restaurantId)
-            Rest-->>Orders: restaurant or 404
         end
 
         Orders->>DB: BEGIN TRANSACTION (runInTransaction)
-        Orders->>DB: getOrderByIdForUpdate(orderId)
+        Orders->>DB: getOrderByIdAndOwnerForUpdate(orderId, ownerId)
 
-        alt Order not found
+        alt Order not found for this owner
             DB-->>Orders: null
             Orders-->>API: 404 Order not found
             API-->>Client: 404 Not Found
-        else Order belongs to another actor
-            Orders-->>API: 403 Forbidden
-            API-->>Client: 403 Forbidden
         else Status not cancelable for actor
             Orders-->>API: 409 Conflict (NOT_CANCELABLE)
             API-->>Client: 409 Conflict

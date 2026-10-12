@@ -141,12 +141,31 @@ export class OrderRepository {
     return inProgressOrders > 0;
   }
 
-  async getOrderByIdForUpdate(orderId: number, manager: EntityManager): Promise<Order | null> {
+  async getOrderByIdAndRestaurantIdForUpdate(
+    orderId: number,
+    restaurantId: number,
+    manager: EntityManager,
+  ): Promise<Order | null> {
     return manager
       .getRepository(Order)
       .createQueryBuilder('order')
       .setLock('pessimistic_write')
       .where('order.orderId = :orderId', { orderId })
+      .andWhere('order.restaurantId = :restaurantId', { restaurantId })
+      .getOne();
+  }
+
+  async getOrderByIdAndCustomerIdForUpdate(
+    orderId: number,
+    customerId: number,
+    manager: EntityManager,
+  ): Promise<Order | null> {
+    return manager
+      .getRepository(Order)
+      .createQueryBuilder('order')
+      .setLock('pessimistic_write')
+      .where('order.orderId = :orderId', { orderId })
+      .andWhere('order.customerId = :customerId', { customerId })
       .getOne();
   }
 
@@ -158,24 +177,17 @@ export class OrderRepository {
   }
 
   async updateOrderStatus(
-    orderId: number,
-    status: OrderStatus,
+    order: Order,
+    data: { status: OrderStatus; confirmedAt?: Date },
     manager: EntityManager,
   ): Promise<Order> {
-    const orders = manager.getRepository(Order);
-    const order = await orders.findOne({ where: { orderId } });
+    order.status = data.status;
 
-    if (!order) {
-      throw new Error('Order not found');
+    if (data.confirmedAt) {
+      order.confirmedAt = data.confirmedAt;
     }
 
-    order.status = status;
-
-    if (status === OrderStatus.CONFIRMED && !order.confirmedAt) {
-      order.confirmedAt = new Date();
-    }
-
-    return orders.save(order);
+    return manager.getRepository(Order).save(order);
   }
 
   async markOrderCanceled(

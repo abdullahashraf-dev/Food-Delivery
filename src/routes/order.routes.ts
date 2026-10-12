@@ -179,12 +179,8 @@ registry.registerPath({
       description: 'Missing or invalid actor header',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
-    403: {
-      description: 'Order belongs to a different customer or restaurant',
-      content: { 'application/json': { schema: ErrorResponseDto } },
-    },
     404: {
-      description: 'Order, customer, or restaurant not found',
+      description: 'Order not found for this customer or restaurant',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
     409: {
@@ -207,7 +203,7 @@ registry.registerPath({
   tags: ['Order'],
   summary: 'Update order status',
   description:
-    'Moves an order through its role-based delivery flow. Restaurants handle pending -> confirmed -> preparing -> onTheWay. Delivery drivers handle onTheWay -> delivered. Provide exactly one of x-restaurant-id or x-driver-id.',
+    'Moves an order through its delivery flow. The owning restaurant handles pending -> confirmed -> preparing -> onTheWay -> delivered. Requires the x-restaurant-id header; customers cannot update status.',
   request: {
     headers: UpdateOrderStatusActorHeaders,
     params: OrderDetailsParamsDto,
@@ -230,11 +226,11 @@ registry.registerPath({
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
     403: {
-      description: 'Order belongs to a different restaurant or customer actor used',
+      description: 'A customer actor attempted to update order status',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
     404: {
-      description: 'Order or restaurant not found',
+      description: 'Order not found for this restaurant',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
     409: {

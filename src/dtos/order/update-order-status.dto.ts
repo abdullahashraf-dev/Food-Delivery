@@ -13,13 +13,9 @@ export type UpdateOrderStatusDto = z.infer<typeof UpdateOrderStatusDto>;
 
 export const UpdateOrderStatusActorHeaders = z
   .object({
-    'x-restaurant-id': z.string().optional().openapi({
+    'x-restaurant-id': z.string().openapi({
       example: '1',
-      description: 'Restaurant id (required for restaurant transitions)',
-    }),
-    'x-driver-id': z.string().optional().openapi({
-      example: '1',
-      description: 'Delivery driver id (required for driver transitions)',
+      description: 'Restaurant id that owns the order',
     }),
   })
   .openapi('UpdateOrderStatusActorHeaders');

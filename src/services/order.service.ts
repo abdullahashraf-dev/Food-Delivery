@@ -15,19 +15,18 @@ import {
   ListRestaurantOrdersQuery,
   ListRestaurantOrdersResult,
   PlaceOrderPersistInput,
-  UpdateOrderStatusActor,
 } from '../types/order';
 import { PAGINATION_DEFAULTS, toPaginationParams } from '../types/shared';
 import { cartService } from './cart.service';
 import { requireActiveCustomer } from './require-active-customer';
 import { restaurantService } from './restaurant.service';
 
-const STATUS_TRANSITION_ACTOR: Record<string, 'restaurant' | 'driver'> = {
-  [`${OrderStatus.PENDING}->${OrderStatus.CONFIRMED}`]: 'restaurant',
-  [`${OrderStatus.CONFIRMED}->${OrderStatus.PREPARING}`]: 'restaurant',
-  [`${OrderStatus.PREPARING}->${OrderStatus.ON_THE_WAY}`]: 'restaurant',
-  [`${OrderStatus.ON_THE_WAY}->${OrderStatus.DELIVERED}`]: 'driver',
-};
+const ALLOWED_STATUS_TRANSITIONS = new Set<string>([
+  `${OrderStatus.PENDING}->${OrderStatus.CONFIRMED}`,
+  `${OrderStatus.CONFIRMED}->${OrderStatus.PREPARING}`,
+  `${OrderStatus.PREPARING}->${OrderStatus.ON_THE_WAY}`,
+  `${OrderStatus.ON_THE_WAY}->${OrderStatus.DELIVERED}`,
+]);
 
 export class OrderService {
   async getSummary(guestToken: string): Promise<CartItemResponse[]> {
@@ -71,24 +70,24 @@ export class OrderService {
   async cancelOrder(actor: CancelActor, orderId: number, reason?: string): Promise<Order> {
     if (actor.type === 'customer') {
       await requireActiveCustomer(actor.customerId);
-    } else {
-      await restaurantService.getById(actor.restaurantId);
     }
 
     return orderRepository.runInTransaction(async (manager) => {
-      const order = await orderRepository.getOrderByIdForUpdate(orderId, manager);
+      const order =
+        actor.type === 'customer'
+          ? await orderRepository.getOrderByIdAndCustomerIdForUpdate(
+              orderId,
+              actor.customerId,
+              manager,
+            )
+          : await orderRepository.getOrderByIdAndRestaurantIdForUpdate(
+              orderId,
+              actor.restaurantId,
+              manager,
+            );
 
       if (!order) {
         throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);
-      }
-
-      const owns =
-        actor.type === 'customer'
-          ? order.customerId === actor.customerId
-          : order.restaurantId === actor.restaurantId;
-
-      if (!owns) {
-        throw AppError.forbidden(ORDER_ERRORS.FORBIDDEN);
       }
 
       const allowed =
@@ -124,42 +123,38 @@ export class OrderService {
   }
 
   async updateOrderStatus(
-    actor: UpdateOrderStatusActor,
+    restaurantId: number,
     orderId: number,
     status: OrderStatus,
   ): Promise<Order> {
-    if (actor.type === 'restaurant') {
-      await restaurantService.getById(actor.restaurantId);
-    }
-
     return orderRepository.runInTransaction(async (manager) => {
-      const order = await orderRepository.getOrderByIdForUpdate(orderId, manager);
+      const order = await orderRepository.getOrderByIdAndRestaurantIdForUpdate(
+        orderId,
+        restaurantId,
+        manager,
+      );
 
       if (!order) {
         throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);
       }
 
-      if (actor.type === 'restaurant' && order.restaurantId !== actor.restaurantId) {
-        throw AppError.forbidden(ORDER_ERRORS.FORBIDDEN);
-      }
+      const allowed = ALLOWED_STATUS_TRANSITIONS.has(`${order.status}->${status}`);
 
-      const allowedActor = STATUS_TRANSITION_ACTOR[`${order.status}->${status}`];
-
-      if (!allowedActor) {
+      if (!allowed) {
         throw AppError.conflict(ORDER_ERRORS.INVALID_STATUS_TRANSITION);
       }
 
-      if (allowedActor !== actor.type) {
-        throw AppError.conflict(
-          allowedActor === 'restaurant'
-            ? ORDER_ERRORS.RESTAURANT_ONLY_TRANSITION
-            : ORDER_ERRORS.DRIVER_ONLY_TRANSITION,
-        );
-      }
+      const now = new Date();
+      const confirmedAt =
+        status === OrderStatus.CONFIRMED && !order.confirmedAt ? now : undefined;
 
-      const updated = await orderRepository.updateOrderStatus(orderId, status, manager);
+      const updated = await orderRepository.updateOrderStatus(
+        order,
+        { status, confirmedAt },
+        manager,
+      );
 
-      await orderRepository.insertTrackingOrder(orderId, status, new Date(), manager);
+      await orderRepository.insertTrackingOrder(orderId, status, now, manager);
 
       const items = await orderRepository.getOrderItems(orderId, manager);
       updated.orderItems = items;

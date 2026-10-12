@@ -46,12 +46,12 @@ export class OrderController {
 
   public updateOrderStatus: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, body } = req.validated!;
-    const actor =
-      req.restaurantId !== undefined
-        ? { type: 'restaurant' as const, restaurantId: req.restaurantId }
-        : { type: 'driver' as const, driverId: req.driverId! };
 
-    const order = await orderService.updateOrderStatus(actor, params.orderId, body.status);
+    const order = await orderService.updateOrderStatus(
+      req.restaurantId!,
+      params.orderId,
+      body.status,
+    );
 
     res
       .status(HttpStatus.OK)

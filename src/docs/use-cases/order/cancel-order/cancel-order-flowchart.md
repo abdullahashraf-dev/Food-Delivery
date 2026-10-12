@@ -8,16 +8,12 @@ flowchart TD
     Validate -- Yes --> Identify{Actor type?}
 
     Identify -- customer --> RequireCustomer[requireActiveCustomer]
-    Identify -- restaurant --> RequireRestaurant[restaurantService.getById]
 
-    RequireCustomer --> Load[(Load order by orderId, FOR UPDATE lock)]
-    RequireRestaurant --> Load
+    RequireCustomer --> Load[(Load order by orderId and owner, FOR UPDATE lock)]
 
-    Load --> Found{Order exists?}
+    Load --> Found{Order found for this owner?}
     Found -- No --> Res404[404 Order not found]
-    Found -- Yes --> Owner{Order belongs to actor?}
-    Owner -- No --> Res403[403 Forbidden]
-    Owner -- Yes --> Status{Status cancelable?}
+    Found -- Yes --> Status{Status cancelable?}
 
     Status -- customer: not pending --> Res409[409 Order cannot be canceled]
     Status -- restaurant: not pending/confirmed --> Res409

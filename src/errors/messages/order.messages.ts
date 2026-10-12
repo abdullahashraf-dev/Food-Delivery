@@ -9,11 +9,7 @@ export const ORDER_ERRORS = {
   NOT_FOUND: 'Order not found',
   NOT_CANCELABLE: 'Order cannot be canceled in its current status',
   INVALID_STATUS_TRANSITION: 'Invalid order status transition',
-  RESTAURANT_ONLY_TRANSITION: 'This transition is allowed only for the restaurant',
-  DRIVER_ONLY_TRANSITION: 'This transition is allowed only for the delivery driver',
-  STATUS_MISSING_ACTOR: 'Provide either x-restaurant-id or x-driver-id',
-  STATUS_AMBIGUOUS_ACTOR: 'Provide only one of x-restaurant-id or x-driver-id',
-  FORBIDDEN: 'You are not allowed to modify this order',
+  STATUS_MISSING_ACTOR: 'x-restaurant-id header is required',
   MISSING_ACTOR: 'Provide either x-customer-id or x-restaurant-id',
   AMBIGUOUS_ACTOR: 'Provide only one of x-customer-id or x-restaurant-id',
 } as const;

@@ -7,8 +7,5 @@ export {
 } from './require-customer.middleware';
 export { validateRequest } from './validate-request.middleware';
 export { RESTAURANT_ID_HEADER, requireOrderActor } from './require-order-actor.middleware';
-export {
-  DRIVER_ID_HEADER,
-  requireOrderStatusActor,
-} from './require-order-status-actor.middleware';
+export { requireOrderStatusActor } from './require-order-status-actor.middleware';
 

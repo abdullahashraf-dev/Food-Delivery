@@ -301,7 +301,7 @@ Restaurant order history lists persisted orders for one restaurant. An unknown r
 
 Customer order history lists persisted orders for the authenticated customer. An unauthenticated customer is **401**. An empty history is **200** with `orders: []`.
 
-Cancel order lets a customer or a restaurant cancel an order. Exactly one of `x-customer-id` or `x-restaurant-id` is required. A customer can cancel only `pending` orders; a restaurant can cancel `pending` and `confirmed` orders. Otherwise the order is **404** when missing, **403** when it belongs to another actor, and **409** when the status is not cancelable. Cancellation runs in one transaction: the order is marked `canceled` with `cancelledAt` and `cancellationInfo`, an `OrderTracking` row is added, and any pending payment transaction is canceled.
+Cancel order lets a customer or a restaurant cancel an order. Exactly one of `x-customer-id` or `x-restaurant-id` is required. A customer can cancel only `pending` orders; a restaurant can cancel `pending` and `confirmed` orders. The order is loaded scoped to the caller, so it is **404** when missing or owned by another actor, and **409** when the status is not cancelable. Cancellation runs in one transaction: the order is marked `canceled` with `cancelledAt` and `cancellationInfo`, an `OrderTracking` row is added, and any pending payment transaction is canceled.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
@@ -694,7 +694,7 @@ sequenceDiagram
 
 ### Cancel order
 
-`PATCH /orders/:orderId/cancel` — exactly one of `x-customer-id` or `x-restaurant-id` is required. Customers cancel `pending` orders only; restaurants cancel `pending` and `confirmed` orders. Unknown order is **404**, wrong owner **403**, non-cancelable status **409**, both headers **400**. Order status, tracking row, and pending payment transaction are updated in one transaction.
+`PATCH /orders/:orderId/cancel` — exactly one of `x-customer-id` or `x-restaurant-id` is required. Customers cancel `pending` orders only; restaurants cancel `pending` and `confirmed` orders. The order is loaded scoped to the caller, so an unknown order or one owned by someone else is **404**, non-cancelable status **409**, both headers **400**. Order status, tracking row, and pending payment transaction are updated in one transaction.
 
 #### Flowchart
 
@@ -708,16 +708,12 @@ flowchart TD
     Validate -- Yes --> Identify{Actor type?}
 
     Identify -- customer --> RequireCustomer[requireActiveCustomer]
-    Identify -- restaurant --> RequireRestaurant[restaurantService.getById]
 
-    RequireCustomer --> Load[(Load order by orderId, FOR UPDATE lock)]
-    RequireRestaurant --> Load
+    RequireCustomer --> Load[(Load order by orderId and owner, FOR UPDATE lock)]
 
-    Load --> Found{Order exists?}
+    Load --> Found{Order found for this owner?}
     Found -- No --> Res404[404 Order not found]
-    Found -- Yes --> Owner{Order belongs to actor?}
-    Owner -- No --> Res403[403 Forbidden]
-    Owner -- Yes --> Status{Status cancelable?}
+    Found -- Yes --> Status{Status cancelable?}
 
     Status -- customer: not pending --> Res409[409 Order cannot be canceled]
     Status -- restaurant: not pending/confirmed --> Res409
@@ -741,7 +737,6 @@ sequenceDiagram
     actor Client as Customer or Restaurant
     participant API as Order Controller
     participant Orders as Order Service
-    participant Rest as Restaurant Service
     participant DB as Database
 
     Client->>API: PATCH /orders/{orderId}/cancel { reason? }<br/>[Header: x-customer-id OR x-restaurant-id]
@@ -759,21 +754,15 @@ sequenceDiagram
 
         alt Actor is customer
             Orders->>Orders: requireActiveCustomer(customerId)
-        else Actor is restaurant
-            Orders->>Rest: getById(restaurantId)
-            Rest-->>Orders: restaurant or 404
         end
 
         Orders->>DB: BEGIN TRANSACTION (runInTransaction)
-        Orders->>DB: getOrderByIdForUpdate(orderId)
+        Orders->>DB: getOrderByIdAndOwnerForUpdate(orderId, ownerId)
 
-        alt Order not found
+        alt Order not found for this owner
             DB-->>Orders: null
             Orders-->>API: 404 Order not found
             API-->>Client: 404 Not Found
-        else Order belongs to another actor
-            Orders-->>API: 403 Forbidden
-            API-->>Client: 403 Forbidden
         else Status not cancelable for actor
             Orders-->>API: 409 Conflict (NOT_CANCELABLE)
             API-->>Client: 409 Conflict
@@ -795,26 +784,24 @@ sequenceDiagram
 
 ### Update order status
 
-`PATCH /orders/:orderId/status` — role-based delivery flow. Restaurants move `pending -> confirmed -> preparing -> onTheWay`; delivery drivers move `onTheWay -> delivered`. Provide exactly one of `x-restaurant-id` or `x-driver-id`. Customers cannot update status. Unknown order is **404**, wrong restaurant **403**, invalid transition or wrong actor **409**, missing/invalid actor **401**, ambiguous actor **400**.
+`PATCH /orders/:orderId/status` — restaurant-owned delivery flow. The owning restaurant moves orders through `pending -> confirmed -> preparing -> onTheWay -> delivered`. Requires the `x-restaurant-id` header. Customers cannot update status (**403**). The order is loaded scoped to the restaurant, so an unknown order or one owned by another restaurant is **404**, invalid transition **409**, missing/invalid actor **401**.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    Start([PATCH /orders/:orderId/status]) --> Actor{Exactly one of x-restaurant-id or x-driver-id?}
-    Actor -- No --> Res400_401[400 Bad Request / 401 Unauthorized]
+    Start([PATCH /orders/:orderId/status]) --> Actor{Valid x-restaurant-id?}
+    Actor -- No --> Res401[401 Unauthorized]
     Actor -- Customer header present --> Res403[403 Forbidden]
     Actor -- Yes --> Validate{Valid orderId and status?}
 
     Validate -- No --> Res400[400 Bad Request]
-    Validate -- Yes --> Load[(Load order by orderId, FOR UPDATE lock)]
-    Load --> Found{Order exists?}
+    Validate -- Yes --> Load[(Load order by orderId and restaurantId, FOR UPDATE lock)]
+    Load --> Found{Order found for this restaurant?}
     Found -- No --> Res404[404 Order not found]
     Found -- Yes --> Transition{Defined transition?}
     Transition -- No --> Res409[409 Invalid transition]
-    Transition -- Yes --> Allowed{Requested actor allowed?}
-    Allowed -- No --> Res409Actor[409 Wrong actor for transition]
-    Allowed -- Yes --> Tx[Begin Transaction]
+    Transition -- Yes --> Tx[Begin Transaction]
     Tx --> W1[Update order status]
     W1 --> W2[Set confirmedAt if confirmed]
     W2 --> W3[Insert OrderTracking]
@@ -827,18 +814,16 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Restaurant or Driver
+    actor Client as Restaurant
     participant API as Order Controller
     participant Orders as Order Service
-    participant Rest as Restaurant Service
     participant DB as Database
 
     Client->>API: PATCH /orders/{orderId}/status { status }
     API->>API: requireOrderStatusActor
-    API->>Orders: updateOrderStatus(actor, orderId, status)
-    Orders->>Rest: getById(restaurantId) if restaurant actor
+    API->>Orders: updateOrderStatus(restaurantId, orderId, status)
     Orders->>DB: BEGIN TRANSACTION
-    Orders->>DB: getOrderByIdForUpdate(orderId)
+    Orders->>DB: getOrderByIdAndRestaurantIdForUpdate(orderId, restaurantId)
     Orders->>DB: updateOrderStatus(status)
     Orders->>DB: insertTrackingOrder(orderId, status)
     Orders->>DB: COMMIT TRANSACTION
