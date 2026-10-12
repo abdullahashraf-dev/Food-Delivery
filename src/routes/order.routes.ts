@@ -13,7 +13,7 @@ import {
   PlaceOrderDto,
   successResponse,
 } from '../dtos';
-import { requireCustomerHeader, requireOrderActor, validateRequest } from '../middlewares';
+import { requireCustomerHeader, requireRestaurantHeader, validateRequest } from '../middlewares';
 import { CancelActorOpenApiHeaders, CancelOrderDto } from '../dtos';
 
 const mapGuestToken = (req: Request) => ({
@@ -194,9 +194,16 @@ registry.registerPath({
 
 orderRoutes.patch(
   '/:orderId/cancel',
-  requireOrderActor,
+  requireCustomerHeader,
   validateRequest({ params: OrderDetailsParamsDto, body: CancelOrderDto }),
-  orderController.cancelOrder,
+  orderController.cancelOrderByCustomer,
+);
+
+orderRoutes.patch(
+  '/:orderId/cancel',
+  requireRestaurantHeader,
+  validateRequest({ params: OrderDetailsParamsDto, body: CancelOrderDto }),
+  orderController.cancelOrderByRestaurant,
 );
 
 export { orderRoutes };

@@ -16,7 +16,7 @@ export class Cart {
   @PrimaryGeneratedColumn({ name: 'cart_id', type: 'int' })
   cartId: number;
 
-  @Column({ name: 'guest-token', type: 'varchar', length: 255, nullable: true })
+  @Column({ name: 'guest-token', type: 'varchar', length: 255, nullable: true, unique: true })
   guestToken: string | null;
 
   @Column({ name: 'customer_id', type: 'int', unique: true })

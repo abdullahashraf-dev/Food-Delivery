@@ -12,14 +12,11 @@ export class CartController {
     const { body, headers } = req.validated!;
     const guestToken = headers.guestToken ?? randomUUID();
 
-    let cart = await cartService.getCartByGuestToken(guestToken);
-    if (!cart) {
-      cart = await cartService.createCartForGuest(guestToken);
-    }
+    const cart = await cartService.getOrCreateCart(guestToken);
 
     const addedItem = await cartService.addItem(
-      cart.cartId.toString(),
-      String(body.itemId),
+      cart.cartId,
+      body.itemId,
       body.quantity,
     );
     res.status(HttpStatus.OK).json(ok({ guestToken, cartId: cart.cartId, item: addedItem }));

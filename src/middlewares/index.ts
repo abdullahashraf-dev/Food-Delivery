@@ -7,4 +7,5 @@ export {
 } from './require-customer.middleware';
 export { validateRequest } from './validate-request.middleware';
 export { RESTAURANT_ID_HEADER, requireOrderActor } from './require-order-actor.middleware';
+export { requireRestaurantHeader } from './require-restaurant.middleware';
 

@@ -13,15 +13,28 @@ export class CartService {
     return cartRepository.insertGuestCart(guestToken);
   }
 
-  async addItem(cartId: string, itemId: string, quantity: number = 1): Promise<CartItem> {
-    const numericCartId = Number(cartId);
-    const numericItemId = Number(itemId);
-    const targetItem = await this.getItemOrFail(numericItemId);
-    const existingCartItems = await cartRepository.findLinesByCartId(numericCartId);
+  async getOrCreateCart(guestToken: string): Promise<Cart> {
+    const existing = await cartRepository.findByGuestToken(guestToken);
+    if (existing) {
+      return existing;
+    }
+    return cartRepository.insertGuestCart(guestToken);
+  }
 
-    this.assertSameRestaurant(existingCartItems, targetItem.restaurantId);
+  async addItem(cartId: number, itemId: number, quantity: number = 1): Promise<CartItem> {
+    const targetItem = await this.getItemOrFail(itemId);
 
-    return this.addOrIncrementLine(numericCartId, targetItem, existingCartItems, quantity);
+    if (!targetItem.isAvailable) {
+      throw AppError.badRequest(CART_ERRORS.ITEM_NOT_AVAILABLE);
+    }
+
+    return cartRepository.runInTransaction(async (manager) => {
+      const existingCartItems = await cartRepository.findLinesByCartId(cartId, manager);
+
+      this.assertSameRestaurant(existingCartItems, targetItem.restaurantId);
+
+      return this.addOrUpdateCartLine(cartId, targetItem, existingCartItems, quantity, manager);
+    });
   }
 
   async removeItem(guestToken: string, itemId: number): Promise<{ cart: Cart; items: CartItemResponse[] }> {
@@ -84,7 +97,7 @@ export class CartService {
   private async getItemOrFail(itemId: number): Promise<Item> {
     const item = await cartRepository.findItemById(itemId);
     if (!item) {
-      throw new Error('Item not found');
+      throw AppError.notFound(CART_ERRORS.ITEM_NOT_FOUND);
     }
 
     return item;
@@ -95,27 +108,29 @@ export class CartService {
       return;
     }
 
-    if (existingCartItems[0].restaurantId !== restaurantId) {
-      throw new Error(
-        'Cannot add items from different restaurants. A cart can only contain items from one restaurant at a time.',
-      );
+    const hasDifferentRestaurant = existingCartItems.some(
+      (cartItem) => cartItem.restaurantId !== restaurantId,
+    );
+    if (hasDifferentRestaurant) {
+      throw AppError.badRequest(CART_ERRORS.DIFFERENT_RESTAURANT);
     }
   }
 
-  private async addOrIncrementLine(
+  private async addOrUpdateCartLine(
     cartId: number,
     targetItem: Item,
     existingCartItems: CartItem[],
     quantity: number,
+    manager?: EntityManager,
   ): Promise<CartItem> {
     const existingCartItem = existingCartItems.find(
-      (cartItem) => Number(cartItem.itemId) === targetItem.itemId,
+      (cartItem) => cartItem.itemId === targetItem.itemId,
     );
 
     if (existingCartItem) {
       existingCartItem.quantity += quantity;
       existingCartItem.totalPrice = (Number(existingCartItem.price) * existingCartItem.quantity).toFixed(2);
-      return cartRepository.saveLine(existingCartItem);
+      return cartRepository.saveLine(existingCartItem, manager);
     }
 
     return cartRepository.insertLine({
@@ -125,7 +140,7 @@ export class CartService {
       quantity,
       price: targetItem.price,
       totalPrice: (Number(targetItem.price) * quantity).toFixed(2),
-    });
+    }, manager);
   }
 
   private async getCartByGuestTokenWithItem(

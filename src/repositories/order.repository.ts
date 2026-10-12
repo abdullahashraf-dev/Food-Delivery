@@ -158,21 +158,18 @@ export class OrderRepository {
   }
 
   async markOrderCanceled(
-    orderId: number,
+    order: Order,
     data: { cancelledAt: Date; cancellationInfo: Record<string, unknown> },
     manager: EntityManager,
   ): Promise<Order> {
-    const orders = manager.getRepository(Order);
-    const order = await orders.findOne({ where: { orderId } });
+    order.status = OrderStatus.CANCELED;
+    order.cancelledAt = data.cancelledAt;
+    order.cancellationInfo = data.cancellationInfo;
 
-    order!.status = OrderStatus.CANCELED;
-    order!.cancelledAt = data.cancelledAt;
-    order!.cancellationInfo = data.cancellationInfo;
-
-    return orders.save(order!);
+    return manager.getRepository(Order).save(order);
   }
 
-  async cancelPendingTransactions(orderId: number, manager: EntityManager): Promise<void> {
+  async cancelAndRefundTransactions(orderId: number, manager: EntityManager): Promise<void> {
     const transactions = manager.getRepository(Transaction);
 
     await transactions
@@ -180,7 +177,17 @@ export class OrderRepository {
       .update()
       .set({ status: TransactionStatus.CANCELLED })
       .where('orderId = :orderId', { orderId })
-      .andWhere('status = :status', { status: TransactionStatus.PENDING })
+      .andWhere('status IN (:...statuses)', {
+        statuses: [TransactionStatus.INITIATED, TransactionStatus.PENDING],
+      })
+      .execute();
+
+    await transactions
+      .createQueryBuilder()
+      .update()
+      .set({ status: TransactionStatus.REFUNDED })
+      .where('orderId = :orderId', { orderId })
+      .andWhere('status = :status', { status: TransactionStatus.PAID })
       .execute();
   }
 

@@ -8,6 +8,10 @@ export class CartRepository {
     return AppDataSource.getRepository(Cart);
   }
 
+  async runInTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
+    return AppDataSource.manager.transaction(work);
+  }
+
   private get cartItems(): Repository<CartItem> {
     return AppDataSource.getRepository(CartItem);
   }
@@ -21,23 +25,41 @@ export class CartRepository {
   }
 
   async insertGuestCart(guestToken: string): Promise<Cart> {
-    return this.carts.save(this.carts.create({ guestToken }));
+    try {
+      return await this.carts.save(this.carts.create({ guestToken }));
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('duplicate key')) {
+        const existing = await this.findByGuestToken(guestToken);
+        if (existing) return existing;
+      }
+      throw error;
+    }
   }
 
   async findItemById(itemId: number): Promise<Item | null> {
     return this.items.findOne({ where: { itemId } });
   }
 
-  async findLinesByCartId(cartId: number): Promise<CartItem[]> {
-    return this.cartItems.find({ where: { cartId } });
+  async findLinesByCartId(cartId: number, manager?: EntityManager): Promise<CartItem[]> {
+    const repo = manager ? manager.getRepository(CartItem) : this.cartItems;
+    return repo.find({
+      where: { cartId },
+      lock: { mode: 'pessimistic_write' },
+    });
   }
 
-  async saveLine(cartItem: CartItem): Promise<CartItem> {
-    return this.cartItems.save(cartItem);
+  async saveLine(cartItem: CartItem, manager?: EntityManager): Promise<CartItem> {
+    const repo = manager ? manager.getRepository(CartItem) : this.cartItems;
+    return repo.save(cartItem);
   }
 
-  async insertLine(data: InsertCartLineData): Promise<CartItem> {
-    const [saved] = await this.cartItems.save([this.cartItems.create(data)]);
+  async insertLine(data: InsertCartLineData, manager?: EntityManager): Promise<CartItem> {
+    const repo = manager ? manager.getRepository(CartItem) : this.cartItems;
+    const result = await repo.save([repo.create(data)]);
+    const saved = result[0];
+    if (!saved) {
+      throw new Error('Failed to insert cart line');
+    }
     return saved;
   }
 

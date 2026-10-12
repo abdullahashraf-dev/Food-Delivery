@@ -30,14 +30,28 @@ export class OrderController {
       .json(ok(toOrderDetailsResponse(order, order.orderItems ?? []), 'Order details'));
   });
 
-  public cancelOrder: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+  public cancelOrderByCustomer: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, body } = req.validated!;
-    const actor =
-      req.customerId !== undefined
-        ? { type: 'customer' as const, customerId: req.customerId }
-        : { type: 'restaurant' as const, restaurantId: req.restaurantId! };
 
-    const order = await orderService.cancelOrder(actor, params.orderId, body?.reason);
+    const order = await orderService.cancelOrder(
+      { type: 'customer', customerId: req.customerId! },
+      params.orderId,
+      body?.reason,
+    );
+
+    res
+      .status(HttpStatus.OK)
+      .json(ok(toOrderDetailsResponse(order, order.orderItems ?? []), 'Order canceled'));
+  });
+
+  public cancelOrderByRestaurant: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+
+    const order = await orderService.cancelOrder(
+      { type: 'restaurant', restaurantId: req.restaurantId! },
+      params.orderId,
+      body?.reason,
+    );
 
     res
       .status(HttpStatus.OK)

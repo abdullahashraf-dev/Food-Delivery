@@ -14,7 +14,7 @@ const getOrderByIdForUpdate = mock.fn();
 const getOrderItems = mock.fn(async () => []);
 const markOrderCanceled = mock.fn();
 const insertTrackingOrder = mock.fn();
-const cancelPendingTransactions = mock.fn();
+const cancelAndRefundTransactions = mock.fn();
 const runInTransaction = mock.fn((work: (manager: unknown) => Promise<unknown>) => work({}));
 
 mock.module('../../src/repositories/order.repository.ts', {
@@ -26,7 +26,7 @@ mock.module('../../src/repositories/order.repository.ts', {
       getOrderItems,
       markOrderCanceled,
       insertTrackingOrder,
-      cancelPendingTransactions,
+      cancelAndRefundTransactions,
       runInTransaction,
     },
   },
@@ -96,7 +96,7 @@ describe('OrderService order summary and history', () => {
     getOrderItems.mock.resetCalls();
     markOrderCanceled.mock.resetCalls();
     insertTrackingOrder.mock.resetCalls();
-    cancelPendingTransactions.mock.resetCalls();
+    cancelAndRefundTransactions.mock.resetCalls();
     runInTransaction.mock.resetCalls();
     runInTransaction.mock.mockImplementation((work: (manager: unknown) => Promise<unknown>) =>
       work({}),
@@ -200,7 +200,7 @@ describe('OrderService order summary and history', () => {
 
       assert.equal(result.status, OrderStatus.CANCELED);
       assert.equal(insertTrackingOrder.mock.calls.length, 1);
-      assert.equal(cancelPendingTransactions.mock.calls.length, 1);
+      assert.equal(cancelAndRefundTransactions.mock.calls.length, 1);
     });
 
     it('blocks a customer from canceling a confirmed order', async () => {
