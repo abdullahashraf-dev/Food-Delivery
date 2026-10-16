@@ -10,7 +10,6 @@ export type {
   ListRestaurantOrdersQuery,
   ListRestaurantOrdersResult,
 } from './find-restaurant-orders';
-export type { CancelActor, CancelOrderInput } from './cancel-order';
 export type {
   InsertOrderData,
   InsertOrderItemData,

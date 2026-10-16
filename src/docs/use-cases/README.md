@@ -707,7 +707,7 @@ flowchart TD
     Validate -- Yes --> Identify{Actor type?}
 
     Identify -- customer --> RequireCustomer[requireActiveCustomer]
-    Identify -- restaurant --> RequireRestaurant[restaurantService.getById]
+    Identify -- restaurant --> RequireRestaurant[requireRestaurant]
 
     RequireCustomer --> Load[(Load order by orderId, FOR UPDATE lock)]
     RequireRestaurant --> Load
@@ -754,7 +754,7 @@ sequenceDiagram
     else Invalid orderId or body
         API-->>Client: 400 Bad Request
     else Valid request
-        API->>Orders: cancelOrder(actor, orderId, reason)
+        API->>Orders: cancelByCustomer / cancelByRestaurant (actorId, orderId, reason)
 
         alt Actor is customer
             Orders->>Orders: requireActiveCustomer(customerId)

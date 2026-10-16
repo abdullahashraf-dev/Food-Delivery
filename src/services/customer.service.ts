@@ -1,5 +1,5 @@
 import { AppError, CUSTOMER_ERRORS } from '../errors';
-import { Customer } from '../models';
+import { Customer, Order } from '../models';
 import { customerRepository } from '../repositories/customer.repository';
 import {
   AddressView,
@@ -45,6 +45,10 @@ export class CustomerService {
     await this.getCustomerById(customerId);
 
     return orderService.getCustomerOrders(customerId, query);
+  }
+
+  async cancelOrder(customerId: number, orderId: number, reason?: string): Promise<Order> {
+    return orderService.cancelByCustomer(customerId, orderId, reason);
   }
 
   async setCustomerPreferredPaymentMethod(

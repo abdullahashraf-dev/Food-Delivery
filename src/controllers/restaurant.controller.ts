@@ -1,8 +1,8 @@
 import { Request, Response, RequestHandler } from 'express';
 import { HttpStatus } from '../enums';
-import { toRestaurantOrderHistory } from '../mappers';
+import { toOrderDetailsResponse, toRestaurantOrderHistory } from '../mappers';
 import { asyncHandler } from '../middlewares';
-import { orderService } from '../services';
+import { orderService, restaurantService } from '../services';
 import { ok } from '../shared';
 
 export class RestaurantController {
@@ -11,6 +11,20 @@ export class RestaurantController {
     const history = await orderService.listForRestaurant(params.restaurantId, query);
 
     res.status(HttpStatus.OK).json(ok(toRestaurantOrderHistory(history)));
+  });
+
+  public cancelOrder: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+
+    const order = await restaurantService.cancelOrder(
+      req.restaurantId!,
+      params.orderId,
+      body?.reason,
+    );
+
+    res
+      .status(HttpStatus.OK)
+      .json(ok(toOrderDetailsResponse(order, order.orderItems ?? []), 'Order canceled'));
   });
 }
 

@@ -1,26 +1,18 @@
-import { AppError, RESTAURANT_ERRORS } from '../errors';
-import { Restaurant } from '../models';
-import { restaurantRepository } from '../repositories/restaurant.repository';
+import { Order, Restaurant } from '../models';
+import { orderService } from './order.service';
+import { requireActiveRestaurant, requireRestaurant } from './require-restaurant';
 
 export class RestaurantService {
   async getById(restaurantId: number): Promise<Restaurant> {
-    const restaurant = await restaurantRepository.findById(restaurantId);
-
-    if (!restaurant) {
-      throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
-    }
-
-    return restaurant;
+    return requireRestaurant(restaurantId);
   }
 
   async getActiveRestaurantById(restaurantId: number): Promise<Restaurant> {
-    const restaurant = await restaurantRepository.getActiveRestaurantById(restaurantId);
+    return requireActiveRestaurant(restaurantId);
+  }
 
-    if (!restaurant) {
-      throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
-    }
-
-    return restaurant;
+  async cancelOrder(restaurantId: number, orderId: number, reason?: string): Promise<Order> {
+    return orderService.cancelByRestaurant(restaurantId, orderId, reason);
   }
 }
 

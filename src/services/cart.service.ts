@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import type { EntityManager } from 'typeorm';
 import { AppError, CART_ERRORS } from '../errors';
 import { Cart, CartItem, Item } from '../models';
@@ -5,15 +6,11 @@ import { cartRepository } from '../repositories/cart.repository';
 import { CartItemResponse, CheckoutCartItem } from '../types/cart';
 
 export class CartService {
-  async getCartByGuestToken(guestToken: string): Promise<Cart | null> {
+  private async getCartByGuestToken(guestToken: string): Promise<Cart | null> {
     return cartRepository.findByGuestToken(guestToken);
   }
 
-  async createCartForGuest(guestToken: string): Promise<Cart> {
-    return cartRepository.insertGuestCart(guestToken);
-  }
-
-  async getOrCreateCart(guestToken: string): Promise<Cart> {
+  private async getOrCreateCart(guestToken: string): Promise<Cart> {
     const existing = await cartRepository.findByGuestToken(guestToken);
     if (existing) {
       return existing;
@@ -21,20 +18,29 @@ export class CartService {
     return cartRepository.insertGuestCart(guestToken);
   }
 
-  async addItem(cartId: number, itemId: number, quantity: number = 1): Promise<CartItem> {
+  async addItem(
+    guestToken: string | undefined,
+    itemId: number,
+    quantity: number = 1,
+  ): Promise<{ guestToken: string; cart: Cart; item: CartItem }> {
+    const token = guestToken ?? randomUUID();
+    const cart = await this.getOrCreateCart(token);
+
     const targetItem = await this.getItemOrFail(itemId);
 
     if (!targetItem.isAvailable) {
       throw AppError.badRequest(CART_ERRORS.ITEM_NOT_AVAILABLE);
     }
 
-    return cartRepository.runInTransaction(async (manager) => {
-      const existingCartItems = await cartRepository.findLinesByCartId(cartId, manager);
+    const item = await cartRepository.runInTransaction(async (manager) => {
+      const existingCartItems = await cartRepository.findItemsByCartId(cart.cartId, manager);
 
       this.assertSameRestaurant(existingCartItems, targetItem.restaurantId);
 
-      return this.addOrUpdateCartLine(cartId, targetItem, existingCartItems, quantity, manager);
+      return this.addOrUpdateCartItem(cart.cartId, targetItem, existingCartItems, quantity, manager);
     });
+
+    return { guestToken: token, cart, item };
   }
 
   async removeItem(guestToken: string, itemId: number): Promise<{ cart: Cart; items: CartItemResponse[] }> {
@@ -116,7 +122,7 @@ export class CartService {
     }
   }
 
-  private async addOrUpdateCartLine(
+  private async addOrUpdateCartItem(
     cartId: number,
     targetItem: Item,
     existingCartItems: CartItem[],
@@ -130,10 +136,10 @@ export class CartService {
     if (existingCartItem) {
       existingCartItem.quantity += quantity;
       existingCartItem.totalPrice = (Number(existingCartItem.price) * existingCartItem.quantity).toFixed(2);
-      return cartRepository.saveLine(existingCartItem, manager);
+      return cartRepository.saveItem(existingCartItem, manager);
     }
 
-    return cartRepository.insertLine({
+    return cartRepository.insertItem({
       cartId,
       restaurantId: targetItem.restaurantId,
       itemId: targetItem.itemId,

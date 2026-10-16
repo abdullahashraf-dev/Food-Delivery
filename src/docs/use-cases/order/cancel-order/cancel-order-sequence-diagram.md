@@ -18,7 +18,7 @@ sequenceDiagram
     else Invalid orderId or body
         API-->>Client: 400 Bad Request
     else Valid request
-        API->>Orders: cancelOrder(actor, orderId, reason)
+        API->>Orders: cancelByCustomer / cancelByRestaurant (actorId, orderId, reason)
 
         alt Actor is customer
             Orders->>Orders: requireActiveCustomer(customerId)

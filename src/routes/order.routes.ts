@@ -1,5 +1,5 @@
 import { Request, Router } from 'express';
-import { orderController } from '../controllers';
+import { customerController, orderController, restaurantController } from '../controllers';
 import { registry } from '../docs/registry';
 import {
   CustomerIdOpenApiHeaders,
@@ -196,14 +196,14 @@ orderRoutes.patch(
   '/:orderId/cancel',
   requireCustomerHeader,
   validateRequest({ params: OrderDetailsParamsDto, body: CancelOrderDto }),
-  orderController.cancelOrderByCustomer,
+  customerController.cancelOrder,
 );
 
 orderRoutes.patch(
   '/:orderId/cancel',
   requireRestaurantHeader,
   validateRequest({ params: OrderDetailsParamsDto, body: CancelOrderDto }),
-  orderController.cancelOrderByRestaurant,
+  restaurantController.cancelOrder,
 );
 
 export { orderRoutes };

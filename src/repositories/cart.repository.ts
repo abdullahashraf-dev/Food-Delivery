@@ -40,7 +40,7 @@ export class CartRepository {
     return this.items.findOne({ where: { itemId } });
   }
 
-  async findLinesByCartId(cartId: number, manager?: EntityManager): Promise<CartItem[]> {
+  async findItemsByCartId(cartId: number, manager?: EntityManager): Promise<CartItem[]> {
     const repo = manager ? manager.getRepository(CartItem) : this.cartItems;
     return repo.find({
       where: { cartId },
@@ -48,17 +48,17 @@ export class CartRepository {
     });
   }
 
-  async saveLine(cartItem: CartItem, manager?: EntityManager): Promise<CartItem> {
+  async saveItem(cartItem: CartItem, manager?: EntityManager): Promise<CartItem> {
     const repo = manager ? manager.getRepository(CartItem) : this.cartItems;
     return repo.save(cartItem);
   }
 
-  async insertLine(data: InsertCartLineData, manager?: EntityManager): Promise<CartItem> {
+  async insertItem(data: InsertCartLineData, manager?: EntityManager): Promise<CartItem> {
     const repo = manager ? manager.getRepository(CartItem) : this.cartItems;
     const result = await repo.save([repo.create(data)]);
     const saved = result[0];
     if (!saved) {
-      throw new Error('Failed to insert cart line');
+      throw new Error('Failed to insert cart item');
     }
     return saved;
   }

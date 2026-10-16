@@ -9,7 +9,7 @@ import { orderListRow } from '../helpers/order-list-row';
 const viewCart = mock.fn();
 const getOrdersByCustomerId = mock.fn();
 const findByRestaurantId = mock.fn();
-const getById = mock.fn();
+const requireRestaurant = mock.fn();
 const getOrderByIdForUpdate = mock.fn();
 const getOrderItems = mock.fn(async () => []);
 const markOrderCanceled = mock.fn();
@@ -41,11 +41,10 @@ mock.module('../../src/services/cart.service.ts', {
   },
 });
 
-mock.module('../../src/services/restaurant.service.ts', {
+mock.module('../../src/services/require-restaurant.ts', {
   namedExports: {
-    restaurantService: {
-      getById,
-    },
+    requireRestaurant,
+    requireActiveRestaurant: mock.fn(),
   },
 });
 
@@ -91,7 +90,7 @@ describe('OrderService order summary and history', () => {
     viewCart.mock.resetCalls();
     getOrdersByCustomerId.mock.resetCalls();
     findByRestaurantId.mock.resetCalls();
-    getById.mock.resetCalls();
+    requireRestaurant.mock.resetCalls();
     getOrderByIdForUpdate.mock.resetCalls();
     getOrderItems.mock.resetCalls();
     markOrderCanceled.mock.resetCalls();
@@ -178,7 +177,7 @@ describe('OrderService order summary and history', () => {
     });
   });
 
-  describe('cancelOrder', () => {
+  describe('cancelByCustomer / cancelByRestaurant', () => {
     const order = (overrides: Record<string, unknown> = {}) => ({
       orderId: 5,
       customerId: 4,
@@ -196,7 +195,7 @@ describe('OrderService order summary and history', () => {
         ...(data as object),
       }));
 
-      const result = await service.cancelOrder({ type: 'customer', customerId: 4 }, 5, 'changed mind');
+      const result = await service.cancelByCustomer(4, 5, 'changed mind');
 
       assert.equal(result.status, OrderStatus.CANCELED);
       assert.equal(insertTrackingOrder.mock.calls.length, 1);
@@ -207,17 +206,17 @@ describe('OrderService order summary and history', () => {
       getOrderByIdForUpdate.mock.mockImplementation(async () => order({ status: OrderStatus.CONFIRMED }));
 
       await assert.rejects(
-        () => service.cancelOrder({ type: 'customer', customerId: 4 }, 5),
+        () => service.cancelByCustomer(4, 5),
         assertAppError(409, ORDER_ERRORS.NOT_CANCELABLE),
       );
     });
 
     it('lets a restaurant cancel a confirmed order', async () => {
-      getById.mock.mockImplementation(async () => ({ restaurantId: 7 }));
+      requireRestaurant.mock.mockImplementation(async () => ({ restaurantId: 7 }));
       getOrderByIdForUpdate.mock.mockImplementation(async () => order({ status: OrderStatus.CONFIRMED }));
       markOrderCanceled.mock.mockImplementation(async () => ({ ...order(), status: OrderStatus.CANCELED }));
 
-      const result = await service.cancelOrder({ type: 'restaurant', restaurantId: 7 }, 5);
+      const result = await service.cancelByRestaurant(7, 5);
 
       assert.equal(result.status, OrderStatus.CANCELED);
     });
@@ -226,8 +225,28 @@ describe('OrderService order summary and history', () => {
       getOrderByIdForUpdate.mock.mockImplementation(async () => order({ customerId: 99 }));
 
       await assert.rejects(
-        () => service.cancelOrder({ type: 'customer', customerId: 4 }, 5),
+        () => service.cancelByCustomer(4, 5),
         assertAppError(403, ORDER_ERRORS.FORBIDDEN),
+      );
+    });
+
+    it('rejects a restaurant that does not own the order', async () => {
+      requireRestaurant.mock.mockImplementation(async () => ({ restaurantId: 99 }));
+      getOrderByIdForUpdate.mock.mockImplementation(async () => order({ restaurantId: 7 }));
+
+      await assert.rejects(
+        () => service.cancelByRestaurant(99, 5),
+        assertAppError(403, ORDER_ERRORS.FORBIDDEN),
+      );
+    });
+
+    it('blocks a restaurant from canceling a delivered order', async () => {
+      requireRestaurant.mock.mockImplementation(async () => ({ restaurantId: 7 }));
+      getOrderByIdForUpdate.mock.mockImplementation(async () => order({ status: OrderStatus.DELIVERED }));
+
+      await assert.rejects(
+        () => service.cancelByRestaurant(7, 5),
+        assertAppError(409, ORDER_ERRORS.NOT_CANCELABLE),
       );
     });
 
@@ -235,7 +254,7 @@ describe('OrderService order summary and history', () => {
       getOrderByIdForUpdate.mock.mockImplementation(async () => null);
 
       await assert.rejects(
-        () => service.cancelOrder({ type: 'customer', customerId: 4 }, 5),
+        () => service.cancelByCustomer(4, 5),
         assertAppError(404, ORDER_ERRORS.NOT_FOUND),
       );
     });
@@ -243,7 +262,7 @@ describe('OrderService order summary and history', () => {
 
   describe('listForRestaurant', () => {
     it('returns an empty history after the restaurant is found', async () => {
-      getById.mock.mockImplementation(async () => ({ restaurantId: 3 }));
+      requireRestaurant.mock.mockImplementation(async () => ({ restaurantId: 3 }));
       findByRestaurantId.mock.mockImplementation(async () => ({ rows: [], total: 0 }));
 
       const result = await service.listForRestaurant(3, { page: 3, limit: 20 });
@@ -264,7 +283,7 @@ describe('OrderService order summary and history', () => {
     });
 
     it('returns 404 and skips the order query when the restaurant is missing', async () => {
-      getById.mock.mockImplementation(async () => {
+      requireRestaurant.mock.mockImplementation(async () => {
         throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
       });
 

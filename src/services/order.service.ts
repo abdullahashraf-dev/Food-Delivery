@@ -8,7 +8,6 @@ import { buildPlaceOrderChain } from '../handlers/place-order';
 import { orderRepository } from '../repositories/order.repository';
 import { CartItemResponse } from '../types/cart';
 import {
-  CancelActor,
   InsertOrderItemData,
   ListCustomerOrdersQuery,
   ListCustomerOrdersResult,
@@ -19,7 +18,7 @@ import {
 import { PAGINATION_DEFAULTS, toPaginationParams } from '../types/shared';
 import { cartService } from './cart.service';
 import { requireActiveCustomer } from './require-active-customer';
-import { restaurantService } from './restaurant.service';
+import { requireRestaurant } from './require-restaurant';
 
 export class OrderService {
   async getSummary(guestToken: string): Promise<CartItemResponse[]> {
@@ -60,53 +59,53 @@ export class OrderService {
     return { order, items: ctx.orderItems! };
   }
 
-  async cancelOrder(actor: CancelActor, orderId: number, reason?: string): Promise<Order> {
-    await this.validateActor(actor);
+  async cancelByCustomer(customerId: number, orderId: number, reason?: string): Promise<Order> {
+    await requireActiveCustomer(customerId);
 
     return orderRepository.runInTransaction(async (manager) => {
-      const order = await this.getOrderForCancellation(actor, orderId, manager);
-      const cancelled = await this.markOrderCanceled(order, actor, reason, manager);
-      await this.recordCancellationSideEffects(orderId, manager);
+      const order = await this.lockOrderOrNotFound(orderId, manager);
+
+      if (order.customerId !== customerId) {
+        throw AppError.forbidden(ORDER_ERRORS.FORBIDDEN);
+      }
+
+      if (order.status !== OrderStatus.PENDING) {
+        throw AppError.conflict(ORDER_ERRORS.NOT_CANCELABLE);
+      }
+
+      const cancelled = await this.markOrderCanceled(order, 'customer', reason, manager);
+      await this.recordCancellationTrackingAndRefunds(orderId, manager);
 
       return this.buildCancelledOrderResponse(cancelled, manager);
     });
   }
 
-  private async validateActor(actor: CancelActor): Promise<void> {
-    if (actor.type === 'customer') {
-      await requireActiveCustomer(actor.customerId);
-    } else {
-      await restaurantService.getById(actor.restaurantId);
-    }
+  async cancelByRestaurant(restaurantId: number, orderId: number, reason?: string): Promise<Order> {
+    await requireRestaurant(restaurantId);
+
+    return orderRepository.runInTransaction(async (manager) => {
+      const order = await this.lockOrderOrNotFound(orderId, manager);
+
+      if (order.restaurantId !== restaurantId) {
+        throw AppError.forbidden(ORDER_ERRORS.FORBIDDEN);
+      }
+
+      if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.CONFIRMED) {
+        throw AppError.conflict(ORDER_ERRORS.NOT_CANCELABLE);
+      }
+
+      const cancelled = await this.markOrderCanceled(order, 'restaurant', reason, manager);
+      await this.recordCancellationTrackingAndRefunds(orderId, manager);
+
+      return this.buildCancelledOrderResponse(cancelled, manager);
+    });
   }
 
-  private async getOrderForCancellation(
-    actor: CancelActor,
-    orderId: number,
-    manager: EntityManager,
-  ): Promise<Order> {
+  private async lockOrderOrNotFound(orderId: number, manager: EntityManager): Promise<Order> {
     const order = await orderRepository.getOrderByIdForUpdate(orderId, manager);
 
     if (!order) {
       throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);
-    }
-
-    const owns =
-      actor.type === 'customer'
-        ? order.customerId === actor.customerId
-        : order.restaurantId === actor.restaurantId;
-
-    if (!owns) {
-      throw AppError.forbidden(ORDER_ERRORS.FORBIDDEN);
-    }
-
-    const allowed =
-      actor.type === 'customer'
-        ? order.status === OrderStatus.PENDING
-        : order.status === OrderStatus.PENDING || order.status === OrderStatus.CONFIRMED;
-
-    if (!allowed) {
-      throw AppError.conflict(ORDER_ERRORS.NOT_CANCELABLE);
     }
 
     return order;
@@ -114,7 +113,7 @@ export class OrderService {
 
   private async markOrderCanceled(
     order: Order,
-    actor: CancelActor,
+    cancelledBy: 'customer' | 'restaurant',
     reason: string | undefined,
     manager: EntityManager,
   ): Promise<Order> {
@@ -123,7 +122,7 @@ export class OrderService {
       {
         cancelledAt: new Date(),
         cancellationInfo: {
-          cancelledBy: actor.type,
+          cancelledBy,
           reason: reason ?? null,
         },
       },
@@ -131,7 +130,7 @@ export class OrderService {
     );
   }
 
-  private async recordCancellationSideEffects(
+  private async recordCancellationTrackingAndRefunds(
     orderId: number,
     manager: EntityManager,
   ): Promise<void> {
@@ -186,7 +185,7 @@ export class OrderService {
     restaurantId: number,
     query: ListRestaurantOrdersQuery,
   ): Promise<ListRestaurantOrdersResult> {
-    await restaurantService.getById(restaurantId);
+    await requireRestaurant(restaurantId);
 
     const { rows, total } = await orderRepository.findByRestaurantId({
       restaurantId,

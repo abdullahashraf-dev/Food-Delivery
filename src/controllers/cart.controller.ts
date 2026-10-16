@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import { Request, Response, RequestHandler } from 'express';
 import { HttpStatus } from '../enums';
 import { AppError, CART_ERRORS } from '../errors';
@@ -10,16 +9,14 @@ import { toCartResponse } from '../mappers';
 export class CartController {
   public addItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { body, headers } = req.validated!;
-    const guestToken = headers.guestToken ?? randomUUID();
 
-    const cart = await cartService.getOrCreateCart(guestToken);
-
-    const addedItem = await cartService.addItem(
-      cart.cartId,
+    const { guestToken, cart, item } = await cartService.addItem(
+      headers.guestToken,
       body.itemId,
       body.quantity,
     );
-    res.status(HttpStatus.OK).json(ok({ guestToken, cartId: cart.cartId, item: addedItem }));
+
+    res.status(HttpStatus.OK).json(ok({ guestToken, cartId: cart.cartId, item }));
   });
 
   public removeItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
