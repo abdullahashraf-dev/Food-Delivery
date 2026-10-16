@@ -1,5 +1,5 @@
 export { ADDRESS_ERRORS } from './address.messages';
-export { AUTH_ERRORS } from './auth.messages';
+export { AUTH_ERRORS, AUTH_MESSAGES } from './auth.messages';
 export { CART_ERRORS } from './cart.messages';
 export { CUSTOMER_ERRORS } from './customer.messages';
 export { ORDER_ERRORS } from './order.messages';

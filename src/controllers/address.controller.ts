@@ -7,7 +7,7 @@ import { ok } from '../shared';
 
 export class AddressController {
   public listAddresses: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const addresses = await customerService.listAddresses(req.customerId!);
+    const addresses = await customerService.getCustomerAddresses(req.customerId!);
 
     res.status(HttpStatus.OK).json(ok(toAddressList(addresses)));
   });

@@ -1,30 +1,42 @@
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Guest User
+    actor Client as Customer Client
     participant API as Cart Controller
-    participant Service as Cart Service
-    participant Store as Cart Store (Redis/DB)
+    participant Auth as requireCustomerAuth
+    participant Cart as Cart Service
+    participant Store as Cart Repository
 
-    Client->>API: PATCH /cart/items/item123 { quantity: 3 }<br/>[Header: x-guest-cart-token: "uuid"]
-    API->>Service: updateItemQuantity(guestToken, itemId, quantity)
-    Service->>Store: getCart(guestToken)
-    Store-->>Service: cartData
+    Client->>API: PATCH /cart/items/:itemId { quantity }<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
 
-    alt Item does not exist in cart
-        Service-->>API: 404 Not Found
-        API-->>Client: 404 Not Found ("Item not in cart")
-    else Quantity == 0
-        Service->>Service: Filter out item from cart.items
-        Service->>Store: setCart(guestToken, cartData, TTL=7days)
-        Store-->>Service: OK
-        Service-->>API: updatedCart
-        API-->>Client: 200 OK { cart: updatedCart }
-    else Quantity > 0
-        Service->>Service: Update item quantity in array
-        Service->>Store: setCart(guestToken, cartData, TTL=7days)
-        Store-->>Service: OK
-        Service-->>API: updatedCart
-        API-->>Client: 200 OK { cart: updatedCart }
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Cart: editItem(customerId, itemId, quantity)
+        Cart->>Store: getCartByCustomerIdWithItem(customerId, itemId)
+        Store-->>Cart: cart + line or missing
+
+        alt cart not found
+            Cart-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else item not in cart
+            Cart-->>API: 404 Item not in cart
+            API-->>Client: 404 Item not in cart
+        else quantity is 0
+            Cart->>Store: removeItem(cartItemId)
+            Cart->>Store: getCartItems(cartId)
+            Cart-->>API: cart + lines
+            API-->>Client: 200 OK { cart }
+        else quantity greater than 0
+            Cart->>Store: updateItemQuantity(cartItemId, quantity)
+            Cart->>Store: getCartItems(cartId)
+            Cart-->>API: cart + lines
+            API-->>Client: 200 OK { cart }
+        end
     end
 ```

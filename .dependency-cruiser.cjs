@@ -25,10 +25,11 @@ module.exports = {
     },
     {
       name: 'middlewares-no-data-access',
-      comment: 'Middleware validates or authenticates. It does not import repositories or the database.',
+      comment:
+        'Middleware authenticates through services. It does not import repositories, models, or the database.',
       severity: 'error',
       from: { path: '^src/middlewares' },
-      to: { path: '^src/(repositories|database|models|services)' },
+      to: { path: '^src/(repositories|database|models)' },
     },
     {
       name: 'mappers-no-data-access',

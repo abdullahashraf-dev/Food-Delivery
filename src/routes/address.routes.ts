@@ -1,17 +1,16 @@
 import { Router } from 'express';
 import { addressController } from '../controllers';
-import { registry } from '../docs/registry';
+import { CUSTOMER_BEARER_SECURITY, registry } from '../docs/registry';
 import {
   AddressIdParamsDto,
   AddressResponseDto,
   CreateAddressDto,
-  CustomerIdOpenApiHeaders,
   ErrorResponseDto,
   ListAddressesResponseDto,
   UpdateAddressDto,
   successResponse,
 } from '../dtos';
-import { requireCustomerHeader, validateRequest } from '../middlewares';
+import { requireCustomerAuth, validateRequest } from '../middlewares';
 
 const addressRoutes = Router();
 
@@ -21,10 +20,9 @@ registry.registerPath({
   tags: ['Addresses'],
   summary: 'List customer addresses',
   description:
-    'Returns active delivery addresses for the authenticated customer, default first. Requires the x-customer-id header.',
-  request: {
-    headers: CustomerIdOpenApiHeaders,
-  },
+    'Returns active delivery addresses for the authenticated customer, default first. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
+  request: {},
   responses: {
     200: {
       description: 'Active addresses',
@@ -41,7 +39,7 @@ registry.registerPath({
   },
 });
 
-addressRoutes.get('/', requireCustomerHeader, addressController.listAddresses);
+addressRoutes.get('/', requireCustomerAuth, addressController.listAddresses);
 
 registry.registerPath({
   method: 'post',
@@ -50,8 +48,8 @@ registry.registerPath({
   summary: 'Create a customer address',
   description:
     'Creates a delivery address. The first address is the default. Setting isDefault clears other defaults in one transaction.',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
-    headers: CustomerIdOpenApiHeaders,
     body: {
       required: true,
       content: { 'application/json': { schema: CreateAddressDto } },
@@ -79,7 +77,7 @@ registry.registerPath({
 
 addressRoutes.post(
   '/',
-  requireCustomerHeader,
+  requireCustomerAuth,
   validateRequest({ body: CreateAddressDto }),
   addressController.createAddress,
 );
@@ -91,8 +89,8 @@ registry.registerPath({
   summary: 'Update a customer address',
   description:
     'Updates only the fields sent in the body. At least one field is required. Clearing isDefault on the only default returns 409.',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
-    headers: CustomerIdOpenApiHeaders,
     params: AddressIdParamsDto,
     body: {
       required: true,
@@ -129,7 +127,7 @@ registry.registerPath({
 
 addressRoutes.patch(
   '/:addressId',
-  requireCustomerHeader,
+  requireCustomerAuth,
   validateRequest({ params: AddressIdParamsDto, body: UpdateAddressDto }),
   addressController.updateAddress,
 );
@@ -141,8 +139,8 @@ registry.registerPath({
   summary: 'Delete a customer address',
   description:
     'Soft-deletes the address. If it was the default, the newest remaining address becomes the default.',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
-    headers: CustomerIdOpenApiHeaders,
     params: AddressIdParamsDto,
   },
   responses: {
@@ -171,7 +169,7 @@ registry.registerPath({
 
 addressRoutes.delete(
   '/:addressId',
-  requireCustomerHeader,
+  requireCustomerAuth,
   validateRequest({ params: AddressIdParamsDto }),
   addressController.deleteAddress,
 );
@@ -183,8 +181,8 @@ registry.registerPath({
   summary: 'Set the default customer address',
   description:
     'Makes this the only default address. Setting the current default again returns 200 with no write.',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
-    headers: CustomerIdOpenApiHeaders,
     params: AddressIdParamsDto,
   },
   responses: {
@@ -213,7 +211,7 @@ registry.registerPath({
 
 addressRoutes.put(
   '/:addressId/default',
-  requireCustomerHeader,
+  requireCustomerAuth,
   validateRequest({ params: AddressIdParamsDto }),
   addressController.setDefaultAddress,
 );

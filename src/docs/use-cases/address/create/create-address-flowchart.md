@@ -1,6 +1,6 @@
 ```mermaid
 flowchart TD
-    Start(["POST /addresses"]) --> CheckAuth{Valid x-customer-id?}
+    Start(["POST /addresses"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> ValidateBody{Valid body?}
     ValidateBody -- No --> Res400[400 Bad Request]

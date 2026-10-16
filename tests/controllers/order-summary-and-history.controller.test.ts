@@ -57,10 +57,10 @@ describe('order summary and history controllers', () => {
     getSummary.mock.mockImplementation(async () => [line()]);
 
     const response = await invokeHandler(orderController.getSummary, {
-      validated: { headers: { guestToken: 'guest-token' } },
+      customerId: 4,
     });
 
-    assert.deepEqual(getSummary.mock.calls[0].arguments, ['guest-token']);
+    assert.deepEqual(getSummary.mock.calls[0].arguments, [4]);
     assert.deepEqual(response, {
       statusCode: 200,
       body: {
@@ -86,7 +86,7 @@ describe('order summary and history controllers', () => {
     await assert.rejects(
       () =>
         invokeHandler(orderController.getSummary, {
-          validated: { headers: { guestToken: 'missing' } },
+          customerId: 4,
         }),
       (caught: unknown) => {
         assert.equal(caught, error);

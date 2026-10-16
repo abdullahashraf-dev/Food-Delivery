@@ -1,6 +1,10 @@
 export { addressService, AddressService } from './address.service';
+export { customerAuthService, CustomerAuthService } from './customer-auth.service';
 export { cartService, CartService } from './cart.service';
 export { customerService, CustomerService } from './customer.service';
+export { otpService, OtpService } from './otp.service';
+export { refreshTokenService, RefreshTokenService } from './refresh-token.service';
+export { userService, UserService } from './user.service';
 export { healthService, HealthService } from './health.service';
 export { orderService, OrderService } from './order.service';
 export { paymentMethodService, PaymentMethodService } from './payment-method.service';

@@ -1,10 +1,10 @@
 # Use cases
 
-Guest cart, checkout, order, restaurant order history, payment method, and address flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Customer authentication, cart, checkout, order, restaurant order history, payment method, and address flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
-Guest carts are keyed by `x-guest-cart-token`. A missing token creates a new guest session on add-item. View cart and delete item require a valid token; a missing cart or item returns 404.
+Cart endpoints use a customer Bearer access token. The cart is loaded by `customerId`. Add-item creates the cart if it does not exist. A missing cart or item returns 404.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
@@ -18,33 +18,31 @@ Guest carts are keyed by `x-guest-cart-token`. A missing token creates a new gue
 
 ### Add item
 
-`POST /cart/items` — create or reuse a guest token, reject mixed-restaurant carts, then add or increment the item.
+`POST /cart/items` — get or create the customer cart, reject mixed-restaurant carts, then add or increment the item.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    Start([POST /cart/items]) --> CheckToken{Header 'x-guest-cart-token' present?}
-    CheckToken -- No --> GenerateUUID[Generate new guestToken UUID]
-    CheckToken -- Yes --> ExtractUUID[Extract existing guestToken]
-    
-    GenerateUUID --> ValidateInput{Valid itemId, qty > 0, restaurantId?}
-    ExtractUUID --> ValidateInput
+    Start([POST /cart/items]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> ValidateInput{Valid itemId?}
 
     ValidateInput -- Invalid --> Res400[Return 400 Bad Request]
-    ValidateInput -- Valid --> LoadCart[(Fetch Cart by guestToken)]
+    ValidateInput -- Valid --> LoadCart[(Get or create cart by customerId)]
 
     LoadCart --> CheckRestMatch{Cart has items from different restaurant?}
-    CheckRestMatch -- Yes --> Res409[Return 409 Conflict: Clear cart first]
-    CheckRestMatch -- No --> CheckItemInCart{Item already exists in Cart?}
+    CheckRestMatch -- Yes --> ResError[Throw restaurant conflict]
+    CheckRestMatch -- No --> CheckItemInCart{Item already in cart?}
 
-    CheckItemInCart -- Yes --> IncrQty[Increment item.quantity by qty]
-    CheckItemInCart -- No --> PushItem[Append new item object to cart.items]
+    CheckItemInCart -- Yes --> IncrQty[Increment item quantity]
+    CheckItemInCart -- No --> PushItem[Insert new cart line]
 
-    IncrQty --> PersistCart[(Save Cart & Refresh TTL)]
-    PushItem --> PersistCart
-
-    PersistCart --> Res200([Return 200 OK + Updated Cart + guestToken])
+    IncrQty --> BuildResponse[Load lines + compute subtotal]
+    PushItem --> BuildResponse
+    BuildResponse --> Res200([Return 200 OK + Updated Cart])
 ```
 
 #### Sequence
@@ -52,30 +50,36 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Guest User
+    actor Client as Customer Client
     participant API as Cart Controller
-    participant Service as Cart Service
-    participant Store as Cart Store (Redis/DB)
+    participant Auth as requireCustomerAuth
+    participant Cart as Cart Service
+    participant Store as Cart Repository
 
-    Client->>API: POST /cart/items { itemId, name, price, quantity, restaurantId }<br/>[Header: x-guest-cart-token: optional]
-    API->>Service: addItem(guestToken, payload)
-    
-    alt guestToken is missing
-        Service->>Service: Generate new UUID (guestToken)
-    end
+    Client->>API: POST /cart/items { itemId }<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
 
-    Service->>Store: getCart(guestToken)
-    Store-->>Service: existingCart (or empty cart)
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Cart: addItem(customerId, itemId)
+        Cart->>Store: findByCustomerId(customerId)
+        Store-->>Cart: cart or null
 
-    alt Cart has items from a different restaurant
-        Service-->>API: 409 Conflict
-        API-->>Client: 409 Conflict ("Cart contains items from another restaurant")
-    else Valid (Same or First Restaurant)
-        Service->>Service: Add item OR increment existing item quantity
-        Service->>Store: setCart(guestToken, cartData, TTL=7days)
-        Store-->>Service: OK
-        Service-->>API: updatedCart
-        API-->>Client: 200 OK { guestToken, cart: updatedCart }
+        alt no cart
+            Cart->>Store: insertCustomerCart(customerId)
+            Store-->>Cart: cart
+        end
+
+        Cart->>Store: add or increment line
+        Cart->>Store: getCartItems(cartId)
+        Store-->>Cart: lines
+        Cart-->>API: cart + lines
+        API-->>Client: 200 OK { cart }
     end
 ```
 
@@ -83,15 +87,17 @@ sequenceDiagram
 
 ### View cart
 
-`GET /cart` — return the guest cart; **400** if the token is missing or invalid, **404** if no cart exists for that token.
+`GET /cart` — return the authenticated customer cart. **401** if unauthenticated, **403** if the account is inactive, **404** if no cart exists.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    Start([GET /cart]) --> ValidateToken{Valid x-guest-cart-token?}
-    ValidateToken -- No --> Res400[Return 400 Bad Request]
-    ValidateToken -- Yes --> LoadCart[(Fetch cart by guestToken)]
+    Start([GET /cart]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> LoadCart[(Fetch cart by customerId)]
 
     LoadCart --> CartFound{Cart exists?}
     CartFound -- No --> Res404[Return 404 Cart not found]
@@ -104,28 +110,33 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Guest User
+    actor Client as Customer Client
     participant API as Cart Controller
-    participant Service as Cart Service
+    participant Auth as requireCustomerAuth
+    participant Cart as Cart Service
     participant Store as Cart Repository
 
-    Client->>API: GET /cart<br/>[Header: x-guest-cart-token]
-    API->>API: validateRequest guestToken middleware
+    Client->>API: GET /cart<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
 
-    alt guestToken missing or invalid
-        API-->>Client: 400 Bad Request
-    else guestToken valid
-        API->>Service: viewCart(guestToken)
-        Service->>Store: findByGuestToken(guestToken)
-        Store-->>Service: cart or null
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Cart: viewCart(customerId)
+        Cart->>Store: findByCustomerId(customerId)
+        Store-->>Cart: cart or null
 
         alt cart is null
-            Service-->>API: 404 Cart not found
+            Cart-->>API: 404 Cart not found
             API-->>Client: 404 Cart not found
         else cart exists
-            Service->>Store: findCartItems(cartId)
-            Store-->>Service: lines
-            Service-->>API: cart + lines
+            Cart->>Store: getCartItems(cartId)
+            Store-->>Cart: lines
+            Cart-->>API: cart + lines
             API-->>Client: 200 OK { cart }
         end
     end
@@ -141,21 +152,27 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["PATCH /cart/items/:itemId"]) --> ValidateInput{Valid quantity >= 0?}
-    ValidateInput -- Invalid --> Res400[Return 400 Bad Request]
-    ValidateInput -- Valid --> LoadCart[(Fetch Cart by guestToken)]
+    Start(["PATCH /cart/items/:itemId"]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> ValidateInput{Valid quantity >= 0?}
 
-    LoadCart --> CheckItem{Item exists in cart.items?}
-    CheckItem -- No --> Res404[Return 404 Item Not Found]
+    ValidateInput -- Invalid --> Res400[Return 400 Bad Request]
+    ValidateInput -- Valid --> LoadCart[(Fetch cart line by customerId + itemId)]
+
+    LoadCart --> CartFound{Cart exists?}
+    CartFound -- No --> Res404Cart[Return 404 Cart not found]
+    CartFound -- Yes --> CheckItem{Item in this cart?}
+    CheckItem -- No --> Res404[Return 404 Item not in cart]
     CheckItem -- Yes --> CheckZero{quantity == 0?}
 
-    CheckZero -- Yes --> FilterOut[Remove item from cart.items array]
-    CheckZero -- No --> UpdateQty[Set item.quantity = new quantity]
+    CheckZero -- Yes --> FilterOut[Remove cart line]
+    CheckZero -- No --> UpdateQty[Set line quantity]
 
-    FilterOut --> PersistCart[(Save Cart & Refresh TTL)]
-    UpdateQty --> PersistCart
-
-    PersistCart --> Res200([Return 200 OK + Updated Cart])
+    FilterOut --> BuildResponse[Load lines + compute subtotal]
+    UpdateQty --> BuildResponse
+    BuildResponse --> Res200([Return 200 OK + Updated Cart])
 ```
 
 #### Sequence
@@ -163,31 +180,43 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Guest User
+    actor Client as Customer Client
     participant API as Cart Controller
-    participant Service as Cart Service
-    participant Store as Cart Store (Redis/DB)
+    participant Auth as requireCustomerAuth
+    participant Cart as Cart Service
+    participant Store as Cart Repository
 
-    Client->>API: PATCH /cart/items/item123 { quantity: 3 }<br/>[Header: x-guest-cart-token: "uuid"]
-    API->>Service: updateItemQuantity(guestToken, itemId, quantity)
-    Service->>Store: getCart(guestToken)
-    Store-->>Service: cartData
+    Client->>API: PATCH /cart/items/:itemId { quantity }<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
 
-    alt Item does not exist in cart
-        Service-->>API: 404 Not Found
-        API-->>Client: 404 Not Found ("Item not in cart")
-    else Quantity == 0
-        Service->>Service: Filter out item from cart.items
-        Service->>Store: setCart(guestToken, cartData, TTL=7days)
-        Store-->>Service: OK
-        Service-->>API: updatedCart
-        API-->>Client: 200 OK { cart: updatedCart }
-    else Quantity > 0
-        Service->>Service: Update item quantity in array
-        Service->>Store: setCart(guestToken, cartData, TTL=7days)
-        Store-->>Service: OK
-        Service-->>API: updatedCart
-        API-->>Client: 200 OK { cart: updatedCart }
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Cart: editItem(customerId, itemId, quantity)
+        Cart->>Store: getCartByCustomerIdWithItem(customerId, itemId)
+        Store-->>Cart: cart + line or missing
+
+        alt cart not found
+            Cart-->>API: 404 Cart not found
+            API-->>Client: 404 Cart not found
+        else item not in cart
+            Cart-->>API: 404 Item not in cart
+            API-->>Client: 404 Item not in cart
+        else quantity is 0
+            Cart->>Store: removeItem(cartItemId)
+            Cart->>Store: getCartItems(cartId)
+            Cart-->>API: cart + lines
+            API-->>Client: 200 OK { cart }
+        else quantity greater than 0
+            Cart->>Store: updateItemQuantity(cartItemId, quantity)
+            Cart->>Store: getCartItems(cartId)
+            Cart-->>API: cart + lines
+            API-->>Client: 200 OK { cart }
+        end
     end
 ```
 
@@ -201,16 +230,21 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["DELETE /cart/items/:itemId"]) --> ValidateInput{Valid guestToken + itemId?}
-    ValidateInput -- No --> Res400[Return 400 Bad Request]
-    ValidateInput -- Yes --> LoadCartItem[(One query: cart by token + line by itemId)]
+    Start(["DELETE /cart/items/:itemId"]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> ValidateInput{Valid itemId?}
 
-    LoadCartItem --> CartFound{Cart exists for this token?}
+    ValidateInput -- No --> Res400[Return 400 Bad Request]
+    ValidateInput -- Yes --> LoadCartItem[(Fetch cart line by customerId + itemId)]
+
+    LoadCartItem --> CartFound{Cart exists?}
     CartFound -- No --> Res404Cart[Return 404 Cart not found]
     CartFound -- Yes --> ItemFound{Item in this cart?}
     ItemFound -- No --> Res404Item[Return 404 Item not in cart]
-    ItemFound -- Yes --> RemoveLine[removeLine]
-    RemoveLine --> BuildResponse[buildCartResponse]
+    ItemFound -- Yes --> RemoveLine[Remove cart line]
+    RemoveLine --> BuildResponse[Load lines + compute subtotal]
     BuildResponse --> Res200([Return 200 OK + Updated Cart])
 ```
 
@@ -219,33 +253,36 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Guest User
+    actor Client as Customer Client
     participant API as Cart Controller
-    participant Service as Cart Service
+    participant Auth as requireCustomerAuth
+    participant Cart as Cart Service
     participant Store as Cart Repository
 
-    Client->>API: DELETE /cart/items/:itemId<br/>[Header: x-guest-cart-token]
-    API->>API: validateRequest params.itemId + headers.guestToken
+    Client->>API: DELETE /cart/items/:itemId<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
 
-    alt invalid itemId or guestToken
-        API-->>Client: 400 Bad Request
-    else valid input
-        API->>Service: removeItem(guestToken, itemId)
-        Service->>Store: getCart + getCartItem in one query
-        Store-->>Service: cart + cartItem or missing
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Cart: removeItem(customerId, itemId)
+        Cart->>Store: getCartByCustomerIdWithItem(customerId, itemId)
+        Store-->>Cart: cart + line or missing
 
         alt cart not found
-            Service-->>API: 404 Cart not found
+            Cart-->>API: 404 Cart not found
             API-->>Client: 404 Cart not found
         else item not in cart
-            Service-->>API: 404 Item not in cart
+            Cart-->>API: 404 Item not in cart
             API-->>Client: 404 Item not in cart
         else item exists
-            Service->>Store: removeLine
-            Store-->>Service: OK
-            Service->>Store: findCartItems
-            Store-->>Service: lines
-            Service-->>API: cart + lines
+            Cart->>Store: removeItem(cartItemId)
+            Cart->>Store: getCartItems(cartId)
+            Cart-->>API: cart + lines
             API-->>Client: 200 OK { cart }
         end
     end
@@ -255,16 +292,22 @@ sequenceDiagram
 
 ### Clear cart
 
-`DELETE /cart` — empty items and drop the restaurant lock, keeping the guest token.
+`DELETE /cart` — remove all lines from the authenticated customer cart.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    Start([DELETE /cart]) --> LoadCart[(Fetch Cart by guestToken)]
-    LoadCart --> ResetState["Set cart.items = empty array & cart.restaurantId = null"]
-    ResetState --> PersistCart[(Save Cart & Refresh TTL)]
-    PersistCart --> Res200([Return 200 OK: Cart Cleared])
+    Start([DELETE /cart]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> LoadCart[(Fetch cart by customerId)]
+
+    LoadCart --> CartFound{Cart exists?}
+    CartFound -- No --> Res200Empty([Return 200 OK empty cart])
+    CartFound -- Yes --> ClearLines[Delete cart lines]
+    ClearLines --> Res200([Return 200 OK: Cart Cleared])
 ```
 
 #### Sequence
@@ -272,30 +315,392 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Guest User
+    actor Client as Customer Client
     participant API as Cart Controller
-    participant Service as Cart Service
-    participant Store as Cart Store (Redis/DB)
+    participant Auth as requireCustomerAuth
+    participant Cart as Cart Service
+    participant Store as Cart Repository
 
-    Client->>API: DELETE /cart<br/>[Header: x-guest-cart-token: "uuid"]
-    API->>Service: clearCart(guestToken)
-    Service->>Store: getCart(guestToken)
-    Store-->>Service: cartData
+    Client->>API: DELETE /cart<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
 
-    Service->>Service: Reset cartData.items = [] and cartData.restaurantId = null
-    Service->>Store: setCart(guestToken, cartData, TTL=7days)
-    Store-->>Service: OK
-    Service-->>API: { items: [], subtotal: 0 }
-    API-->>Client: 200 OK { message: "Cart cleared successfully", cart: { items: [], subtotal: 0 } }
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Cart: clearCart(customerId)
+        Cart->>Store: findByCustomerId(customerId)
+        Store-->>Cart: cart or null
+
+        alt cart exists
+            Cart->>Store: clearCart(cartId)
+        end
+
+        Cart-->>API: empty cart
+        API-->>Client: 200 OK { message: "Cart cleared successfully", cart: { items: [], subtotal: 0 } }
+    end
+```
+
+---
+
+## Auth
+
+Customers register with phone and password, verify the phone with an OTP, then login. Protected customer routes use `Authorization: Bearer` with an access token. Refresh rotates the stored refresh token. SMS sending is not implemented yet; the OTP is logged in development.
+
+An unverified phone cannot login or call protected routes (**403**). A deactivated customer cannot login, refresh, or call protected routes (**403**). Invalid credentials are **401**.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [Register](#register) | `POST /customers/register` | [flowchart](./customer-authentication/customer-register/customer-register-flowchart.md) | [sequence](./customer-authentication/customer-register/customer-register-sequence-diagram.md) |
+| [Verify phone](#verify-phone) | `POST /customers/verify-phone` | [flowchart](./customer-authentication/customer-verify/customer-verify-flowchart.md) | [sequence](./customer-authentication/customer-verify/customer-verify-sequence-diagram.md) |
+| [Resend OTP](#resend-otp) | `POST /customers/resend-otp` | [flowchart](./customer-authentication/customer-resend-otp/customer-resend-otp-flowchart.md) | [sequence](./customer-authentication/customer-resend-otp/customer-resend-otp-sequence-diagram.md) |
+| [Login](#login) | `POST /customers/login` | [flowchart](./customer-authentication/customer-login/customer-login-flowchart.md) | [sequence](./customer-authentication/customer-login/customer-login-sequence-diagram.md) |
+| [Refresh](#refresh) | `POST /customers/refresh` | [flowchart](./customer-authentication/customer-refresh/customer-refresh-flowchart.md) | [sequence](./customer-authentication/customer-refresh/customer-refresh-sequence-diagram.md) |
+
+---
+
+### Register
+
+`POST /customers/register` — create an unverified customer (`user.phone_verified = false`) and store a hashed OTP. Email is optional. Phone or email already registered is **409**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/register]) --> CheckInput{Valid fullName, phoneNumber, password, email?}
+    CheckInput -- No --> Res400[Return 400 Bad Request]
+    CheckInput -- Yes --> CheckAvailable[(Check phone and email are available)]
+
+    CheckAvailable --> PhoneTaken{Phone already registered?}
+    PhoneTaken -- Yes --> Res409Phone[Return 409 Conflict: Phone number already registered]
+    PhoneTaken -- No --> EmailTaken{Email already registered?}
+    EmailTaken -- Yes --> Res409Email[Return 409 Conflict: Email already registered]
+
+    EmailTaken -- No --> Tx[(Create user, customer, and OTP in one transaction)]
+    Tx --> QueueSms[Queue OTP SMS TODO: log code in development]
+    QueueSms --> Res201([Return 201 Created + customerId])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant API as Auth Controller
+    participant Auth as Customer Auth Service
+    participant Users as User Service
+    participant DB as Database
+
+    Customer->>App: Enters name, phone, password, optional email
+    App->>API: POST /customers/register
+    API->>Auth: registerCustomer(input)
+    Auth->>Users: checkPhoneAndEmailAreAvailable(phone, email)
+
+    alt Phone already registered
+        Users-->>Auth: 409 Phone already registered
+        Auth-->>API: 409 Conflict
+        API-->>App: 409 Conflict
+    else Email already registered
+        Users-->>Auth: 409 Email already registered
+        Auth-->>API: 409 Conflict
+        API-->>App: 409 Conflict
+    else Phone and email available
+        Auth->>DB: BEGIN TRANSACTION
+        Auth->>Users: createUserWithTypeCustomer(input)
+        Auth->>DB: insert customer + OTP
+        Auth->>DB: COMMIT
+        Auth->>Auth: Queue OTP SMS (TODO; log in development)
+        Auth-->>API: { customerId }
+        API-->>App: 201 Created
+        App-->>Customer: Show Verify Phone screen
+    end
+```
+
+---
+
+### Verify phone
+
+`POST /customers/verify-phone` — check the latest unused OTP, set `user.phone_verified = true`, and return an access + refresh session. Already verified is **409**. Too many attempts is **429**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/verify-phone]) --> CheckInput{Valid customerId and OTP?}
+    CheckInput -- No --> Res400[Return 400 Bad Request]
+    CheckInput -- Yes --> LoadCustomer[(Load customer by customerId)]
+
+    LoadCustomer --> CustomerExists{Customer exists?}
+    CustomerExists -- No --> Res404[Return 404 Not Found]
+    CustomerExists -- Yes --> AlreadyVerified{Phone already verified?}
+    AlreadyVerified -- Yes --> Res409[Return 409 Conflict]
+
+    AlreadyVerified -- No --> LoadOTP[(Fetch latest unused OTP)]
+    LoadOTP --> CheckOTPExists{OTP exists and not expired?}
+    CheckOTPExists -- No --> Res400Expired[Return 400 Bad Request: Request a new code]
+
+    CheckOTPExists -- Yes --> CheckAttempts{Attempts remaining?}
+    CheckAttempts -- No --> InvalidateOTP[(Mark OTP used)]
+    InvalidateOTP --> Res429[Return 429 Too Many Requests]
+
+    CheckAttempts -- Yes --> CheckCodeMatch{Code matches?}
+    CheckCodeMatch -- No --> IncreaseAttempts[(Increase failed attempts)]
+    IncreaseAttempts --> Res400Wrong[Return 400 Bad Request: Incorrect verification code]
+
+    CheckCodeMatch -- Yes --> MarkUsed[(Mark OTP used)]
+    MarkUsed --> MarkVerified[(Set user.phoneVerified true)]
+    MarkVerified --> CreateCart[(Create customer cart)]
+    CreateCart --> IssueSession[(Sign access + refresh tokens)]
+    IssueSession --> Res200([Return 200 OK + session])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant API as Auth Controller
+    participant Auth as Customer Auth Service
+    participant OTP as OTP Service
+    participant Users as User Service
+    participant Cart as Cart Service
+
+    Customer->>App: Enters verification code
+    App->>API: POST /customers/verify-phone { customerId, otp }
+    API->>Auth: verifyPhone(input)
+    Auth->>Auth: Load customer by customerId
+
+    alt Customer not found
+        Auth-->>API: 404 Not Found
+        API-->>App: 404 Not Found
+    else Phone already verified
+        Auth-->>API: 409 Conflict
+        API-->>App: 409 Conflict
+    else Unverified customer
+        Auth->>OTP: verifyOtp(userId, otp)
+
+        alt Missing or expired code
+            OTP-->>Auth: 400 Request a new code
+            Auth-->>API: 400 Bad Request
+        else Too many attempts
+            OTP-->>Auth: 429 Request a new code
+            Auth-->>API: 429 Too Many Requests
+        else Incorrect code
+            OTP-->>Auth: 400 Incorrect verification code
+            Auth-->>API: 400 Bad Request
+        else Correct code
+            Auth->>Users: markPhoneVerified(userId)
+            Auth->>Cart: createCartForCustomer(customerId)
+            Auth->>Auth: Issue access and refresh tokens
+            Auth-->>API: session
+            API-->>App: 200 OK { accessToken, refreshToken, customerId }
+            App-->>Customer: Show customer home screen
+        end
+    end
+```
+
+---
+
+### Resend OTP
+
+`POST /customers/resend-otp` — invalidate unused codes and store a new OTP for an unverified customer. Already verified is **409**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/resend-otp]) --> CheckInput{Valid customerId?}
+    CheckInput -- No --> Res400[Return 400 Bad Request]
+    CheckInput -- Yes --> LoadCustomer[(Load customer by customerId)]
+
+    LoadCustomer --> CustomerExists{Customer exists?}
+    CustomerExists -- No --> Res404[Return 404 Not Found]
+    CustomerExists -- Yes --> AlreadyVerified{Phone already verified?}
+    AlreadyVerified -- Yes --> Res409[Return 409 Conflict]
+
+    AlreadyVerified -- No --> CreateOtp[(Invalidate unused OTP and store a new code)]
+    CreateOtp --> QueueSms[Queue OTP SMS TODO: log code in development]
+    QueueSms --> Res200([Return 200 OK + customerId])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant API as Auth Controller
+    participant Auth as Customer Auth Service
+    participant OTP as OTP Service
+
+    Customer->>App: Taps Resend code
+    App->>API: POST /customers/resend-otp { customerId }
+    API->>Auth: resendOtp(input)
+    Auth->>Auth: Load customer by customerId
+
+    alt Customer not found
+        Auth-->>API: 404 Not Found
+        API-->>App: 404 Not Found
+    else Phone already verified
+        Auth-->>API: 409 Conflict
+        API-->>App: 409 Conflict
+    else Unverified customer
+        Auth->>OTP: createOtp(userId)
+        Auth->>Auth: Queue OTP SMS (TODO; log in development)
+        Auth-->>API: { customerId }
+        API-->>App: 200 OK
+        App-->>Customer: Show new code sent
+    end
+```
+
+---
+
+### Login
+
+`POST /customers/login` — authenticate with phone and password. Wrong phone or password is **401**. Unverified or deactivated is **403**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/login]) --> CheckInput{Valid phoneNumber and password?}
+    CheckInput -- No --> Res400[Return 400 Bad Request]
+    CheckInput -- Yes --> LoadUser[(Load user by phone)]
+
+    LoadUser --> UserExists{User exists and password matches?}
+    UserExists -- No --> Res401[Return 401 Unauthorized: Invalid credentials]
+
+    UserExists -- Yes --> IsCustomer{User is an active customer type?}
+    IsCustomer -- No --> Res401
+
+    IsCustomer -- Yes --> PhoneVerified{Phone verified?}
+    PhoneVerified -- No --> Res403Unverified[Return 403 Forbidden: Phone not verified]
+
+    PhoneVerified -- Yes --> IsActive{Customer is active?}
+    IsActive -- No --> Res403Deactivated[Return 403 Forbidden: Account deactivated]
+
+    IsActive -- Yes --> IssueSession[(Sign access + refresh tokens)]
+    IssueSession --> Res200([Return 200 OK + session])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant API as Auth Controller
+    participant Auth as Customer Auth Service
+    participant Users as User Service
+
+    Customer->>App: Enters phone and password
+    App->>API: POST /customers/login { phoneNumber, password }
+    API->>Auth: login(input)
+    Auth->>Users: getUserByPhone(phoneNumber)
+
+    alt User missing or password mismatch
+        Auth-->>API: 401 Unauthorized
+        API-->>App: 401 Unauthorized
+    else Not a customer
+        Auth-->>API: 401 Unauthorized
+        API-->>App: 401 Unauthorized
+    else Phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>App: 403 Forbidden
+    else Account deactivated
+        Auth-->>API: 403 Forbidden
+        API-->>App: 403 Forbidden
+    else Active verified customer
+        Auth->>Auth: Issue access and refresh tokens
+        Auth-->>API: session
+        API-->>App: 200 OK { accessToken, refreshToken, customerId }
+        App-->>Customer: Show customer home screen
+    end
+```
+
+---
+
+### Refresh
+
+`POST /customers/refresh` — revoke the current refresh token and issue a new access + refresh pair. An invalid or already-used refresh token is **401**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/refresh]) --> CheckInput{Valid refreshToken?}
+    CheckInput -- No --> Res400[Return 400 Bad Request]
+    CheckInput -- Yes --> VerifyJwt{Refresh JWT valid?}
+    VerifyJwt -- No --> Res401[Return 401 Unauthorized]
+
+    VerifyJwt -- Yes --> Consume[(Revoke stored refresh token hash)]
+    Consume --> TokenFound{Token exists and not expired?}
+    TokenFound -- No --> Res401
+
+    TokenFound -- Yes --> LoadCustomer[(Load active verified customer by userId)]
+    LoadCustomer --> CustomerOk{Customer active and phone verified?}
+    CustomerOk -- No --> Res403[Return 403 Forbidden]
+
+    CustomerOk -- Yes --> IssueSession[(Sign new access + refresh tokens)]
+    IssueSession --> Res200([Return 200 OK + session])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant API as Auth Controller
+    participant Auth as Customer Auth Service
+    participant Refresh as Refresh Token Service
+    participant Customers as Customer Service
+
+    App->>API: POST /customers/refresh { refreshToken }
+    API->>Auth: createrefreshToken(input)
+    Auth->>Auth: Verify refresh JWT
+
+    alt Invalid or expired JWT
+        Auth-->>API: 401 Unauthorized
+        API-->>App: 401 Unauthorized
+    else Valid JWT
+        Auth->>Refresh: consumeRefreshToken(refreshToken)
+
+        alt Hash missing or already revoked
+            Refresh-->>Auth: 401 Unauthorized
+            Auth-->>API: 401 Unauthorized
+        else Token consumed
+            Auth->>Customers: getActiveCustomer({ userId })
+
+            alt Missing, deactivated, or unverified
+                Customers-->>Auth: 401 or 403
+                Auth-->>API: error
+            else Active verified customer
+                Auth->>Auth: Issue new access and refresh tokens
+                Auth-->>API: session
+                API-->>App: 200 OK { accessToken, refreshToken, customerId }
+            end
+        end
+    end
 ```
 
 ---
 
 ## Order
 
-Guest checkout uses `x-guest-cart-token` for the order summary quote. Place order, order details, and customer order history use `x-customer-id`. Place order loads the cart by `customerId`, not `x-guest-cart-token`. Order details returns one order that belongs to that customer. Customer order history returns a paginated list of past orders for that customer.
+Order summary, place order, order details, and customer order history use a customer Bearer access token. The cart is loaded by `customerId`. Order details returns one order that belongs to that customer. Customer order history returns a paginated list of past orders for that customer.
 
-Order summary is a read-only checkout quote from the guest cart. It does not create an `order` row. A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
+Order summary is a read-only checkout quote from the customer cart. It does not create an `order` row. An unauthenticated request is **401**, a missing cart is **404**, and an empty cart is **422**.
 
 Restaurant order history lists persisted orders for one restaurant. An unknown restaurant is **404**. An empty history is **200** with `orders: []`.
 
@@ -313,15 +718,17 @@ Customer order history lists persisted orders for the authenticated customer. An
 
 ### Order summary
 
-`GET /orders/summary` — quote the guest cart with subtotal, service fees, and total. **Does not persist an order.** A missing token is **400**, a missing cart is **404**, and an empty cart is **422**.
+`GET /orders/summary` — quote the authenticated customer cart with subtotal, service fees, and total. **Does not persist an order.** An unauthenticated request is **401**, a missing cart is **404**, and an empty cart is **422**.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    Start([GET /orders/summary]) --> ValidateToken{Valid x-guest-cart-token?}
-    ValidateToken -- No --> Res400[Return 400 Bad Request]
-    ValidateToken -- Yes --> LoadCart[(Fetch cart by guestToken)]
+    Start([GET /orders/summary]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> LoadCart[(Fetch cart by customerId)]
 
     LoadCart --> CartFound{Cart exists?}
     CartFound -- No --> Res404[Return 404 Cart not found]
@@ -336,29 +743,34 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Guest User
+    actor Client as Customer Client
     participant API as Order Controller
+    participant Auth as requireCustomerAuth
     participant Orders as Order Service
     participant Cart as Cart Service
     participant Store as Cart Repository
 
-    Client->>API: GET /orders/summary<br/>[Header: x-guest-cart-token]
-    API->>API: validateRequest guestToken middleware
+    Client->>API: GET /orders/summary<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
 
-    alt guestToken missing or invalid
-        API-->>Client: 400 Bad Request
-    else guestToken valid
-        API->>Orders: getSummary(guestToken)
-        Orders->>Cart: viewCart(guestToken)
-        Cart->>Store: findByGuestToken(guestToken)
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Orders: getSummary(customerId)
+        Orders->>Cart: viewCart(customerId)
+        Cart->>Store: findByCustomerId(customerId)
         Store-->>Cart: cart or null
 
         alt cart is null
-            Cart-->>Orders: 404 Cart not found
+            Cart-->>Orders: null
             Orders-->>API: 404 Cart not found
             API-->>Client: 404 Cart not found
         else cart exists
-            Cart->>Store: findCartItems(cartId)
+            Cart->>Store: getCartItems(cartId)
             Store-->>Cart: lines
             Cart-->>Orders: cart + lines
 
@@ -366,7 +778,7 @@ sequenceDiagram
                 Orders-->>API: 422 Cart is empty
                 API-->>Client: 422 Cart is empty
             else cart has items
-                Orders-->>API: cart + lines
+                Orders-->>API: lines
                 API-->>Client: 200 OK { restaurantId, items, subtotal, serviceFees, totalAmount }
             end
         end
@@ -383,7 +795,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A[Customer submits order POST /orders] --> B{Valid x-customer-id header?}
+    A[Customer submits order POST /orders] --> B{Valid Bearer access token?}
 
     B -- No --> C[Return 401 Unauthorized]
     B -- Yes --> D{Valid request body?}
@@ -441,11 +853,11 @@ sequenceDiagram
     participant Pay as Payment Method Service
     participant DB as Database
 
-    Customer->>API: POST /orders { addressId, paymentMethodId }<br/>[Header: x-customer-id]
+    Customer->>API: POST /orders { addressId, paymentMethodId }<br/>[Header: Authorization: Bearer]
 
-    API->>API: Validate x-customer-id & request body
+    API->>API: Validate Bearer token & request body
 
-    alt Missing/invalid customer header
+    alt Missing/invalid access token
         API-->>Customer: 401 Unauthorized
     else Invalid request payload
         API-->>Customer: 400 Bad Request
@@ -623,26 +1035,26 @@ sequenceDiagram
 
 ### Customer order history
 
-`GET /customers/orders` — authenticate the customer via `x-customer-id`, validate query parameters (`status`, `page`, `limit`), fetch paginated orders newest first, and return paginated order history with item counts. An unauthenticated customer is **401**. An empty history is **200** with `orders: []`.
+`GET /customers/orders` — authenticate the customer via a Bearer access token, validate query parameters (`status`, `page`, `limit`), fetch paginated orders newest first, and return paginated order history with item counts. An unauthenticated customer is **401**. An empty history is **200** with `orders: []`.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    Start(["GET /customers/orders?status&page&limit"]) --> CheckAuth{Valid x-customer-id header?}
+    Start(["GET /customers/orders?status&page&limit"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
-    CheckAuth -- Yes --> ValidateQuery{Valid query params: status, page, limit?}
+    CheckAuth -- Yes --> LoadCustomer[(Load active verified customer by userId)]
+
+    LoadCustomer --> CustomerOk{Customer active and phone verified?}
+    CustomerOk -- No --> Res403[403 Forbidden]
+    CustomerOk -- Yes --> ValidateQuery{Valid query params: status, page, limit?}
 
     ValidateQuery -- No --> Res400[400 Bad Request]
-    ValidateQuery -- Yes --> LoadCustomer[(Load customer by customerId)]
-
-    LoadCustomer --> CustomerExists{Customer exists?}
-    CustomerExists -- No --> Res401Customer[401 Unauthorized: Customer not found]
-    CustomerExists -- Yes --> LoadOrders[(Query orders by customerId newest first with pagination)]
+    ValidateQuery -- Yes --> LoadOrders[(Query orders by customerId newest first with pagination)]
 
     LoadOrders --> OrdersFound{Has orders?}
-    OrdersFound -- No --> Res200Empty(["200 OK with empty orders list [] & total: 0"])
-    OrdersFound -- Yes --> MapHistory[Map orders with item counts & snapshots]
+    OrdersFound -- No --> Res200Empty(["200 OK with empty orders list [] and total 0"])
+    OrdersFound -- Yes --> MapHistory[Map orders with item counts and snapshots]
     MapHistory --> Res200(["200 OK with paginated order history"])
 ```
 
@@ -653,35 +1065,33 @@ sequenceDiagram
     autonumber
     actor Client as Customer Client
     participant API as Customer Controller
+    participant Auth as requireCustomerAuth
     participant Customers as Customer Service
     participant Orders as Order Service
     participant Store as Order Repository
 
-    Client->>API: GET /customers/orders?status&page&limit<br/>[Header: x-customer-id]
-    API->>API: requireCustomerHeader middleware
+    Client->>API: GET /customers/orders?status&page&limit<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
 
-    alt x-customer-id header missing or invalid
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
         API-->>Client: 401 Unauthorized
-    else valid customer header
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
         API->>API: validateRequest query (status, page, limit)
 
         alt invalid query params
             API-->>Client: 400 Bad Request
         else valid query
-            API->>Customers: listOrders(customerId, query)
-            Customers->>Customers: getCustomerById(customerId)
-
-            alt customer not found
-                Customers-->>API: 401 Unauthorized
-                API-->>Client: 401 Unauthorized
-            else customer exists
-                Customers->>Orders: listForCustomer(customerId, query)
-                Orders->>Store: findByCustomerId(customerId, status, skip, take)
-                Store-->>Orders: { rows, total }
-                Orders-->>Customers: { customerId, orders, page, limit, total }
-                Customers-->>API: paginated history
-                API-->>Client: 200 OK { customerId, orders, page, limit, total }
-            end
+            API->>Customers: getCustomerOrders(customerId, query)
+            Customers->>Orders: getCustomerOrders(customerId, query)
+            Orders->>Store: findByCustomerId(customerId, status, skip, take)
+            Store-->>Orders: { rows, total }
+            Orders-->>Customers: { customerId, orders, page, limit, total }
+            Customers-->>API: paginated history
+            API-->>Client: 200 OK { customerId, orders, page, limit, total }
         end
     end
 ```
@@ -701,13 +1111,13 @@ The customer opens Payment Settings, views available payment methods, then sets 
 
 ### List payment methods for customer
 
-`GET /payment-methods` — the customer opens Payment Settings and the app requests available payment methods. Requires `x-customer-id`. Returns display fields plus `isPreferred`. Does not return `config`.
+`GET /payment-methods` — the customer opens Payment Settings and the app requests available payment methods. Requires a Bearer access token. Returns display fields plus `isPreferred`. Does not return `config`.
 
 #### Flowchart
 
 ```mermaid
 flowchart TD
-    Start(["GET /payment-methods"]) --> CheckAuth{Valid x-customer-id header?}
+    Start(["GET /payment-methods"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> LoadMethods["Load active methods left-joined to preferred for this customer"]
     LoadMethods --> Res200(["200 OK with customerId and paymentMethods"])
@@ -807,7 +1217,7 @@ sequenceDiagram
 
 ## Address
 
-Customers manage delivery addresses used at checkout. Every route requires `x-customer-id`. An unknown customer is **401**. Another customer's address, or a soft-deleted address, is **404**. The first address is saved as the default. Setting a default clears the others in one transaction. Deleting the default promotes the newest remaining address.
+Customers manage delivery addresses used at checkout. Every route requires a Bearer access token. An unknown customer is **401**. Another customer's address, or a soft-deleted address, is **404**. The first address is saved as the default. Setting a default clears the others in one transaction. Deleting the default promotes the newest remaining address.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
@@ -827,7 +1237,7 @@ Customers manage delivery addresses used at checkout. Every route requires `x-cu
 
 ```mermaid
 flowchart TD
-    Start(["GET /addresses"]) --> CheckAuth{Valid x-customer-id?}
+    Start(["GET /addresses"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> LoadCustomer{Customer exists?}
     LoadCustomer -- No --> Res401b[401 Unauthorized]
@@ -846,12 +1256,12 @@ sequenceDiagram
     participant Addresses as Address Service
     participant Store as Address Repository
 
-    Client->>API: GET /addresses<br/>[Header: x-customer-id]
-    API->>API: requireCustomerHeader
+    Client->>API: GET /addresses<br/>[Header: Authorization: Bearer]
+    API->>API: requireCustomerAuth
 
     alt header missing or invalid
         API-->>Client: 401 Unauthorized
-    else valid customer header
+    else valid access token
         API->>Customers: listAddresses(customerId)
         Customers->>Customers: getCustomerById(customerId)
 
@@ -879,7 +1289,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["POST /addresses"]) --> CheckAuth{Valid x-customer-id?}
+    Start(["POST /addresses"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> ValidateBody{Valid body?}
     ValidateBody -- No --> Res400[400 Bad Request]
@@ -906,8 +1316,8 @@ sequenceDiagram
     participant Addresses as Address Service
     participant Store as Address Repository
 
-    Client->>API: POST /addresses { city, area, street, ... }<br/>[Header: x-customer-id]
-    API->>API: requireCustomerHeader + validateRequest body
+    Client->>API: POST /addresses { city, area, street, ... }<br/>[Header: Authorization: Bearer]
+    API->>API: requireCustomerAuth + validateRequest body
 
     alt header missing or invalid
         API-->>Client: 401 Unauthorized
@@ -946,7 +1356,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["PATCH /addresses/:addressId"]) --> CheckAuth{Valid x-customer-id?}
+    Start(["PATCH /addresses/:addressId"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> Validate{Valid params and body?}
     Validate -- No --> Res400[400 Bad Request]
@@ -974,8 +1384,8 @@ sequenceDiagram
     participant Addresses as Address Service
     participant Store as Address Repository
 
-    Client->>API: PATCH /addresses/:addressId<br/>[Header: x-customer-id]
-    API->>API: requireCustomerHeader + validateRequest
+    Client->>API: PATCH /addresses/:addressId<br/>[Header: Authorization: Bearer]
+    API->>API: requireCustomerAuth + validateRequest
 
     alt header missing or invalid
         API-->>Client: 401 Unauthorized
@@ -1020,7 +1430,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["DELETE /addresses/:addressId"]) --> CheckAuth{Valid x-customer-id?}
+    Start(["DELETE /addresses/:addressId"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> Validate{Valid addressId?}
     Validate -- No --> Res400[400 Bad Request]
@@ -1046,8 +1456,8 @@ sequenceDiagram
     participant Addresses as Address Service
     participant Store as Address Repository
 
-    Client->>API: DELETE /addresses/:addressId<br/>[Header: x-customer-id]
-    API->>API: requireCustomerHeader + validateRequest params
+    Client->>API: DELETE /addresses/:addressId<br/>[Header: Authorization: Bearer]
+    API->>API: requireCustomerAuth + validateRequest params
 
     alt header missing or invalid
         API-->>Client: 401 Unauthorized
@@ -1089,7 +1499,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    Start(["PUT /addresses/:addressId/default"]) --> CheckAuth{Valid x-customer-id?}
+    Start(["PUT /addresses/:addressId/default"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> Validate{Valid addressId?}
     Validate -- No --> Res400[400 Bad Request]
@@ -1114,8 +1524,8 @@ sequenceDiagram
     participant Addresses as Address Service
     participant Store as Address Repository
 
-    Client->>API: PUT /addresses/:addressId/default<br/>[Header: x-customer-id]
-    API->>API: requireCustomerHeader + validateRequest params
+    Client->>API: PUT /addresses/:addressId/default<br/>[Header: Authorization: Bearer]
+    API->>API: requireCustomerAuth + validateRequest params
 
     alt header missing or invalid
         API-->>Client: 401 Unauthorized

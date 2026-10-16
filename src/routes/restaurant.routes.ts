@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { orderController } from '../controllers';
-import { registry } from '../docs/registry';
+import { PUBLIC_ROUTE_SECURITY, registry } from '../docs/registry';
 import {
   ErrorResponseDto,
   RestaurantIdParamsDto,
@@ -19,6 +19,7 @@ registry.registerPath({
   summary: 'Restaurant order history',
   description:
     'Returns a paginated list of orders for a restaurant, newest first. An unknown restaurant returns 404. An empty history returns 200 with an empty list. Does not require auth.',
+  security: PUBLIC_ROUTE_SECURITY,
   request: {
     params: RestaurantIdParamsDto,
     query: RestaurantOrderHistoryQueryDto,

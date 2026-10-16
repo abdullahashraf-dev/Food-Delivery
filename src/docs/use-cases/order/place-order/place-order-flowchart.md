@@ -1,6 +1,6 @@
 ```mermaid
 flowchart TD
-    A[Customer submits order POST /orders] --> B{Valid x-customer-id header?}
+    A[Customer submits order POST /orders] --> B{Valid Bearer access token?}
 
     B -- No --> C[Return 401 Unauthorized]
     B -- Yes --> D{Valid request body?}

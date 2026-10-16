@@ -1,0 +1,36 @@
+export type RegisterCustomerInput = {
+  fullName: string;
+  phoneNumber: string;
+  password: string;
+  email?: string | null;
+};
+
+export type RegisterCustomerResult = {
+  customerId: number;
+};
+
+export type VerifyPhoneInput = {
+  customerId: number;
+  otp: string;
+};
+
+export type LoginInput = {
+  phoneNumber: string;
+  password: string;
+};
+
+export type RefreshInput = {
+  refreshToken: string;
+};
+
+export type ResendOtpInput = {
+  customerId: number;
+};
+
+export type AuthSession = {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: 'Bearer';
+  expiresIn: number;
+  customerId: number;
+};

@@ -9,9 +9,7 @@ export class PaymentMethodController {
   public listPaymentMethodsForCustomer: RequestHandler = asyncHandler(
     async (req: Request, res: Response) => {
       const paymentMethods =
-        await paymentMethodService.listPaymentMethodsWithPreferredOneForCustomer(
-          req.customerId!,
-        );
+        await paymentMethodService.getPaymentMethodsWithPreferredOneForCustomer(req.customerId!);
 
       res.status(HttpStatus.OK).json(ok(toCustomerPaymentMethodList(paymentMethods)));
     },

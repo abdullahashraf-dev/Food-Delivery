@@ -7,7 +7,24 @@ export type {
   UpdateAddressOptions,
 } from './address';
 export type { CartItemResponse, CheckoutCartItem, InsertCartLineData } from './cart';
-export type { DeactivateAccountResult } from './customer';
+export type {
+  AccessTokenPayload,
+  AuthSession,
+  LoginInput,
+  RefreshInput,
+  RefreshTokenPayload,
+  RegisterCustomerInput,
+  RegisterCustomerResult,
+  ResendOtpInput,
+  SignAccessTokenInput,
+  VerifyPhoneInput,
+} from './auth';
+export { JwtTokenType } from './auth';
+export type { DeactivateAccountResult, FindCustomerInput } from './customer';
+export type { CreatedOtp, InsertOtpData } from './otp';
+export { OTP_DEV_BYPASS_CODE, OTP_DIGIT_COUNT, OTP_MAX_ATTEMPTS, OTP_TTL_MS } from './otp';
+export type { InsertRefreshTokenData } from './refresh-token';
+export type { CreateUnverifiedCustomerInput, FindUsersByPhoneOrEmailInput, InsertUserData } from './user';
 export type {
   CustomerPaymentMethodListItem,
   ListPaymentMethodsForCustomerResult,

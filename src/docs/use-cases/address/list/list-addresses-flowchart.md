@@ -1,6 +1,6 @@
 ```mermaid
 flowchart TD
-    Start(["GET /addresses"]) --> CheckAuth{Valid x-customer-id?}
+    Start(["GET /addresses"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> LoadCustomer{Customer exists?}
     LoadCustomer -- No --> Res401b[401 Unauthorized]
