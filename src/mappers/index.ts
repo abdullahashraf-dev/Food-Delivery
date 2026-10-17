@@ -6,9 +6,12 @@ export {
 } from './cart.mapper';
 export {
   toOrderDetailsResponse,
+  toOrderItemInputs,
   toOrderSummary,
   toRestaurantOrderHistory,
+  toTrackOrderStatus,
 } from './order.mapper';
+export { toOrderRating } from './rating.mapper';
 export {
   toCustomerOrderHistory,
   toDeactivateAccount,

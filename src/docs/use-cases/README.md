@@ -713,6 +713,33 @@ Customer order history lists persisted orders for the authenticated customer. An
 | [Order details](#order-details) | `GET /orders/:orderId` | [flowchart](./order/order-details/order-details-flowchart.md) | [sequence](./order/order-details/order-details-sequence-diagram.md) |
 | [Restaurant order history](#restaurant-order-history) | `GET /restaurants/:restaurantId/orders` | [flowchart](./order/restaurant-history/restaurant-order-history-flowchart.md) | [sequence](./order/restaurant-history/restaurant-order-history-sequence-diagram.md) |
 | [Customer order history](#customer-order-history) | `GET /customers/orders` | [flowchart](./order/customer-history/customer-order-history-flowchart.md) | [sequence](./order/customer-history/customer-order-history-sequence-diagram.md) |
+| [Cancel customer order](#cancel-customer-order) | `PATCH /customers/orders/:orderId/cancel` | — | — |
+| [Track order](#track-order) | `GET /customers/orders/:orderId/track` | — | — |
+| [Rate delivered order](#rate-delivered-order) | `POST /customers/orders/:orderId/rating` | — | — |
+| [Cancel restaurant order](#cancel-restaurant-order) | `PATCH /restaurants/:restaurantId/orders/:orderId/cancel` | — | — |
+| [Update restaurant order status](#update-restaurant-order-status) | `PATCH /restaurants/:restaurantId/orders/:orderId/status` | — | — |
+
+A customer cancels only a pending order. A restaurant cancels a pending or confirmed order, and is the only actor that moves status: pending → confirmed → preparing → on the way → delivered. Tracking reads one order for the authenticated customer. A delivered order can be rated once by that customer; a second rating is rejected.
+
+### Cancel customer order
+
+`PATCH /customers/orders/:orderId/cancel` — the authenticated customer cancels a pending order. Confirmed and later statuses return **409**. Another customer's order returns **404**.
+
+### Track order
+
+`GET /customers/orders/:orderId/track` — returns the status of one order owned by the authenticated customer.
+
+### Rate delivered order
+
+`POST /customers/orders/:orderId/rating` — creates one rating after delivery. The lookup is for that customer. An existing rating returns **409** and is not updated.
+
+### Cancel restaurant order
+
+`PATCH /restaurants/:restaurantId/orders/:orderId/cancel` — the restaurant cancels a pending or confirmed order. A missing restaurant or order returns **404**.
+
+### Update restaurant order status
+
+`PATCH /restaurants/:restaurantId/orders/:orderId/status` — the restaurant moves its own order one step at a time. The update uses the order id. A missing restaurant or order returns **404**.
 
 ---
 

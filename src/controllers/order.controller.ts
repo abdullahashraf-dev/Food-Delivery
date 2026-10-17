@@ -1,7 +1,7 @@
 import { Request, RequestHandler, Response } from 'express';
 import { HttpStatus } from '../enums';
 import { asyncHandler } from '../middlewares';
-import { toOrderDetailsResponse, toOrderSummary, toRestaurantOrderHistory } from '../mappers';
+import { toOrderDetailsResponse, toOrderSummary } from '../mappers';
 import { orderService } from '../services';
 import { ok } from '../shared';
 
@@ -27,13 +27,6 @@ export class OrderController {
     res
       .status(HttpStatus.OK)
       .json(ok(toOrderDetailsResponse(order, order.orderItems ?? []), 'Order details'));
-  });
-
-  public listOrders: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const { params, query } = req.validated!;
-    const history = await orderService.listForRestaurant(params.restaurantId, query);
-
-    res.status(HttpStatus.OK).json(ok(toRestaurantOrderHistory(history)));
   });
 }
 

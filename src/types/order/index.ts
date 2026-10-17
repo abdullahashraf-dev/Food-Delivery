@@ -10,10 +10,6 @@ export type {
   ListRestaurantOrdersQuery,
   ListRestaurantOrdersResult,
 } from './find-restaurant-orders';
-export type {
-  InsertOrderData,
-  InsertOrderItemData,
-  InsertPaymentTransactionData,
-} from './insert-order';
+export type { InsertOrderData, InsertOrderItemData } from './insert-order';
 export type { OrderListRow } from './order-list-row';
 export type { PlaceOrderPersistInput } from './place-order-persist';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { OrderStatus } from '../../src/enums';
-import { AppError, CART_ERRORS, RESTAURANT_ERRORS } from '../../src/errors';
+import { AppError, CART_ERRORS } from '../../src/errors';
 import type { OrderService } from '../../src/services/order.service';
 import { CartItemResponse } from '../../src/types/cart';
 import { orderListRow } from '../helpers/order-list-row';
@@ -9,7 +9,6 @@ import { orderListRow } from '../helpers/order-list-row';
 const viewCart = mock.fn();
 const getOrdersByCustomerId = mock.fn();
 const findByRestaurantId = mock.fn();
-const getById = mock.fn();
 
 mock.module('../../src/repositories/order.repository.ts', {
   namedExports: {
@@ -29,10 +28,11 @@ mock.module('../../src/services/cart.service.ts', {
   },
 });
 
-mock.module('../../src/services/restaurant.service.ts', {
+mock.module('../../src/services/transaction.service.ts', {
   namedExports: {
-    restaurantService: {
-      getById,
+    transactionService: {
+      insertPayment: mock.fn(),
+      cancelPendingPayments: mock.fn(),
     },
   },
 });
@@ -73,7 +73,6 @@ describe('OrderService order summary and history', () => {
     viewCart.mock.resetCalls();
     getOrdersByCustomerId.mock.resetCalls();
     findByRestaurantId.mock.resetCalls();
-    getById.mock.resetCalls();
   });
 
   describe('getSummary', () => {
@@ -152,8 +151,7 @@ describe('OrderService order summary and history', () => {
   });
 
   describe('listForRestaurant', () => {
-    it('returns an empty history after the restaurant is found', async () => {
-      getById.mock.mockImplementation(async () => ({ restaurantId: 3 }));
+    it('returns an empty history', async () => {
       findByRestaurantId.mock.mockImplementation(async () => ({ rows: [], total: 0 }));
 
       const result = await service.listForRestaurant(3, { page: 3, limit: 20 });
@@ -173,16 +171,5 @@ describe('OrderService order summary and history', () => {
       });
     });
 
-    it('returns 404 and skips the order query when the restaurant is missing', async () => {
-      getById.mock.mockImplementation(async () => {
-        throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
-      });
-
-      await assert.rejects(
-        () => service.listForRestaurant(99, { page: 1, limit: 20 }),
-        assertAppError(404, RESTAURANT_ERRORS.NOT_FOUND),
-      );
-      assert.equal(findByRestaurantId.mock.calls.length, 0);
-    });
   });
 });

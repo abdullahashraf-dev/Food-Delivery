@@ -32,11 +32,11 @@ export class CartRepository {
     return this.cartItems.find({ where: { cartId } });
   }
 
-  async saveLine(cartItem: CartItem): Promise<CartItem> {
+  async saveItem(cartItem: CartItem): Promise<CartItem> {
     return this.cartItems.save(cartItem);
   }
 
-  async insertLine(data: InsertCartLineData): Promise<CartItem> {
+  async insertItem(data: InsertCartLineData): Promise<CartItem> {
     const [saved] = await this.cartItems.save([this.cartItems.create(data)]);
     return saved;
   }

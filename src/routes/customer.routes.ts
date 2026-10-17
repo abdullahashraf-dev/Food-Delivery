@@ -3,9 +3,15 @@ import { customerAuthController, customerController } from '../controllers';
 import { CUSTOMER_BEARER_SECURITY, PUBLIC_ROUTE_SECURITY, registry } from '../docs/registry';
 import {
   AuthSessionResponseDto,
+  CancelOrderDto,
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,
   DeactivateAccountResponseDto,
+  OrderDetailsParamsDto,
+  OrderDetailsResponseDto,
+  OrderRatingResponseDto,
+  RateDeliveredOrderDto,
+  TrackOrderStatusResponseDto,
   ErrorResponseDto,
   LoginDto,
   RefreshTokenDto,
@@ -213,6 +219,106 @@ customerRoutes.get(
   requireCustomerAuth,
   validateRequest({ query: CustomerOrderHistoryQueryDto }),
   customerController.getCustomerOrders,
+);
+
+registry.registerPath({
+  method: 'patch',
+  path: '/customers/orders/{orderId}/cancel',
+  tags: ['Customer'],
+  summary: 'Cancel customer order',
+  description:
+    'Cancels a pending order that belongs to the authenticated customer. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
+  request: {
+    params: OrderDetailsParamsDto,
+    body: {
+      required: false,
+      content: { 'application/json': { schema: CancelOrderDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Order canceled',
+      content: { 'application/json': { schema: successResponse(OrderDetailsResponseDto) } },
+    },
+    400: { description: 'Invalid order id or body', ...errorContent },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
+    404: { description: 'Order not found', ...errorContent },
+    409: { description: 'Order cannot be canceled in its current status', ...errorContent },
+  },
+});
+
+customerRoutes.patch(
+  '/orders/:orderId/cancel',
+  requireCustomerAuth,
+  validateRequest({ params: OrderDetailsParamsDto, body: CancelOrderDto }),
+  customerController.cancelOrder,
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/customers/orders/{orderId}/track',
+  tags: ['Customer'],
+  summary: 'Track order status',
+  description:
+    'Returns the current status of one order that belongs to the authenticated customer. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
+  request: {
+    params: OrderDetailsParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Current order status',
+      content: { 'application/json': { schema: successResponse(TrackOrderStatusResponseDto) } },
+    },
+    400: { description: 'Invalid order id', ...errorContent },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
+    404: { description: 'Order not found', ...errorContent },
+  },
+});
+
+customerRoutes.get(
+  '/orders/:orderId/track',
+  requireCustomerAuth,
+  validateRequest({ params: OrderDetailsParamsDto }),
+  customerController.trackOrder,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/orders/{orderId}/rating',
+  tags: ['Customer'],
+  summary: 'Rate a delivered order',
+  description:
+    'Creates one rating and optional comment for a delivered order owned by the authenticated customer. A second rating for the same order is rejected. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
+  request: {
+    params: OrderDetailsParamsDto,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: RateDeliveredOrderDto } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Rating created',
+      content: { 'application/json': { schema: successResponse(OrderRatingResponseDto) } },
+    },
+    400: { description: 'Invalid order id or body', ...errorContent },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
+    404: { description: 'Order not found', ...errorContent },
+    409: { description: 'Order is not delivered or has already been rated', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/orders/:orderId/rating',
+  requireCustomerAuth,
+  validateRequest({ params: OrderDetailsParamsDto, body: RateDeliveredOrderDto }),
+  customerController.rateDeliveredOrder,
 );
 
 registry.registerPath({

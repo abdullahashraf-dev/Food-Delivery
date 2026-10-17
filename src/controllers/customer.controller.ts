@@ -1,6 +1,14 @@
 import { Request, RequestHandler, Response } from 'express';
 import { HttpStatus } from '../enums';
-import { toCustomerOrderHistory, toDeactivateAccount, toSetPreferredPaymentMethod } from '../mappers';
+import {
+  toCustomerOrderHistory,
+  toDeactivateAccount,
+  toOrderDetailsResponse,
+  toOrderItemInputs,
+  toOrderRating,
+  toSetPreferredPaymentMethod,
+  toTrackOrderStatus,
+} from '../mappers';
 import { asyncHandler } from '../middlewares';
 import { customerService } from '../services';
 import { ok } from '../shared';
@@ -16,6 +24,32 @@ export class CustomerController {
       res.status(HttpStatus.OK).json(ok(toCustomerOrderHistory(customerOrders)));
     },
   );
+
+  public cancelOrder: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+    const order = await customerService.cancelOrder(req.customerId!, params.orderId, body?.reason);
+
+    res
+      .status(HttpStatus.OK)
+      .json(ok(toOrderDetailsResponse(order, toOrderItemInputs(order.orderItems)), 'Order canceled'));
+  });
+
+  public trackOrder: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const order = await customerService.trackOrder(req.customerId!, req.validated!.params.orderId);
+
+    res.status(HttpStatus.OK).json(ok(toTrackOrderStatus(order)));
+  });
+
+  public rateDeliveredOrder: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+    const rating = await customerService.rateDeliveredOrder(req.customerId!, req.userId!, {
+      orderId: params.orderId,
+      rating: body.rating,
+      comment: body.comment,
+    });
+
+    res.status(HttpStatus.CREATED).json(ok(toOrderRating(rating), 'Order rated'));
+  });
 
   public deactivateAccount: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const account = await customerService.deactivateAccount(req.customerId!);

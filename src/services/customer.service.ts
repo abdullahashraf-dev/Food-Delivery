@@ -1,6 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../errors';
-import { Customer } from '../models';
+import { Customer, Order } from '../models';
 import { customerRepository } from '../repositories/customer.repository';
 import {
   AddressView,
@@ -11,9 +11,11 @@ import {
 import { DeactivateAccountResult, FindCustomerInput } from '../types/customer';
 import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
+import { OrderRatingResult, RateDeliveredOrderInput } from '../types/rating';
 import { addressService } from './address.service';
 import { orderService } from './order.service';
 import { paymentMethodService } from './payment-method.service';
+import { ratingService } from './rating.service';
 
 export class CustomerService {
   async getActiveCustomer(where: FindCustomerInput): Promise<Customer> {
@@ -50,6 +52,22 @@ export class CustomerService {
       customerId,
       isActive: false,
     };
+  }
+
+  async cancelOrder(customerId: number, orderId: number, reason?: string): Promise<Order> {
+    return orderService.cancelByCustomer(customerId, orderId, reason);
+  }
+
+  async trackOrder(customerId: number, orderId: number): Promise<Order> {
+    return orderService.getOrderDetails(customerId, orderId);
+  }
+
+  async rateDeliveredOrder(
+    customerId: number,
+    userId: number,
+    input: RateDeliveredOrderInput,
+  ): Promise<OrderRatingResult> {
+    return ratingService.rateDeliveredOrder(customerId, userId, input);
   }
 
   async getCustomerOrders(

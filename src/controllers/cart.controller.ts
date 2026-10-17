@@ -8,7 +8,11 @@ import { ok } from '../shared';
 
 export class CartController {
   public addItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const { items } = await cartService.addItem(req.customerId!, req.validated!.body.itemId);
+    const { items } = await cartService.addItem(
+      req.customerId!,
+      req.validated!.body.itemId,
+      req.validated!.body.quantity,
+    );
 
     res.status(HttpStatus.OK).json(ok(toCartResponse(items), 'Item added'));
   });
