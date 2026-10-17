@@ -7,6 +7,8 @@ export { refreshTokenRepository, RefreshTokenRepository } from './refresh-token.
 export { userRepository, UserRepository } from './user.repository';
 export { healthRepository, HealthRepository } from './health.repository';
 export { orderRepository, OrderRepository } from './order.repository';
+export { ratingRepository, RatingRepository } from './rating.repository';
+export { transactionRepository, TransactionRepository } from './transaction.repository';
 export {
   paymentMethodRepository,
   PaymentMethodRepository,

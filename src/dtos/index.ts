@@ -21,6 +21,10 @@ export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';
 export { OrderDetailsParamsDto } from './order/order-details-params.dto';
+export { CancelOrderDto } from './order/cancel-order.dto';
+export { UpdateOrderStatusDto } from './order/update-order-status.dto';
+export { RestaurantOrderParamsDto } from './order/restaurant-order.params.dto';
+export { TrackOrderStatusResponseDto } from './order/track-order-status.response.dto';
 export {
   OrderAddressSnapshotDto,
   OrderDetailsResponseDto,
@@ -41,6 +45,8 @@ export {
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,
   DeactivateAccountResponseDto,
+  OrderRatingResponseDto,
+  RateDeliveredOrderDto,
   SetPreferredPaymentMethodDto,
   SetPreferredPaymentMethodResponseDto,
 } from './customer';

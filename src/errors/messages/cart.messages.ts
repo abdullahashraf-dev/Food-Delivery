@@ -5,6 +5,7 @@ export const CART_ERRORS = {
   INVALID_ADD_QUANTITY: 'Quantity must be a positive integer',
   INVALID_ITEM_ID: 'Item id must be a positive integer',
   INVALID_RESTAURANT_ID: 'Restaurant id must be a positive integer',
+  ITEM_UNAVAILABLE: 'Item is unavailable',
   DIFFERENT_RESTAURANT: 'Cart contains items from another restaurant',
   EMPTY_CART: 'Cart is empty',
 } as const;

@@ -1,7 +1,7 @@
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { IN_PROGRESS_ORDER_STATUSES, OrderStatus } from '../enums';
-import { Order, OrderItem, OrderTracking, Transaction } from '../models';
+import { Order, OrderItem, OrderTracking } from '../models';
 import {
   FindCustomerOrdersInput,
   FindCustomerOrdersResult,
@@ -9,7 +9,6 @@ import {
   FindRestaurantOrdersResult,
   InsertOrderData,
   InsertOrderItemData,
-  InsertPaymentTransactionData,
 } from '../types/order';
 
 export class OrderRepository {
@@ -63,15 +62,6 @@ export class OrderRepository {
         orderTrackingDate: date,
       }),
     );
-  }
-
-  async insertPaymentTransaction(
-    data: InsertPaymentTransactionData,
-    manager: EntityManager,
-  ): Promise<void> {
-    const transactions = manager.getRepository(Transaction);
-
-    await transactions.save(transactions.create(data));
   }
 
   async getOrderByIdAndCustomerId(orderId: number, customerId: number): Promise<Order | null> {
@@ -139,6 +129,42 @@ export class OrderRepository {
       .getCount();
 
     return inProgressOrders > 0;
+  }
+
+  async findByIdAndRestaurantId(orderId: number, restaurantId: number): Promise<Order | null> {
+    return this.orders
+      .createQueryBuilder('order')
+      .leftJoinAndSelect('order.orderItems', 'orderItem')
+      .where('order.orderId = :orderId', { orderId })
+      .andWhere('order.restaurantId = :restaurantId', { restaurantId })
+      .orderBy('orderItem.orderItemId', 'ASC')
+      .getOne();
+  }
+
+  async updateStatusById(
+    orderId: number,
+    data: { status: OrderStatus; confirmedAt?: Date },
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(Order).update(
+      { orderId },
+      {
+        status: data.status,
+        ...(data.confirmedAt ? { confirmedAt: data.confirmedAt } : {}),
+      },
+    );
+  }
+
+  async markCanceledById(
+    orderId: number,
+    data: { cancelledAt: Date; cancellationInfo: Record<string, unknown> },
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(Order).update({ orderId }, {
+      status: OrderStatus.CANCELED,
+      cancelledAt: data.cancelledAt,
+      cancellationInfo: data.cancellationInfo,
+    } as QueryDeepPartialEntity<Order>);
   }
 
   async getOrdersByCustomerId(input: FindCustomerOrdersInput): Promise<FindCustomerOrdersResult> {

@@ -15,16 +15,20 @@ mock.module('../../src/services/index.ts', {
   namedExports: {
     orderService: {
       getSummary,
-      listForRestaurant,
     },
     customerService: {
       getCustomerOrders,
+    },
+    restaurantOrderService: {
+      listOrders: listForRestaurant,
     },
   },
 });
 
 let orderController: {
   getSummary: RequestHandler;
+};
+let restaurantController: {
   listOrders: RequestHandler;
 };
 let customerController: {
@@ -33,6 +37,7 @@ let customerController: {
 
 before(async () => {
   ({ orderController } = await import('../../src/controllers/order.controller.ts'));
+  ({ restaurantController } = await import('../../src/controllers/restaurant.controller.ts'));
   ({ customerController } = await import('../../src/controllers/customer.controller.ts'));
 });
 
@@ -111,7 +116,7 @@ describe('order summary and history controllers', () => {
       total: 1,
     }));
 
-    const response = await invokeHandler(orderController.listOrders, {
+    const response = await invokeHandler(restaurantController.listOrders, {
       validated: { params: { restaurantId: 9 }, query },
     });
 

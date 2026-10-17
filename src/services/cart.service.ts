@@ -15,9 +15,13 @@ export class CartService {
     return cartRepository.insertCustomerCart(customerId);
   }
 
-  async addItem(customerId: number, itemId: number): Promise<{ cart: Cart; items: CartItemResponse[] }> {
+  async addItem(
+    customerId: number,
+    itemId: number,
+    quantity = 1,
+  ): Promise<{ cart: Cart; items: CartItemResponse[] }> {
     const cart = await this.createCartForCustomer(customerId);
-    await this.addItemToCart(cart.cartId, itemId);
+    await this.addItemToCart(cart.cartId, itemId, quantity);
 
     return this.getCartView(cart);
   }
@@ -99,12 +103,12 @@ export class CartService {
     return { cart, cartItem };
   }
 
-  private async addItemToCart(cartId: number, itemId: number): Promise<CartItem> {
+  private async addItemToCart(cartId: number, itemId: number, quantity: number): Promise<CartItem> {
     const targetItem = await this.getItem(itemId);
     const existingCartItems = await cartRepository.findItemsByCartId(cartId);
     this.checkItemsHaveSameRestaurant(existingCartItems, targetItem.restaurantId);
 
-    return this.addOrIncrementItem(cartId, targetItem, existingCartItems);
+    return this.addOrIncrementItem(cartId, targetItem, existingCartItems, quantity);
   }
 
   private async getItem(itemId: number): Promise<Item> {
@@ -112,6 +116,10 @@ export class CartService {
 
     if (!item) {
       throw new Error('Item not found');
+    }
+
+    if (!item.isAvailable) {
+      throw AppError.conflict(CART_ERRORS.ITEM_UNAVAILABLE);
     }
 
     return item;
@@ -133,21 +141,22 @@ export class CartService {
     cartId: number,
     targetItem: Item,
     existingCartItems: CartItem[],
+    quantity: number,
   ): Promise<CartItem> {
     const existingCartItem = existingCartItems.find(
       (cartItem) => Number(cartItem.itemId) === targetItem.itemId,
     );
 
     if (existingCartItem) {
-      existingCartItem.quantity += 1;
-      return cartRepository.saveLine(existingCartItem);
+      existingCartItem.quantity += quantity;
+      return cartRepository.saveItem(existingCartItem);
     }
 
-    return cartRepository.insertLine({
+    return cartRepository.insertItem({
       cartId,
       restaurantId: targetItem.restaurantId,
       itemId: targetItem.itemId,
-      quantity: 1,
+      quantity,
     });
   }
 

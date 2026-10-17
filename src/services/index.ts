@@ -7,6 +7,9 @@ export { refreshTokenService, RefreshTokenService } from './refresh-token.servic
 export { userService, UserService } from './user.service';
 export { healthService, HealthService } from './health.service';
 export { orderService, OrderService } from './order.service';
+export { ratingService, RatingService } from './rating.service';
+export { transactionService, TransactionService } from './transaction.service';
 export { paymentMethodService, PaymentMethodService } from './payment-method.service';
 export { restaurantService, RestaurantService } from './restaurant.service';
+export { restaurantOrderService, RestaurantOrderService } from './restaurant-order.service';
 

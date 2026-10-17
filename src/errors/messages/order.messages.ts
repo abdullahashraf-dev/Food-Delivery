@@ -7,4 +7,6 @@ export const ORDER_ERRORS = {
   INVALID_PAGE: 'Page must be a positive integer',
   INVALID_LIMIT: 'Limit must be an integer between 1 and 100',
   NOT_FOUND: 'Order not found',
+  NOT_CANCELABLE: 'Order cannot be canceled in its current status',
+  INVALID_STATUS_TRANSITION: 'Order cannot move to that status',
 } as const;

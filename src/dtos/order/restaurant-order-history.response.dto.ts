@@ -9,6 +9,7 @@ export const RestaurantOrderHistoryItemDto = z
       .enum([
         OrderStatus.PENDING,
         OrderStatus.CONFIRMED,
+        OrderStatus.PREPARING,
         OrderStatus.ON_THE_WAY,
         OrderStatus.DELIVERED,
         OrderStatus.CANCELED,

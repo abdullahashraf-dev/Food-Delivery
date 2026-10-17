@@ -21,6 +21,12 @@ export type {
 } from './auth';
 export { JwtTokenType } from './auth';
 export type { DeactivateAccountResult, FindCustomerInput } from './customer';
+export type {
+  CreateOrderRatingData,
+  OrderRatingResult,
+  RateDeliveredOrderInput,
+} from './rating';
+export type { InsertPaymentTransactionData } from './transaction';
 export type { CreatedOtp, InsertOtpData } from './otp';
 export { OTP_DEV_BYPASS_CODE, OTP_DIGIT_COUNT, OTP_MAX_ATTEMPTS, OTP_TTL_MS } from './otp';
 export type { InsertRefreshTokenData } from './refresh-token';
@@ -37,7 +43,6 @@ export type {
   FindRestaurantOrdersResult,
   InsertOrderData,
   InsertOrderItemData,
-  InsertPaymentTransactionData,
   ListCustomerOrdersQuery,
   ListCustomerOrdersResult,
   ListRestaurantOrdersQuery,

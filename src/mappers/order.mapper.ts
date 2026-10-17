@@ -4,9 +4,10 @@ import {
   OrderSummaryResponseDto,
   RestaurantOrderHistoryItemDto,
   RestaurantOrderHistoryResponseDto,
+  TrackOrderStatusResponseDto,
 } from '../dtos';
 import { OrderStatus, PaymentStatus } from '../enums';
-import { Order } from '../models';
+import { Order, OrderItem } from '../models';
 import { CartItemResponse } from '../types/cart';
 import { InsertOrderItemData, ListRestaurantOrdersResult, OrderListRow } from '../types/order';
 import { toCartItemResponse } from './cart.mapper';
@@ -25,6 +26,13 @@ const toAddressSnapshot = (snapshot: Record<string, unknown>): OrderAddressSnaps
   street: String(snapshot.street ?? ''),
   building: snapshot.building == null ? null : String(snapshot.building),
   floor: snapshot.floor == null ? null : String(snapshot.floor),
+});
+
+export const toTrackOrderStatus = (order: Order): TrackOrderStatusResponseDto => ({
+  orderId: order.orderId,
+  status: order.status ?? OrderStatus.PENDING,
+  paymentStatus: order.paymentStatus ?? PaymentStatus.PENDING,
+  updatedAt: order.updatedAt ? order.updatedAt.toISOString() : null,
 });
 
 export const toOrderSummary = (lines: CartItemResponse[]): OrderSummaryResponseDto => {
@@ -61,6 +69,15 @@ export const toRestaurantOrderHistory = (
   limit: input.limit,
   total: input.total,
 });
+
+export const toOrderItemInputs = (items: OrderItem[] | undefined): InsertOrderItemData[] =>
+  (items ?? []).map((item) => ({
+    itemId: item.itemId,
+    itemName: item.itemName,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    totalPrice: item.totalPrice,
+  }));
 
 export const toOrderDetailsResponse = (
   order: Order,
