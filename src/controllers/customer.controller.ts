@@ -2,6 +2,7 @@ import { Request, RequestHandler, Response } from 'express';
 import { HttpStatus } from '../enums';
 import {
   toCustomerOrderHistory,
+  toCustomerProfile,
   toDeactivateAccount,
   toOrderDetailsResponse,
   toOrderItemInputs,
@@ -49,6 +50,18 @@ export class CustomerController {
     });
 
     res.status(HttpStatus.CREATED).json(ok(toOrderRating(rating), 'Order rated'));
+  });
+
+  public getProfile: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const profile = await customerService.getProfile(req.customerId!);
+
+    res.status(HttpStatus.OK).json(ok(toCustomerProfile(profile)));
+  });
+
+  public updateProfile: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const profile = await customerService.updateProfile(req.customerId!, req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok(toCustomerProfile(profile), 'Profile updated'));
   });
 
   public deactivateAccount: RequestHandler = asyncHandler(async (req: Request, res: Response) => {

@@ -1,4 +1,6 @@
+export * from './customer-profile.response.dto';
 export * from './deactivate-account.response.dto';
+export * from './update-customer-profile.dto';
 export * from './customer-order-history.query.dto';
 export * from './rate-delivered-order.dto';
 export * from './order-rating.response.dto';

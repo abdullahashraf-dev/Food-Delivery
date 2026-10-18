@@ -20,7 +20,12 @@ export type {
   VerifyPhoneInput,
 } from './auth';
 export { JwtTokenType } from './auth';
-export type { DeactivateAccountResult, FindCustomerInput } from './customer';
+export type {
+  CustomerProfile,
+  DeactivateAccountResult,
+  FindCustomerInput,
+  UpdateCustomerProfileInput,
+} from './customer';
 export type {
   CreateOrderRatingData,
   OrderRatingResult,
@@ -30,7 +35,12 @@ export type { InsertPaymentTransactionData } from './transaction';
 export type { CreatedOtp, InsertOtpData } from './otp';
 export { OTP_DEV_BYPASS_CODE, OTP_DIGIT_COUNT, OTP_MAX_ATTEMPTS, OTP_TTL_MS } from './otp';
 export type { InsertRefreshTokenData } from './refresh-token';
-export type { CreateUnverifiedCustomerInput, FindUsersByPhoneOrEmailInput, InsertUserData } from './user';
+export type {
+  CreateUnverifiedCustomerInput,
+  FindUsersByPhoneOrEmailInput,
+  InsertUserData,
+  UpdateUserProfileData,
+} from './user';
 export type {
   CustomerPaymentMethodListItem,
   ListPaymentMethodsForCustomerResult,

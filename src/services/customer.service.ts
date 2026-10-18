@@ -2,13 +2,19 @@ import type { EntityManager } from 'typeorm';
 import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../errors';
 import { Customer, Order } from '../models';
 import { customerRepository } from '../repositories/customer.repository';
+import { normalizeEmail } from '../shared';
 import {
   AddressView,
   CreateAddressInput,
   ListAddressesResult,
   UpdateAddressInput,
 } from '../types/address';
-import { DeactivateAccountResult, FindCustomerInput } from '../types/customer';
+import {
+  CustomerProfile,
+  DeactivateAccountResult,
+  FindCustomerInput,
+  UpdateCustomerProfileInput,
+} from '../types/customer';
 import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
 import { OrderRatingResult, RateDeliveredOrderInput } from '../types/rating';
@@ -16,6 +22,7 @@ import { addressService } from './address.service';
 import { orderService } from './order.service';
 import { paymentMethodService } from './payment-method.service';
 import { ratingService } from './rating.service';
+import { userService } from './user.service';
 
 export class CustomerService {
   async getActiveCustomer(where: FindCustomerInput): Promise<Customer> {
@@ -42,6 +49,44 @@ export class CustomerService {
 
   async deleteCustomerByUserId(userId: number): Promise<void> {
     await customerRepository.deleteCustomerByUserId(userId);
+  }
+
+  async getProfile(customerId: number): Promise<CustomerProfile> {
+    const customer = await this.getCustomerById(customerId);
+
+    return this.toProfile(customer);
+  }
+
+  async updateProfile(
+    customerId: number,
+    input: UpdateCustomerProfileInput,
+  ): Promise<CustomerProfile> {
+    if (input.fullName === undefined && input.email === undefined) {
+      throw AppError.badRequest(CUSTOMER_ERRORS.EMPTY_PROFILE_UPDATE);
+    }
+
+    const customer = await this.getCustomerById(customerId);
+    const email = input.email === undefined ? undefined : normalizeEmail(input.email);
+
+    if (email !== undefined) {
+      await userService.checkEmailIsAvailable(email, customer.userId);
+    }
+
+    const profile: { name?: string; email?: string | null } = {};
+
+    if (input.fullName !== undefined) {
+      profile.name = input.fullName;
+      customer.user.name = input.fullName;
+    }
+
+    if (email !== undefined) {
+      profile.email = email;
+      customer.user.email = email;
+    }
+
+    await userService.updateProfile(customer.userId, profile);
+
+    return this.toProfile(customer);
   }
 
   async deactivateAccount(customerId: number): Promise<DeactivateAccountResult> {
@@ -106,6 +151,17 @@ export class CustomerService {
 
   async setDefaultAddress(customerId: number, addressId: number): Promise<AddressView> {
     return addressService.setDefault(customerId, addressId);
+  }
+
+  private toProfile(customer: Customer): CustomerProfile {
+    return {
+      customerId: customer.customerId,
+      fullName: customer.user.name,
+      phoneNumber: customer.user.phone,
+      email: customer.user.email,
+      phoneVerified: customer.user.phoneVerified,
+      isActive: customer.isActive,
+    };
   }
 
   private checkCustomerIsExist(

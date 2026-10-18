@@ -6,7 +6,9 @@ import {
   CancelOrderDto,
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,
+  CustomerProfileResponseDto,
   DeactivateAccountResponseDto,
+  UpdateCustomerProfileDto,
   OrderDetailsParamsDto,
   OrderDetailsResponseDto,
   OrderRatingResponseDto,
@@ -243,6 +245,61 @@ customerRoutes.post(
   '/reset-password',
   validateRequest({ body: ResetPasswordDto }),
   customerAuthController.resetPassword,
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/customers/profile',
+  tags: ['Customer'],
+  summary: 'View customer profile',
+  description:
+    'Returns the authenticated customer name, phone, email, and account flags. Phone is read-only. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
+  responses: {
+    200: {
+      description: 'Customer profile',
+      content: { 'application/json': { schema: successResponse(CustomerProfileResponseDto) } },
+    },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
+    404: { description: 'Customer not found', ...errorContent },
+  },
+});
+
+customerRoutes.get('/profile', requireCustomerAuth, customerController.getProfile);
+
+registry.registerPath({
+  method: 'patch',
+  path: '/customers/profile',
+  tags: ['Customer'],
+  summary: 'Update customer profile',
+  description:
+    'Updates the authenticated customer full name and email. Only sent fields change. An empty body is rejected. An email owned by another user is rejected. Sending email null clears it. Phone is not updated. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: UpdateCustomerProfileDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Updated customer profile',
+      content: { 'application/json': { schema: successResponse(CustomerProfileResponseDto) } },
+    },
+    400: { description: 'Invalid body or no fields to update', ...errorContent },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
+    404: { description: 'Customer not found', ...errorContent },
+    409: { description: 'Email already registered', ...errorContent },
+  },
+});
+
+customerRoutes.patch(
+  '/profile',
+  requireCustomerAuth,
+  validateRequest({ body: UpdateCustomerProfileDto }),
+  customerController.updateProfile,
 );
 
 registry.registerPath({

@@ -18,3 +18,8 @@ export type FindUsersByPhoneOrEmailInput = {
   phone: string;
   email: string | null;
 };
+
+export type UpdateUserProfileData = {
+  name?: string;
+  email?: string | null;
+};
