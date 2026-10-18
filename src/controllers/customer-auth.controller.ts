@@ -52,6 +52,12 @@ export class CustomerAuthController {
 
     res.status(HttpStatus.OK).json(ok(toAuthSession(session)));
   });
+
+  public logout: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    await customerAuthService.logout(req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok({}, AUTH_MESSAGES.LOGGED_OUT));
+  });
 }
 
 export const customerAuthController = new CustomerAuthController();

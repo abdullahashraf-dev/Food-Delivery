@@ -18,6 +18,7 @@ const verifyOtp = mock.fn();
 const createCartForCustomer = mock.fn();
 const insertRefreshToken = mock.fn();
 const consumeRefreshToken = mock.fn();
+const revokePresentedToken = mock.fn();
 const revokeAllForUser = mock.fn();
 const runInTransaction = mock.fn();
 const comparePassword = mock.fn();
@@ -72,6 +73,7 @@ mock.module('../../src/services/refresh-token.service.ts', {
     refreshTokenService: {
       insertRefreshToken,
       consumeRefreshToken,
+      revokePresentedToken,
       revokeAllForUser,
     },
   },
@@ -153,6 +155,7 @@ describe('CustomerAuthService', () => {
       verifyOtp,
       insertRefreshToken,
       consumeRefreshToken,
+      revokePresentedToken,
       revokeAllForUser,
       createCartForCustomer,
       runInTransaction,
@@ -437,6 +440,29 @@ describe('CustomerAuthService', () => {
         assertAppError(401, AUTH_ERRORS.UNAUTHENTICATED),
       );
       assert.equal(consumeRefreshToken.mock.calls.length, 0);
+    });
+  });
+
+  describe('logout', () => {
+    it('revokes the presented refresh token', async () => {
+      verifyRefreshToken.mock.mockImplementation(() => ({ sub: '9', typ: 'refresh' }));
+      parseUserIdFromSub.mock.mockImplementation(() => 9);
+      revokePresentedToken.mock.mockImplementation(async () => undefined);
+
+      assert.equal(await service.logout({ refreshToken: 'raw-refresh' }), undefined);
+      assert.deepEqual(revokePresentedToken.mock.calls[0].arguments, [9, 'raw-refresh']);
+    });
+
+    it('returns 401 when the refresh token is invalid', async () => {
+      verifyRefreshToken.mock.mockImplementation(() => {
+        throw new Error('invalid');
+      });
+
+      await assert.rejects(
+        () => service.logout({ refreshToken: 'bad' }),
+        assertAppError(401, AUTH_ERRORS.UNAUTHENTICATED),
+      );
+      assert.equal(revokePresentedToken.mock.calls.length, 0);
     });
   });
 });
