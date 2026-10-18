@@ -1,6 +1,6 @@
 # Use cases
 
-Customer authentication, cart, checkout, order, restaurant order history, payment method, and address flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Customer authentication, profile, cart, checkout, order, restaurant order history, payment method, and address flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
@@ -814,6 +814,152 @@ sequenceDiagram
                 Auth-->>API: session
                 API-->>App: 200 OK { accessToken, refreshToken, customerId }
             end
+        end
+    end
+```
+
+---
+
+## Profile
+
+A customer reads and updates their own profile with a Bearer access token. Name and email live on `user`. Phone is the login identifier and is returned read-only. An empty update is **400**. An email that belongs to another user is **409**.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [View profile](#view-profile) | `GET /customers/profile` | [flowchart](./customer-profile/view-profile/view-profile-flowchart.md) | [sequence](./customer-profile/view-profile/view-profile-sequence-diagram.md) |
+| [Update profile](#update-profile) | `PATCH /customers/profile` | [flowchart](./customer-profile/update-profile/update-profile-flowchart.md) | [sequence](./customer-profile/update-profile/update-profile-sequence-diagram.md) |
+
+---
+
+### View profile
+
+`GET /customers/profile` — return the authenticated customer's name, phone, email, and account flags.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /customers/profile"]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> Load[(Load customer and user by customerId)]
+
+    Load --> Found{Customer and user exist?}
+    Found -- No --> Res404[Return 404 Customer not found]
+    Found -- Yes --> Map[Map fullName, phoneNumber, email, phoneVerified, isActive]
+    Map --> Res200([Return 200 OK + CustomerProfile])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Auth as requireCustomerAuth
+    participant Customers as Customer Service
+    participant Store as Customer Repository
+
+    Client->>API: GET /customers/profile<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
+
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Customers: getProfile(customerId)
+        Customers->>Store: getCustomer({ customerId })
+        Store-->>Customers: customer + user or null
+
+        alt customer or user missing
+            Customers-->>API: 404 Customer not found
+            API-->>Client: 404 Customer not found
+        else customer exists
+            Customers-->>API: profile
+            API-->>Client: 200 OK { customerId, fullName, phoneNumber, email, phoneVerified, isActive }
+        end
+    end
+```
+
+---
+
+### Update profile
+
+`PATCH /customers/profile` — only `fullName` and `email` change. An empty body is **400**. An email owned by another user is **409**. Sending `email: null` clears it.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["PATCH /customers/profile"]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> Validate{Body has fullName and/or email?}
+
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Load[(Load customer and user by customerId)]
+    Load --> Found{Customer and user exist?}
+    Found -- No --> Res404[Return 404 Customer not found]
+
+    Found -- Yes --> EmailSent{Email sent?}
+    EmailSent -- No --> Save[(Update sent fields on user)]
+    EmailSent -- Yes --> Taken{Email belongs to another user?}
+    Taken -- Yes --> Res409[Return 409 Conflict: Email already registered]
+    Taken -- No --> Save
+
+    Save --> Map[Map updated profile]
+    Map --> Res200([Return 200 OK + CustomerProfile])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Auth as requireCustomerAuth
+    participant Customers as Customer Service
+    participant Users as User Service
+    participant Store as User Repository
+
+    Client->>API: PATCH /customers/profile { fullName?, email? }<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
+
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else body has no fields
+        API-->>Client: 400 Bad Request
+    else valid customer
+        API->>Customers: updateProfile(customerId, body)
+        Customers->>Customers: getCustomerById(customerId)
+
+        alt customer or user missing
+            Customers-->>API: 404 Customer not found
+            API-->>Client: 404 Customer not found
+        else email belongs to another user
+            Customers->>Users: checkEmailIsAvailable(email, userId)
+            Users->>Store: getUserByEmail(email)
+            Store-->>Users: other user
+            Users-->>API: 409 Email already registered
+            API-->>Client: 409 Conflict
+        else fields are valid
+            Customers->>Users: updateProfile(userId, sent fields)
+            Users->>Store: updateProfile(userId, sent fields)
+            Store-->>Users: updated
+            Users-->>Customers: done
+            Customers-->>API: profile
+            API-->>Client: 200 OK { customerId, fullName, phoneNumber, email, phoneVerified, isActive }
         end
     end
 ```

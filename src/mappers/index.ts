@@ -14,6 +14,7 @@ export {
 export { toOrderRating } from './rating.mapper';
 export {
   toCustomerOrderHistory,
+  toCustomerProfile,
   toDeactivateAccount,
   toSetPreferredPaymentMethod,
 } from './customer.mapper';

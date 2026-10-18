@@ -4,7 +4,7 @@ import { AppError, AUTH_ERRORS } from '../errors';
 import { User } from '../models';
 import { userRepository } from '../repositories/user.repository';
 import { hashPassword, normalizeEmail } from '../shared';
-import { CreateUnverifiedCustomerInput } from '../types/user';
+import { CreateUnverifiedCustomerInput, UpdateUserProfileData } from '../types/user';
 
 export class UserService {
   async checkPhoneAndEmailAreAvailable(
@@ -77,6 +77,22 @@ export class UserService {
 
   async replacePassword(userId: number, password: string, manager?: EntityManager): Promise<void> {
     await userRepository.updatePassword(userId, await hashPassword(password), manager);
+  }
+
+  async checkEmailIsAvailable(email: string | null, userId: number): Promise<void> {
+    if (!email) {
+      return;
+    }
+
+    const user = await userRepository.getUserByEmail(email);
+
+    if (user && user.userId !== userId) {
+      throw AppError.conflict(AUTH_ERRORS.EMAIL_ALREADY_REGISTERED);
+    }
+  }
+
+  async updateProfile(userId: number, data: UpdateUserProfileData): Promise<void> {
+    await userRepository.updateProfile(userId, data);
   }
 
   async markPhoneVerified(userId: number): Promise<void> {

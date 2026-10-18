@@ -1,1 +1,6 @@
-export type { CreateUnverifiedCustomerInput, FindUsersByPhoneOrEmailInput, InsertUserData } from './user';
+export type {
+  CreateUnverifiedCustomerInput,
+  FindUsersByPhoneOrEmailInput,
+  InsertUserData,
+  UpdateUserProfileData,
+} from './user';

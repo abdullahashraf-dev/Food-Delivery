@@ -1,7 +1,7 @@
 import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { Role, User, UserType } from '../models';
-import { FindUsersByPhoneOrEmailInput, InsertUserData } from '../types/user';
+import { FindUsersByPhoneOrEmailInput, InsertUserData, UpdateUserProfileData } from '../types/user';
 
 export class UserRepository {
   private users(manager?: EntityManager): Repository<User> {
@@ -74,6 +74,14 @@ export class UserRepository {
 
   async updatePassword(userId: number, password: string, manager?: EntityManager): Promise<void> {
     await this.users(manager).update({ userId }, { password, updatedAt: new Date() });
+  }
+
+  async getUserByEmail(email: string): Promise<User | null> {
+    return this.users().findOneBy({ email });
+  }
+
+  async updateProfile(userId: number, data: UpdateUserProfileData): Promise<void> {
+    await this.users().update({ userId }, { ...data, updatedAt: new Date() });
   }
 
   async deleteUserById(userId: number): Promise<void> {
