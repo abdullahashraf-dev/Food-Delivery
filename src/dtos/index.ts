@@ -32,11 +32,14 @@ export {
 } from './order/order-details.response.dto';
 export {
   AuthSessionResponseDto,
+  ForgotPasswordDto,
   LoginDto,
+  PasswordResetResponseDto,
   RefreshTokenDto,
   RegisterCustomerDto,
   RegisterCustomerResponseDto,
   ResendOtpDto,
+  ResetPasswordDto,
   VerifyPhoneDto,
 } from './auth';
 export { PlaceOrderDto } from './order/place-order.dto';

@@ -13,11 +13,13 @@ import { comparePassword, logger } from '../shared';
 import { OTP_DEV_BYPASS_CODE } from '../types/otp';
 import {
   AuthSession,
+  ForgotPasswordInput,
   LoginInput,
   RefreshInput,
   RegisterCustomerInput,
   RegisterCustomerResult,
   ResendOtpInput,
+  ResetPasswordInput,
   VerifyPhoneInput,
 } from '../types/auth';
 import { customerAuthRepository } from '../repositories/customer-auth.repository';
@@ -63,6 +65,31 @@ export class CustomerAuthService {
     this.queueOtpSms(customer.user.phone, otp.code);
 
     return { customerId: customer.customerId };
+  }
+
+  async forgotPassword(input: ForgotPasswordInput): Promise<void> {
+    const user = await this.findEligibleCustomer(input.phoneNumber);
+
+    if (!user) {
+      return;
+    }
+
+    const otp = await otpService.createOtp(user.userId);
+    this.queueOtpSms(user.phone, otp.code);
+  }
+
+  async resetPassword(input: ResetPasswordInput): Promise<void> {
+    const user = await this.findEligibleCustomer(input.phoneNumber);
+
+    if (!user) {
+      throw AppError.badRequest(AUTH_ERRORS.INCORRECT_CODE);
+    }
+
+    await otpService.verifyOtp(user.userId, input.otp);
+    await customerAuthRepository.runInTransaction(async (manager) => {
+      await userService.replacePassword(user.userId, input.password, manager);
+      await refreshTokenService.revokeAllForUser(user.userId, manager);
+    });
   }
 
   async login(input: LoginInput): Promise<AuthSession> {
@@ -117,6 +144,20 @@ export class CustomerAuthService {
     if (!matches) {
       throw AppError.unauthorized(AUTH_ERRORS.INVALID_CREDENTIALS);
     }
+  }
+
+  private async findEligibleCustomer(phoneNumber: string): Promise<User | null> {
+    const user = await userService.findUserByPhone(phoneNumber);
+
+    if (!user?.customer || user.userType?.name !== UserTypeName.CUSTOMER) {
+      return null;
+    }
+
+    if (!user.phoneVerified || !user.customer.isActive) {
+      return null;
+    }
+
+    return user;
   }
 
   private checkIfCustomerIsActiveAndVerified(user: User): Customer {

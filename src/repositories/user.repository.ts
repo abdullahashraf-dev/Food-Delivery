@@ -72,6 +72,10 @@ export class UserRepository {
     await this.users().update({ userId }, { phoneVerified: true, updatedAt: new Date() });
   }
 
+  async updatePassword(userId: number, password: string, manager?: EntityManager): Promise<void> {
+    await this.users(manager).update({ userId }, { password, updatedAt: new Date() });
+  }
+
   async deleteUserById(userId: number): Promise<void> {
     await this.users().delete({ userId });
   }

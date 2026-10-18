@@ -13,8 +13,11 @@ import {
   RateDeliveredOrderDto,
   TrackOrderStatusResponseDto,
   ErrorResponseDto,
+  ForgotPasswordDto,
   LoginDto,
+  PasswordResetResponseDto,
   RefreshTokenDto,
+  ResetPasswordDto,
   RegisterCustomerDto,
   RegisterCustomerResponseDto,
   ResendOtpDto,
@@ -181,6 +184,65 @@ customerRoutes.post(
   '/refresh',
   validateRequest({ body: RefreshTokenDto }),
   customerAuthController.refresh,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/forgot-password',
+  tags: ['Auth'],
+  summary: 'Request a password reset code',
+  description:
+    'Stores a reset code for an active, verified customer. The response is the same when the phone is unknown, unverified, or deactivated. SMS sending is not implemented yet.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: ForgotPasswordDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Reset code stored when the account can reset its password',
+      content: { 'application/json': { schema: successResponse(PasswordResetResponseDto) } },
+    },
+    400: { description: 'Invalid request body', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/forgot-password',
+  validateRequest({ body: ForgotPasswordDto }),
+  customerAuthController.forgotPassword,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/reset-password',
+  tags: ['Auth'],
+  summary: 'Reset customer password',
+  description:
+    'Checks the latest unused code, replaces the password, and revokes every refresh token. Does not issue a session.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: ResetPasswordDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Password updated and existing sessions revoked',
+      content: { 'application/json': { schema: successResponse(PasswordResetResponseDto) } },
+    },
+    400: { description: 'Invalid input, missing/expired code, or incorrect code', ...errorContent },
+    429: { description: 'Too many incorrect code attempts', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/reset-password',
+  validateRequest({ body: ResetPasswordDto }),
+  customerAuthController.resetPassword,
 );
 
 registry.registerPath({

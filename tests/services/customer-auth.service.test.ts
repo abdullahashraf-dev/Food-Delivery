@@ -7,6 +7,8 @@ import type { CustomerAuthService } from '../../src/services/customer-auth.servi
 const checkPhoneAndEmailAreAvailable = mock.fn();
 const createUserWithTypeCustomer = mock.fn();
 const getUserByPhone = mock.fn();
+const findUserByPhone = mock.fn();
+const replacePassword = mock.fn();
 const markPhoneVerified = mock.fn();
 const getCustomerById = mock.fn();
 const createCustomer = mock.fn();
@@ -16,6 +18,7 @@ const verifyOtp = mock.fn();
 const createCartForCustomer = mock.fn();
 const insertRefreshToken = mock.fn();
 const consumeRefreshToken = mock.fn();
+const revokeAllForUser = mock.fn();
 const runInTransaction = mock.fn();
 const comparePassword = mock.fn();
 const signAccessToken = mock.fn();
@@ -30,6 +33,8 @@ mock.module('../../src/services/user.service.ts', {
       checkPhoneAndEmailAreAvailable,
       createUserWithTypeCustomer,
       getUserByPhone,
+      findUserByPhone,
+      replacePassword,
       markPhoneVerified,
     },
   },
@@ -67,6 +72,7 @@ mock.module('../../src/services/refresh-token.service.ts', {
     refreshTokenService: {
       insertRefreshToken,
       consumeRefreshToken,
+      revokeAllForUser,
     },
   },
 });
@@ -137,6 +143,8 @@ describe('CustomerAuthService', () => {
       checkPhoneAndEmailAreAvailable,
       createUserWithTypeCustomer,
       getUserByPhone,
+      findUserByPhone,
+      replacePassword,
       markPhoneVerified,
       getCustomerById,
       createCustomer,
@@ -145,6 +153,7 @@ describe('CustomerAuthService', () => {
       verifyOtp,
       insertRefreshToken,
       consumeRefreshToken,
+      revokeAllForUser,
       createCartForCustomer,
       runInTransaction,
       comparePassword,
@@ -241,6 +250,107 @@ describe('CustomerAuthService', () => {
         assertAppError(409, AUTH_ERRORS.PHONE_ALREADY_VERIFIED),
       );
       assert.equal(createOtp.mock.calls.length, 0);
+    });
+  });
+
+  describe('forgotPassword', () => {
+    const eligibleUser = {
+      ...customer.user,
+      phoneVerified: true,
+      customer: { customerId: 4, userId: 9, isActive: true },
+    };
+
+    it('stores a reset code for an active verified customer', async () => {
+      findUserByPhone.mock.mockImplementation(async () => eligibleUser);
+      createOtp.mock.mockImplementation(async () => ({ code: '123456' }));
+
+      assert.equal(await service.forgotPassword({ phoneNumber: '+970599000001' }), undefined);
+      assert.deepEqual(createOtp.mock.calls[0].arguments, [9]);
+    });
+
+    it('returns success without storing a code when the phone cannot reset', async () => {
+      const ineligibleUsers = [
+        null,
+        { ...eligibleUser, phoneVerified: false },
+        { ...eligibleUser, customer: { ...eligibleUser.customer, isActive: false } },
+        { ...eligibleUser, customer: null, userType: { name: UserTypeName.RESTAURANT_USER } },
+      ];
+
+      for (const user of ineligibleUsers) {
+        findUserByPhone.mock.resetCalls();
+        createOtp.mock.resetCalls();
+        findUserByPhone.mock.mockImplementation(async () => user);
+
+        assert.equal(await service.forgotPassword({ phoneNumber: '+970599000001' }), undefined);
+        assert.equal(createOtp.mock.calls.length, 0);
+      }
+    });
+  });
+
+  describe('resetPassword', () => {
+    const eligibleUser = {
+      ...customer.user,
+      phoneVerified: true,
+      customer: { customerId: 4, userId: 9, isActive: true },
+    };
+
+    it('replaces the password and revokes every refresh token', async () => {
+      findUserByPhone.mock.mockImplementation(async () => eligibleUser);
+      verifyOtp.mock.mockImplementation(async () => undefined);
+      runInTransaction.mock.mockImplementation(async (work: (manager: object) => Promise<unknown>) =>
+        work({}),
+      );
+      replacePassword.mock.mockImplementation(async () => undefined);
+      revokeAllForUser.mock.mockImplementation(async () => undefined);
+
+      assert.equal(
+        await service.resetPassword({
+          phoneNumber: '+970599000001',
+          otp: '123456',
+          password: 'password1',
+        }),
+        undefined,
+      );
+      assert.deepEqual(verifyOtp.mock.calls[0].arguments, [9, '123456']);
+      assert.deepEqual(replacePassword.mock.calls[0].arguments[0], 9);
+      assert.deepEqual(replacePassword.mock.calls[0].arguments[1], 'password1');
+      assert.deepEqual(revokeAllForUser.mock.calls[0].arguments[0], 9);
+      assert.equal(signAccessToken.mock.calls.length, 0);
+    });
+
+    it('returns the same incorrect-code error when the phone cannot reset', async () => {
+      findUserByPhone.mock.mockImplementation(async () => null);
+
+      await assert.rejects(
+        () =>
+          service.resetPassword({
+            phoneNumber: '+970599000000',
+            otp: '123456',
+            password: 'password1',
+          }),
+        assertAppError(400, AUTH_ERRORS.INCORRECT_CODE),
+      );
+      assert.equal(verifyOtp.mock.calls.length, 0);
+      assert.equal(replacePassword.mock.calls.length, 0);
+    });
+
+    it('does not change the password when the code is rejected', async () => {
+      findUserByPhone.mock.mockImplementation(async () => eligibleUser);
+      verifyOtp.mock.mockImplementation(async () => {
+        throw AppError.badRequest(AUTH_ERRORS.INCORRECT_CODE);
+      });
+
+      await assert.rejects(
+        () =>
+          service.resetPassword({
+            phoneNumber: '+970599000001',
+            otp: '000000',
+            password: 'password1',
+          }),
+        assertAppError(400, AUTH_ERRORS.INCORRECT_CODE),
+      );
+      assert.equal(runInTransaction.mock.calls.length, 0);
+      assert.equal(replacePassword.mock.calls.length, 0);
     });
   });
 

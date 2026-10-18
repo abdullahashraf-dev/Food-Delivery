@@ -19,4 +19,6 @@ export const AUTH_ERRORS = {
 
 export const AUTH_MESSAGES = {
   VERIFICATION_CODE_SENT: 'Verification code sent',
+  PASSWORD_RESET_CODE_SENT: 'If an account exists for this phone, a reset code was sent',
+  PASSWORD_UPDATED: 'Password updated',
 } as const;
