@@ -5,7 +5,9 @@ export type {
   LoginInput,
   RefreshInput,
   RegisterCustomerInput,
+  ForgotPasswordInput,
   RegisterCustomerResult,
   ResendOtpInput,
+  ResetPasswordInput,
   VerifyPhoneInput,
 } from './session';

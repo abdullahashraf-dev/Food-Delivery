@@ -348,7 +348,7 @@ sequenceDiagram
 
 ## Auth
 
-Customers register with phone and password, verify the phone with an OTP, then login. Protected customer routes use `Authorization: Bearer` with an access token. Refresh rotates the stored refresh token. SMS sending is not implemented yet; the OTP is logged in development.
+Customers register with phone and password, verify the phone with an OTP, then login. A verified customer can reset a forgotten password with the same phone OTP. Protected customer routes use `Authorization: Bearer` with an access token. Refresh rotates the stored refresh token. SMS sending is not implemented yet; the OTP is logged in development.
 
 An unverified phone cannot login or call protected routes (**403**). A deactivated customer cannot login, refresh, or call protected routes (**403**). Invalid credentials are **401**.
 
@@ -358,6 +358,8 @@ An unverified phone cannot login or call protected routes (**403**). A deactivat
 | [Verify phone](#verify-phone) | `POST /customers/verify-phone` | [flowchart](./customer-authentication/customer-verify/customer-verify-flowchart.md) | [sequence](./customer-authentication/customer-verify/customer-verify-sequence-diagram.md) |
 | [Resend OTP](#resend-otp) | `POST /customers/resend-otp` | [flowchart](./customer-authentication/customer-resend-otp/customer-resend-otp-flowchart.md) | [sequence](./customer-authentication/customer-resend-otp/customer-resend-otp-sequence-diagram.md) |
 | [Login](#login) | `POST /customers/login` | [flowchart](./customer-authentication/customer-login/customer-login-flowchart.md) | [sequence](./customer-authentication/customer-login/customer-login-sequence-diagram.md) |
+| [Forgot password](#forgot-password) | `POST /customers/forgot-password` | [flowchart](./customer-authentication/customer-forgot-password/customer-forgot-password-flowchart.md) | [sequence](./customer-authentication/customer-forgot-password/customer-forgot-password-sequence-diagram.md) |
+| [Reset password](#reset-password) | `POST /customers/reset-password` | [flowchart](./customer-authentication/customer-reset-password/customer-reset-password-flowchart.md) | [sequence](./customer-authentication/customer-reset-password/customer-reset-password-sequence-diagram.md) |
 | [Refresh](#refresh) | `POST /customers/refresh` | [flowchart](./customer-authentication/customer-refresh/customer-refresh-flowchart.md) | [sequence](./customer-authentication/customer-refresh/customer-refresh-sequence-diagram.md) |
 
 ---
@@ -624,6 +626,128 @@ sequenceDiagram
         Auth-->>API: session
         API-->>App: 200 OK { accessToken, refreshToken, customerId }
         App-->>Customer: Show customer home screen
+    end
+```
+
+---
+
+### Forgot password
+
+`POST /customers/forgot-password` — store a reset code for an active, verified customer. Unknown, unverified, and deactivated phones get the same **200** and no code is stored.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/forgot-password]) --> CheckInput{Valid phoneNumber?}
+    CheckInput -- No --> Res400[Return 400 Bad Request]
+    CheckInput -- Yes --> LoadUser[(Load user by phone)]
+
+    LoadUser --> Eligible{Active verified customer?}
+    Eligible -- No --> Res200([Return 200 OK: same message, no code stored])
+
+    Eligible -- Yes --> CreateOtp[(Invalidate unused OTP and store a new code)]
+    CreateOtp --> QueueSms[Queue OTP SMS TODO: log code in development]
+    QueueSms --> Res200
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant API as Auth Controller
+    participant Auth as Customer Auth Service
+    participant Users as User Service
+    participant OTP as OTP Service
+
+    Customer->>App: Enters phone number
+    App->>API: POST /customers/forgot-password { phoneNumber }
+    API->>Auth: forgotPassword(input)
+    Auth->>Users: findUserByPhone(phoneNumber)
+
+    alt Unknown, unverified, deactivated, or not a customer
+        Auth-->>API: no code stored
+        API-->>App: 200 OK same message
+        App-->>Customer: Show code sent
+    else Active verified customer
+        Auth->>OTP: createOtp(userId)
+        Auth->>Auth: Queue OTP SMS (TODO; log in development)
+        Auth-->>API: done
+        API-->>App: 200 OK same message
+        App-->>Customer: Show code sent
+    end
+```
+
+---
+
+### Reset password
+
+`POST /customers/reset-password` — check the code, replace the password, and revoke every refresh token in one transaction. No session is issued. A phone that cannot reset returns the same **400** as an incorrect code.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/reset-password]) --> CheckInput{Valid phoneNumber, otp, and password?}
+    CheckInput -- No --> Res400[Return 400 Bad Request]
+    CheckInput -- Yes --> LoadUser[(Load user by phone)]
+
+    LoadUser --> Eligible{Active verified customer?}
+    Eligible -- No --> Res400Code[Return 400 Bad Request: Incorrect verification code]
+
+    Eligible -- Yes --> VerifyOtp{Latest unused code valid?}
+    VerifyOtp -- Missing or expired --> Res400New[Return 400 Bad Request: Request a new code]
+    VerifyOtp -- Too many attempts --> Res429[Return 429 Too Many Requests]
+    VerifyOtp -- Incorrect --> Res400Code
+
+    VerifyOtp -- Correct --> Save[(Replace password hash and revoke every refresh token)]
+    Save --> Res200([Return 200 OK: password updated, no session])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant API as Auth Controller
+    participant Auth as Customer Auth Service
+    participant Users as User Service
+    participant OTP as OTP Service
+    participant Refresh as Refresh Token Service
+
+    Customer->>App: Enters phone, code, and new password
+    App->>API: POST /customers/reset-password { phoneNumber, otp, password }
+    API->>Auth: resetPassword(input)
+    Auth->>Users: findUserByPhone(phoneNumber)
+
+    alt Unknown, unverified, deactivated, or not a customer
+        Auth-->>API: 400 Incorrect verification code
+        API-->>App: 400 Bad Request
+    else Active verified customer
+        Auth->>OTP: verifyOtp(userId, otp)
+
+        alt Missing or expired code
+            OTP-->>Auth: 400 Request a new code
+            Auth-->>API: 400 Bad Request
+        else Too many attempts
+            OTP-->>Auth: 429 Request a new code
+            Auth-->>API: 429 Too Many Requests
+        else Incorrect code
+            OTP-->>Auth: 400 Incorrect verification code
+            Auth-->>API: 400 Bad Request
+        else Correct code
+            Auth->>Users: replacePassword(userId, password)
+            Auth->>Refresh: revokeAllForUser(userId)
+            Note over Auth,Refresh: Same database transaction
+            Auth-->>API: done
+            API-->>App: 200 OK password updated
+            App-->>Customer: Ask them to log in
+        end
     end
 ```
 

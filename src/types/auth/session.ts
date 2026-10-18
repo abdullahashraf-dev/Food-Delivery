@@ -27,6 +27,16 @@ export type ResendOtpInput = {
   customerId: number;
 };
 
+export type ForgotPasswordInput = {
+  phoneNumber: string;
+};
+
+export type ResetPasswordInput = {
+  phoneNumber: string;
+  otp: string;
+  password: string;
+};
+
 export type AuthSession = {
   accessToken: string;
   refreshToken: string;

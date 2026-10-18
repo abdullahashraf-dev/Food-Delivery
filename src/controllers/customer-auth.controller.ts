@@ -29,6 +29,18 @@ export class CustomerAuthController {
       .json(ok(toRegisterCustomer(customer), AUTH_MESSAGES.VERIFICATION_CODE_SENT));
   });
 
+  public forgotPassword: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    await customerAuthService.forgotPassword(req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok({}, AUTH_MESSAGES.PASSWORD_RESET_CODE_SENT));
+  });
+
+  public resetPassword: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    await customerAuthService.resetPassword(req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok({}, AUTH_MESSAGES.PASSWORD_UPDATED));
+  });
+
   public login: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const session = await customerAuthService.login(req.validated!.body);
 

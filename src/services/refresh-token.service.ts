@@ -1,3 +1,4 @@
+import type { EntityManager } from 'typeorm';
 import { AppError, AUTH_ERRORS } from '../errors';
 import { refreshTokenRepository } from '../repositories/refresh-token.repository';
 import { getRefreshTokenExpiresAt, hashRefreshToken } from '../shared/jwt';
@@ -19,6 +20,10 @@ export class RefreshTokenService {
     }
 
     await refreshTokenRepository.revokeRefreshToken(refreshToken.refreshTokenId);
+  }
+
+  async revokeAllForUser(userId: number, manager?: EntityManager): Promise<void> {
+    await refreshTokenRepository.revokeAllByUserId(userId, manager);
   }
 }
 

@@ -62,13 +62,21 @@ export class UserService {
   }
 
   async getUserByPhone(phoneNumber: string): Promise<User> {
-    const user = await userRepository.getUserByPhone(phoneNumber);
+    const user = await this.findUserByPhone(phoneNumber);
 
     if (!user) {
       throw AppError.unauthorized(AUTH_ERRORS.INVALID_CREDENTIALS);
     }
 
     return user;
+  }
+
+  async findUserByPhone(phoneNumber: string): Promise<User | null> {
+    return userRepository.getUserByPhone(phoneNumber);
+  }
+
+  async replacePassword(userId: number, password: string, manager?: EntityManager): Promise<void> {
+    await userRepository.updatePassword(userId, await hashPassword(password), manager);
   }
 
   async markPhoneVerified(userId: number): Promise<void> {
