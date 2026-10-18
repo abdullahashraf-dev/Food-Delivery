@@ -7,6 +7,7 @@ import {
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,
   CustomerProfileResponseDto,
+  ActivateAccountResponseDto,
   DeactivateAccountResponseDto,
   UpdateCustomerProfileDto,
   OrderDetailsParamsDto,
@@ -217,6 +218,37 @@ customerRoutes.post(
   '/logout',
   validateRequest({ body: RefreshTokenDto }),
   customerAuthController.logout,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/activate',
+  tags: ['Auth'],
+  summary: 'Activate a customer account',
+  description:
+    'Turns a deactivated, verified customer back on after the phone and password match. An already active account returns the same success response. Does not issue a session.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: LoginDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Account is active',
+      content: { 'application/json': { schema: successResponse(ActivateAccountResponseDto) } },
+    },
+    400: { description: 'Invalid request body', ...errorContent },
+    401: { description: 'Invalid phone number or password', ...errorContent },
+    403: { description: 'Phone is not verified', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/activate',
+  validateRequest({ body: LoginDto }),
+  customerAuthController.activateAccount,
 );
 
 registry.registerPath({
@@ -517,7 +549,7 @@ registry.registerPath({
   tags: ['Customer'],
   summary: 'Deactivate customer account',
   description:
-    'Sets the authenticated customer is_active to false. Returns 409 when the customer has an order that is pending, confirmed, or on the way. Requires a customer Bearer access token.',
+    'Sets the authenticated customer is_active to false and revokes every refresh token. Returns 409 when the customer has an order that is pending, confirmed, preparing, or on the way. Requires a customer Bearer access token.',
   security: CUSTOMER_BEARER_SECURITY,
   request: {},
   responses: {

@@ -1,7 +1,7 @@
 import { Request, RequestHandler, Response } from 'express';
 import { HttpStatus } from '../enums';
 import { AUTH_MESSAGES } from '../errors';
-import { toAuthSession, toRegisterCustomer } from '../mappers';
+import { toActivateAccount, toAuthSession, toRegisterCustomer } from '../mappers';
 import { asyncHandler } from '../middlewares';
 import { customerAuthService } from '../services';
 import { ok } from '../shared';
@@ -57,6 +57,12 @@ export class CustomerAuthController {
     await customerAuthService.logout(req.validated!.body);
 
     res.status(HttpStatus.OK).json(ok({}, AUTH_MESSAGES.LOGGED_OUT));
+  });
+
+  public activateAccount: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const account = await customerAuthService.activateAccount(req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok(toActivateAccount(account)));
   });
 }
 

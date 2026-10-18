@@ -13,6 +13,7 @@ export {
 } from './order.mapper';
 export { toOrderRating } from './rating.mapper';
 export {
+  toActivateAccount,
   toCustomerOrderHistory,
   toCustomerProfile,
   toDeactivateAccount,

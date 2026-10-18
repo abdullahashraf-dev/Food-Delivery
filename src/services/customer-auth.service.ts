@@ -22,6 +22,7 @@ import {
   ResetPasswordInput,
   VerifyPhoneInput,
 } from '../types/auth';
+import { ActivateAccountResult } from '../types/customer';
 import { customerAuthRepository } from '../repositories/customer-auth.repository';
 import { cartService } from './cart.service';
 import { customerService } from './customer.service';
@@ -100,6 +101,21 @@ export class CustomerAuthService {
     return this.issueCustomerSession(customer);
   }
 
+  async activateAccount(input: LoginInput): Promise<ActivateAccountResult> {
+    const user = await userService.getUserByPhone(input.phoneNumber);
+    await this.checkInvalidPassword(input.password, user.password);
+    const customer = this.checkVerifiedCustomer(user);
+
+    if (customer.isActive) {
+      return {
+        customerId: customer.customerId,
+        isActive: true,
+      };
+    }
+
+    return customerService.activateAccount(customer.customerId);
+  }
+
   async createrefreshToken(input: RefreshInput): Promise<AuthSession> {
     const userId = this.getRefreshUserId(input.refreshToken);
     await refreshTokenService.consumeRefreshToken(input.refreshToken);
@@ -165,7 +181,7 @@ export class CustomerAuthService {
     return user;
   }
 
-  private checkIfCustomerIsActiveAndVerified(user: User): Customer {
+  private checkVerifiedCustomer(user: User): Customer {
     const customer = user.customer;
 
     if (!customer || user.userType?.name !== UserTypeName.CUSTOMER) {
@@ -175,6 +191,12 @@ export class CustomerAuthService {
     if (!user.phoneVerified) {
       throw AppError.forbidden(AUTH_ERRORS.PHONE_NOT_VERIFIED);
     }
+
+    return customer;
+  }
+
+  private checkIfCustomerIsActiveAndVerified(user: User): Customer {
+    const customer = this.checkVerifiedCustomer(user);
 
     if (!customer.isActive) {
       throw AppError.forbidden(CUSTOMER_ERRORS.ACCOUNT_DEACTIVATED);

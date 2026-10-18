@@ -45,6 +45,7 @@ export {
 } from './auth';
 export { PlaceOrderDto } from './order/place-order.dto';
 export {
+  ActivateAccountResponseDto,
   CustomerOrderHistoryItemDto,
   CustomerOrderHistoryQueryDto,
   CustomerOrderHistoryResponseDto,

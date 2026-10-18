@@ -350,7 +350,7 @@ sequenceDiagram
 
 Customers register with phone and password, verify the phone with an OTP, then login. A verified customer can reset a forgotten password with the same phone OTP. Protected customer routes use `Authorization: Bearer` with an access token. Refresh rotates the stored refresh token. Logout revokes the presented refresh token; the access token stays valid until it expires. SMS sending is not implemented yet; the OTP is logged in development.
 
-An unverified phone cannot login or call protected routes (**403**). A deactivated customer cannot login, refresh, or call protected routes (**403**). Invalid credentials are **401**.
+An unverified phone cannot login or call protected routes (**403**). A deactivated customer cannot login, refresh, or call protected routes (**403**). `POST /customers/activate` turns that account back on with the same phone and password, and does not issue a session. Invalid credentials are **401**.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
@@ -362,6 +362,7 @@ An unverified phone cannot login or call protected routes (**403**). A deactivat
 | [Reset password](#reset-password) | `POST /customers/reset-password` | [flowchart](./customer-authentication/customer-reset-password/customer-reset-password-flowchart.md) | [sequence](./customer-authentication/customer-reset-password/customer-reset-password-sequence-diagram.md) |
 | [Refresh](#refresh) | `POST /customers/refresh` | [flowchart](./customer-authentication/customer-refresh/customer-refresh-flowchart.md) | [sequence](./customer-authentication/customer-refresh/customer-refresh-sequence-diagram.md) |
 | [Logout](#logout) | `POST /customers/logout` | [flowchart](./customer-authentication/customer-logout/customer-logout-flowchart.md) | [sequence](./customer-authentication/customer-logout/customer-logout-sequence-diagram.md) |
+| [Activate account](#activate-account) | `POST /customers/activate` | [flowchart](./customer-authentication/customer-activate/customer-activate-flowchart.md) | [sequence](./customer-authentication/customer-activate/customer-activate-sequence-diagram.md) |
 
 ---
 
@@ -877,14 +878,83 @@ sequenceDiagram
 
 ---
 
+### Activate account
+
+`POST /customers/activate` — set `customer.is_active` to true for a verified customer after the phone and password match. An already active account returns the same **200**. Wrong phone or password is **401**. An unverified phone is **403**. This does not issue a session; the client logs in afterward.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/activate]) --> CheckInput{Valid phoneNumber and password?}
+    CheckInput -- No --> Res400[Return 400 Bad Request]
+    CheckInput -- Yes --> LoadUser[(Load user by phone)]
+
+    LoadUser --> UserExists{User exists and password matches?}
+    UserExists -- No --> Res401[Return 401 Unauthorized: Invalid credentials]
+
+    UserExists -- Yes --> IsCustomer{User is a customer?}
+    IsCustomer -- No --> Res401
+
+    IsCustomer -- Yes --> PhoneVerified{Phone verified?}
+    PhoneVerified -- No --> Res403[Return 403 Forbidden: Phone not verified]
+
+    PhoneVerified -- Yes --> Already{Account already active?}
+    Already -- Yes --> Res200([Return 200 OK: customerId, isActive true])
+    Already -- No --> Enable[(Set is_active true)]
+    Enable --> Res200
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant API as Auth Controller
+    participant Auth as Customer Auth Service
+    participant Users as User Service
+    participant Customers as Customer Service
+
+    Customer->>App: Enters phone and password
+    App->>API: POST /customers/activate { phoneNumber, password }
+    API->>Auth: activateAccount(input)
+    Auth->>Users: getUserByPhone(phoneNumber)
+
+    alt User missing or password mismatch
+        Auth-->>API: 401 Unauthorized
+        API-->>App: 401 Unauthorized
+    else Not a customer
+        Auth-->>API: 401 Unauthorized
+        API-->>App: 401 Unauthorized
+    else Phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>App: 403 Forbidden
+    else Already active
+        Auth-->>API: { customerId, isActive: true }
+        API-->>App: 200 OK
+        App-->>Customer: Ask them to log in
+    else Deactivated verified customer
+        Auth->>Customers: activateAccount(customerId)
+        Customers-->>Auth: { customerId, isActive: true }
+        Auth-->>API: { customerId, isActive: true }
+        API-->>App: 200 OK
+        App-->>Customer: Ask them to log in
+    end
+```
+
+---
+
 ## Profile
 
-A customer reads and updates their own profile with a Bearer access token. Name and email live on `user`. Phone is the login identifier and is returned read-only. An empty update is **400**. An email that belongs to another user is **409**.
+A customer reads and updates their own profile with a Bearer access token. Name and email live on `user`. Phone is the login identifier and is returned read-only. An empty update is **400**. An email that belongs to another user is **409**. Deactivation sets `customer.is_active` to false and revokes every refresh token. An order that is pending, confirmed, preparing, or on the way blocks deactivation with **409**.
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
 | [View profile](#view-profile) | `GET /customers/profile` | [flowchart](./customer-profile/view-profile/view-profile-flowchart.md) | [sequence](./customer-profile/view-profile/view-profile-sequence-diagram.md) |
 | [Update profile](#update-profile) | `PATCH /customers/profile` | [flowchart](./customer-profile/update-profile/update-profile-flowchart.md) | [sequence](./customer-profile/update-profile/update-profile-sequence-diagram.md) |
+| [Deactivate account](#deactivate-account) | `POST /customers/deactivate` | [flowchart](./customer-profile/deactivate-account/deactivate-account-flowchart.md) | [sequence](./customer-profile/deactivate-account/deactivate-account-sequence-diagram.md) |
 
 ---
 
@@ -1017,6 +1087,65 @@ sequenceDiagram
             Users-->>Customers: done
             Customers-->>API: profile
             API-->>Client: 200 OK { customerId, fullName, phoneNumber, email, phoneVerified, isActive }
+        end
+    end
+```
+
+---
+
+### Deactivate account
+
+`POST /customers/deactivate` — set `customer.is_active` to false and revoke every refresh token for the authenticated customer. An order that is pending, confirmed, preparing, or on the way returns **409** and leaves the account active.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/deactivate]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> InProgress{Order pending, confirmed, preparing, or on the way?}
+    InProgress -- Yes --> Res409[Return 409 Conflict]
+    InProgress -- No --> Save[(Set is_active false and revoke refresh tokens)]
+    Save --> Res200([Return 200 OK: customerId, isActive false])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Auth as requireCustomerAuth
+    participant Customers as Customer Service
+    participant Orders as Order Service
+    participant Store as Customer Repository
+    participant Refresh as Refresh Token Service
+
+    Client->>API: POST /customers/deactivate<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
+
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Customers: deactivateAccount(customerId, userId)
+        Customers->>Orders: CustomerhasInProgressOrder(customerId)
+
+        alt order in progress
+            Orders-->>Customers: true
+            Customers-->>API: 409 Conflict
+            API-->>Client: 409 Conflict
+        else no order in progress
+            Customers->>Store: set is_active false
+            Customers->>Refresh: revokeAllForUser(userId)
+            Customers-->>API: { customerId, isActive: false }
+            API-->>Client: 200 OK
         end
     end
 ```

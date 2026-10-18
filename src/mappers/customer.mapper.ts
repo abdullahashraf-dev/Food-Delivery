@@ -1,11 +1,12 @@
 import {
   CustomerOrderHistoryItemDto,
   CustomerOrderHistoryResponseDto,
+  ActivateAccountResponseDto,
   CustomerProfileResponseDto,
   DeactivateAccountResponseDto,
   SetPreferredPaymentMethodResponseDto,
 } from '../dtos';
-import { CustomerProfile, DeactivateAccountResult } from '../types/customer';
+import { ActivateAccountResult, CustomerProfile, DeactivateAccountResult } from '../types/customer';
 import { ListCustomerOrdersResult, OrderListRow } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
 
@@ -41,6 +42,11 @@ export const toCustomerProfile = (input: CustomerProfile): CustomerProfileRespon
   phoneNumber: input.phoneNumber,
   email: input.email,
   phoneVerified: input.phoneVerified,
+  isActive: input.isActive,
+});
+
+export const toActivateAccount = (input: ActivateAccountResult): ActivateAccountResponseDto => ({
+  customerId: input.customerId,
   isActive: input.isActive,
 });
 
