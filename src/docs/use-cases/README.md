@@ -348,7 +348,7 @@ sequenceDiagram
 
 ## Auth
 
-Customers register with phone and password, verify the phone with an OTP, then login. A verified customer can reset a forgotten password with the same phone OTP. Protected customer routes use `Authorization: Bearer` with an access token. Refresh rotates the stored refresh token. SMS sending is not implemented yet; the OTP is logged in development.
+Customers register with phone and password, verify the phone with an OTP, then login. A verified customer can reset a forgotten password with the same phone OTP. Protected customer routes use `Authorization: Bearer` with an access token. Refresh rotates the stored refresh token. Logout revokes the presented refresh token; the access token stays valid until it expires. SMS sending is not implemented yet; the OTP is logged in development.
 
 An unverified phone cannot login or call protected routes (**403**). A deactivated customer cannot login, refresh, or call protected routes (**403**). Invalid credentials are **401**.
 
@@ -361,6 +361,7 @@ An unverified phone cannot login or call protected routes (**403**). A deactivat
 | [Forgot password](#forgot-password) | `POST /customers/forgot-password` | [flowchart](./customer-authentication/customer-forgot-password/customer-forgot-password-flowchart.md) | [sequence](./customer-authentication/customer-forgot-password/customer-forgot-password-sequence-diagram.md) |
 | [Reset password](#reset-password) | `POST /customers/reset-password` | [flowchart](./customer-authentication/customer-reset-password/customer-reset-password-flowchart.md) | [sequence](./customer-authentication/customer-reset-password/customer-reset-password-sequence-diagram.md) |
 | [Refresh](#refresh) | `POST /customers/refresh` | [flowchart](./customer-authentication/customer-refresh/customer-refresh-flowchart.md) | [sequence](./customer-authentication/customer-refresh/customer-refresh-sequence-diagram.md) |
+| [Logout](#logout) | `POST /customers/logout` | [flowchart](./customer-authentication/customer-logout/customer-logout-flowchart.md) | [sequence](./customer-authentication/customer-logout/customer-logout-sequence-diagram.md) |
 
 ---
 
@@ -815,6 +816,62 @@ sequenceDiagram
                 API-->>App: 200 OK { accessToken, refreshToken, customerId }
             end
         end
+    end
+```
+
+---
+
+### Logout
+
+`POST /customers/logout` — revoke the presented refresh token. A missing, expired, or already revoked token still returns **200**. An invalid refresh JWT is **401**. The access token stays valid until it expires.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start([POST /customers/logout]) --> CheckInput{Valid refreshToken?}
+    CheckInput -- No --> Res400[Return 400 Bad Request]
+    CheckInput -- Yes --> VerifyJwt{Refresh JWT valid?}
+    VerifyJwt -- No --> Res401[Return 401 Unauthorized]
+
+    VerifyJwt -- Yes --> Lookup[(Load stored refresh token hash)]
+    Lookup --> Active{Token active and owned by this user?}
+    Active -- No --> Res200([Return 200 OK: already signed out])
+    Active -- Yes --> Revoke[(Set revoked_at)]
+    Revoke --> Res200
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant App
+    participant API as Auth Controller
+    participant Auth as Customer Auth Service
+    participant Refresh as Refresh Token Service
+
+    Customer->>App: Taps log out
+    App->>API: POST /customers/logout { refreshToken }
+    API->>Auth: logout(input)
+    Auth->>Auth: Verify refresh JWT
+
+    alt Invalid JWT
+        Auth-->>API: 401 Unauthorized
+        API-->>App: 401 Unauthorized
+    else Valid JWT
+        Auth->>Refresh: revokePresentedToken(userId, refreshToken)
+
+        alt Hash missing, expired, revoked, or owned by someone else
+            Refresh-->>Auth: no change
+        else Active token for this user
+            Refresh->>Refresh: Set revoked_at
+        end
+
+        Auth-->>API: done
+        API-->>App: 200 OK Logged out
+        App-->>Customer: Show login screen
     end
 ```
 

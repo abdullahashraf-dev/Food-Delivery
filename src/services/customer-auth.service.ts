@@ -108,6 +108,11 @@ export class CustomerAuthService {
     return this.issueCustomerSession(customer);
   }
 
+  async logout(input: RefreshInput): Promise<void> {
+    const userId = this.getRefreshUserId(input.refreshToken);
+    await refreshTokenService.revokePresentedToken(userId, input.refreshToken);
+  }
+
   private async issueCustomerSession(customer: Customer): Promise<AuthSession> {
     const accessToken = signAccessToken({
       userId: customer.userId,

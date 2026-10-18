@@ -1,6 +1,7 @@
 export { AuthSessionResponseDto } from './auth-session.response.dto';
 export { ForgotPasswordDto } from './forgot-password.dto';
 export { LoginDto } from './login.dto';
+export { LogoutResponseDto } from './logout.response.dto';
 export { PasswordResetResponseDto } from './password-reset.response.dto';
 export { RefreshTokenDto } from './refresh-token.dto';
 export { ResetPasswordDto } from './reset-password.dto';

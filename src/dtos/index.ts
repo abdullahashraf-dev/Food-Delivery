@@ -34,6 +34,7 @@ export {
   AuthSessionResponseDto,
   ForgotPasswordDto,
   LoginDto,
+  LogoutResponseDto,
   PasswordResetResponseDto,
   RefreshTokenDto,
   RegisterCustomerDto,

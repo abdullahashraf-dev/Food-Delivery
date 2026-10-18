@@ -17,6 +17,7 @@ import {
   ErrorResponseDto,
   ForgotPasswordDto,
   LoginDto,
+  LogoutResponseDto,
   PasswordResetResponseDto,
   RefreshTokenDto,
   ResetPasswordDto,
@@ -186,6 +187,36 @@ customerRoutes.post(
   '/refresh',
   validateRequest({ body: RefreshTokenDto }),
   customerAuthController.refresh,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/logout',
+  tags: ['Auth'],
+  summary: 'Log out the current customer session',
+  description:
+    'Revokes the presented refresh token. An already revoked or expired token still returns 200. The access token stays valid until it expires.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: RefreshTokenDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Session ended',
+      content: { 'application/json': { schema: successResponse(LogoutResponseDto) } },
+    },
+    400: { description: 'Invalid request body', ...errorContent },
+    401: { description: 'Refresh token JWT is invalid', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/logout',
+  validateRequest({ body: RefreshTokenDto }),
+  customerAuthController.logout,
 );
 
 registry.registerPath({
