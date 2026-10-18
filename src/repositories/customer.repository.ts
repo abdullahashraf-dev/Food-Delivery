@@ -25,8 +25,22 @@ export class CustomerRepository {
     await this.customers().delete({ userId });
   }
 
-  async deactivateAccount(customerId: number): Promise<void> {
-    await this.customers().update({ customerId }, { isActive: false, updatedAt: new Date() });
+  async runInTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
+    return AppDataSource.manager.transaction(work);
+  }
+
+  async deactivateAccount(customerId: number, manager?: EntityManager): Promise<void> {
+    await this.customers(manager).update(
+      { customerId },
+      { isActive: false, updatedAt: new Date() },
+    );
+  }
+
+  async activateAccount(customerId: number, manager?: EntityManager): Promise<void> {
+    await this.customers(manager).update(
+      { customerId },
+      { isActive: true, updatedAt: new Date() },
+    );
   }
 }
 

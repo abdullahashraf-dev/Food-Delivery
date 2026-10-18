@@ -13,6 +13,7 @@ const markPhoneVerified = mock.fn();
 const getCustomerById = mock.fn();
 const createCustomer = mock.fn();
 const getActiveCustomer = mock.fn();
+const activateAccount = mock.fn();
 const createOtp = mock.fn();
 const verifyOtp = mock.fn();
 const createCartForCustomer = mock.fn();
@@ -47,6 +48,7 @@ mock.module('../../src/services/customer.service.ts', {
       getCustomerById,
       createCustomer,
       getActiveCustomer,
+      activateAccount,
     },
   },
 });
@@ -151,6 +153,7 @@ describe('CustomerAuthService', () => {
       getCustomerById,
       createCustomer,
       getActiveCustomer,
+      activateAccount,
       createOtp,
       verifyOtp,
       insertRefreshToken,
@@ -412,6 +415,65 @@ describe('CustomerAuthService', () => {
         () => service.login({ phoneNumber: '+970599000001', password: 'password1' }),
         assertAppError(403, CUSTOMER_ERRORS.ACCOUNT_DEACTIVATED),
       );
+    });
+  });
+
+  describe('activateAccount', () => {
+    const verifiedUser = (isActive: boolean) => ({
+      ...customer.user,
+      phoneVerified: true,
+      customer: { customerId: 4, userId: 9, isActive },
+    });
+
+    it('returns 401 when the password does not match', async () => {
+      getUserByPhone.mock.mockImplementation(async () => verifiedUser(false));
+      comparePassword.mock.mockImplementation(async () => false);
+
+      await assert.rejects(
+        () => service.activateAccount({ phoneNumber: '+970599000001', password: 'wrong' }),
+        assertAppError(401, AUTH_ERRORS.INVALID_CREDENTIALS),
+      );
+      assert.equal(activateAccount.mock.calls.length, 0);
+    });
+
+    it('returns 403 when the phone is not verified', async () => {
+      getUserByPhone.mock.mockImplementation(async () => ({
+        ...customer.user,
+        phoneVerified: false,
+        customer: { customerId: 4, userId: 9, isActive: false },
+      }));
+      comparePassword.mock.mockImplementation(async () => true);
+
+      await assert.rejects(
+        () => service.activateAccount({ phoneNumber: '+970599000001', password: 'password1' }),
+        assertAppError(403, AUTH_ERRORS.PHONE_NOT_VERIFIED),
+      );
+      assert.equal(activateAccount.mock.calls.length, 0);
+    });
+
+    it('returns the active account without writing when it is already active', async () => {
+      getUserByPhone.mock.mockImplementation(async () => verifiedUser(true));
+      comparePassword.mock.mockImplementation(async () => true);
+
+      assert.deepEqual(
+        await service.activateAccount({ phoneNumber: '+970599000001', password: 'password1' }),
+        { customerId: 4, isActive: true },
+      );
+      assert.equal(activateAccount.mock.calls.length, 0);
+      assert.equal(signAccessToken.mock.calls.length, 0);
+    });
+
+    it('activates a deactivated verified customer without issuing a session', async () => {
+      getUserByPhone.mock.mockImplementation(async () => verifiedUser(false));
+      comparePassword.mock.mockImplementation(async () => true);
+      activateAccount.mock.mockImplementation(async () => ({ customerId: 4, isActive: true }));
+
+      assert.deepEqual(
+        await service.activateAccount({ phoneNumber: '+970599000001', password: 'password1' }),
+        { customerId: 4, isActive: true },
+      );
+      assert.deepEqual(activateAccount.mock.calls[0].arguments, [4]);
+      assert.equal(signAccessToken.mock.calls.length, 0);
     });
   });
 

@@ -65,7 +65,7 @@ export class CustomerController {
   });
 
   public deactivateAccount: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const account = await customerService.deactivateAccount(req.customerId!);
+    const account = await customerService.deactivateAccount(req.customerId!, req.userId!);
 
     res.status(HttpStatus.OK).json(ok(toDeactivateAccount(account)));
   });

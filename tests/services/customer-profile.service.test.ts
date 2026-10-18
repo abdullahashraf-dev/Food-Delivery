@@ -48,6 +48,12 @@ mock.module('../../src/services/order.service.ts', {
   },
 });
 
+mock.module('../../src/services/refresh-token.service.ts', {
+  namedExports: {
+    refreshTokenService: {},
+  },
+});
+
 let service: CustomerService;
 
 before(async () => {

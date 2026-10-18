@@ -10,6 +10,7 @@ import {
   UpdateAddressInput,
 } from '../types/address';
 import {
+  ActivateAccountResult,
   CustomerProfile,
   DeactivateAccountResult,
   FindCustomerInput,
@@ -22,6 +23,7 @@ import { addressService } from './address.service';
 import { orderService } from './order.service';
 import { paymentMethodService } from './payment-method.service';
 import { ratingService } from './rating.service';
+import { refreshTokenService } from './refresh-token.service';
 import { userService } from './user.service';
 
 export class CustomerService {
@@ -89,9 +91,21 @@ export class CustomerService {
     return this.toProfile(customer);
   }
 
-  async deactivateAccount(customerId: number): Promise<DeactivateAccountResult> {
+  async activateAccount(customerId: number): Promise<ActivateAccountResult> {
+    await customerRepository.activateAccount(customerId);
+
+    return {
+      customerId,
+      isActive: true,
+    };
+  }
+
+  async deactivateAccount(customerId: number, userId: number): Promise<DeactivateAccountResult> {
     await this.checkCustomerHasOrderInProgress(customerId);
-    await customerRepository.deactivateAccount(customerId);
+    await customerRepository.runInTransaction(async (manager) => {
+      await customerRepository.deactivateAccount(customerId, manager);
+      await refreshTokenService.revokeAllForUser(userId, manager);
+    });
 
     return {
       customerId,

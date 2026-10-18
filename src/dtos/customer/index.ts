@@ -1,3 +1,4 @@
+export * from './activate-account.response.dto';
 export * from './customer-profile.response.dto';
 export * from './deactivate-account.response.dto';
 export * from './update-customer-profile.dto';
