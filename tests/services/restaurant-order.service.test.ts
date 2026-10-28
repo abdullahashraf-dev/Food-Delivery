@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { before, describe, it, mock } from 'node:test';
 import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
 import type { RestaurantOrderService } from '../../src/services/restaurant-order.service';
+import { mockFn } from '../helpers/mock-fn';
 
-const getById = mock.fn();
-const listForRestaurant = mock.fn();
+const getById = mockFn();
+const listForRestaurant = mockFn();
 
 mock.module('../../src/services/restaurant.service.ts', {
   namedExports: {
@@ -18,8 +19,8 @@ mock.module('../../src/services/order.service.ts', {
   namedExports: {
     orderService: {
       listForRestaurant,
-      cancelByRestaurant: mock.fn(),
-      updateRestaurantOrderStatus: mock.fn(),
+      cancelByRestaurant: mockFn(),
+      updateRestaurantOrderStatus: mockFn(),
     },
   },
 });

@@ -18,6 +18,10 @@ export {
   RestaurantOrderHistoryResponseDto,
 } from './order/restaurant-order-history.response.dto';
 export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
+export { CreateMenuDto } from './restaurant/create-menu.dto';
+export { MenuResponseDto } from './restaurant/menu.response.dto';
+export { RegisterRestaurantDto } from './restaurant/register-restaurant.dto';
+export { RestaurantResponseDto } from './restaurant/restaurant.response.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';
 export { OrderDetailsParamsDto } from './order/order-details-params.dto';

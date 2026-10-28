@@ -36,6 +36,7 @@ export type { CreatedOtp, InsertOtpData } from './otp';
 export { OTP_DEV_BYPASS_CODE, OTP_DIGIT_COUNT, OTP_MAX_ATTEMPTS, OTP_TTL_MS } from './otp';
 export type { InsertRefreshTokenData } from './refresh-token';
 export type {
+  CreateRestaurantAdminInput,
   CreateUnverifiedCustomerInput,
   FindUsersByPhoneOrEmailInput,
   InsertUserData,
@@ -60,6 +61,16 @@ export type {
   OrderListRow,
   PlaceOrderPersistInput,
 } from './order';
+export type {
+  CreateMenuInput,
+  CreateMenuResult,
+  InsertMenuData,
+  InsertRestaurantData,
+  RegisterRestaurantInput,
+  RegisterRestaurantOwnerInput,
+  RegisterRestaurantPlaceInput,
+  RegisterRestaurantResult,
+} from './restaurant';
 export type {
   PaginatedResult,
   PaginatedRows,

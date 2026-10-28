@@ -4,8 +4,9 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { RoleName } from '../../src/enums';
 import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../src/errors';
 import { signAccessToken } from '../../src/shared/jwt';
+import { mockFn } from '../helpers/mock-fn';
 
-const getActiveCustomer = mock.fn();
+const getActiveCustomer = mockFn();
 
 mock.module('../../src/services/customer.service.ts', {
   namedExports: {

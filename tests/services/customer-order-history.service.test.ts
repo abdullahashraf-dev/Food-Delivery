@@ -4,9 +4,10 @@ import { OrderStatus } from '../../src/enums';
 import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../src/errors';
 import type { CustomerService } from '../../src/services/customer.service';
 import { orderListRow } from '../helpers/order-list-row';
+import { mockFn } from '../helpers/mock-fn';
 
-const getCustomer = mock.fn();
-const getCustomerOrders = mock.fn();
+const getCustomer = mockFn();
+const getCustomerOrders = mockFn();
 
 mock.module('../../src/repositories/customer.repository.ts', {
   namedExports: {

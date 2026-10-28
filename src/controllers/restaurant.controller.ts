@@ -1,8 +1,14 @@
 import { Request, Response, RequestHandler } from 'express';
 import { HttpStatus } from '../enums';
-import { toOrderDetailsResponse, toOrderItemInputs, toRestaurantOrderHistory } from '../mappers';
+import {
+  toMenuResponse,
+  toOrderDetailsResponse,
+  toOrderItemInputs,
+  toRestaurantOrderHistory,
+  toRestaurantResponse,
+} from '../mappers';
 import { asyncHandler } from '../middlewares';
-import { restaurantOrderService } from '../services';
+import { restaurantOrderService, restaurantService } from '../services';
 import { ok } from '../shared';
 
 export class RestaurantController {
@@ -35,6 +41,25 @@ export class RestaurantController {
       .json(
         ok(toOrderDetailsResponse(order, toOrderItemInputs(order.orderItems)), 'Order status updated'),
       );
+  });
+
+  public registerRestaurant: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { body } = req.validated!;
+    const restaurant = await restaurantService.registerRestaurant(body);
+
+    res
+      .status(HttpStatus.CREATED)
+      .json(ok(toRestaurantResponse(restaurant), 'Restaurant registered'));
+  });
+
+  public createMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+    const menu = await restaurantService.createMenu({
+      restaurantId: params.restaurantId,
+      isActive: body?.isActive,
+    });
+
+    res.status(HttpStatus.CREATED).json(ok(toMenuResponse(menu), 'Menu created'));
   });
 }
 

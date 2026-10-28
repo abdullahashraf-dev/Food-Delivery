@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import { before, beforeEach, describe, it, mock } from 'node:test';
+import type { RequestHandler } from 'express';
+import { RestaurantStatus } from '../../src/enums';
+import { AppError, AUTH_ERRORS, RESTAURANT_ERRORS } from '../../src/errors';
+import { invokeHandler } from '../helpers/invoke-handler';
+import { mockFn } from '../helpers/mock-fn';
+
+const registerRestaurant = mockFn();
+const createMenu = mockFn();
+
+mock.module('../../src/services/index.ts', {
+  namedExports: {
+    restaurantService: {
+      registerRestaurant,
+      createMenu,
+    },
+    restaurantOrderService: {
+      listOrders: mockFn(),
+      cancelOrder: mockFn(),
+      updateOrderStatus: mockFn(),
+    },
+  },
+});
+
+let restaurantController: {
+  registerRestaurant: RequestHandler;
+  createMenu: RequestHandler;
+};
+
+const registerBody = {
+  owner: {
+    fullName: 'Sara Owner',
+    phoneNumber: '+970599111111',
+    password: 'password',
+    email: 'owner@restaurant.local',
+  },
+  restaurant: {
+    name: 'Falafel King',
+    email: 'hello@falafel.local',
+    phone: '+970599111112',
+    logoUrl: 'https://cdn.example.com/logo.png',
+    bannerUrl: 'https://cdn.example.com/banner.png',
+    latitude: 31.9539,
+    longitude: 35.2347,
+  },
+};
+
+const registeredRestaurant = {
+  restaurantId: 7,
+  name: 'Falafel King',
+  email: 'hello@falafel.local',
+  phone: '+970599111112',
+  logoUrl: 'https://cdn.example.com/logo.png',
+  bannerUrl: 'https://cdn.example.com/banner.png',
+  status: RestaurantStatus.OPEN,
+  isActive: true,
+  averageRating: null,
+  createdAt: new Date('2026-10-27T10:00:00.000Z'),
+};
+
+before(async () => {
+  ({ restaurantController } = await import('../../src/controllers/restaurant.controller.ts'));
+});
+
+describe('RestaurantController registerRestaurant', () => {
+  beforeEach(() => {
+    registerRestaurant.mock.resetCalls();
+    createMenu.mock.resetCalls();
+  });
+
+  it('returns 201 with the registered restaurant', async () => {
+    registerRestaurant.mock.mockImplementation(async () => registeredRestaurant);
+
+    const response = await invokeHandler(restaurantController.registerRestaurant, {
+      validated: { body: registerBody },
+    });
+
+    assert.deepEqual(registerRestaurant.mock.calls[0].arguments, [registerBody]);
+    assert.deepEqual(response, {
+      statusCode: 201,
+      body: {
+        success: true,
+        message: 'Restaurant registered',
+        data: {
+          restaurantId: 7,
+          name: 'Falafel King',
+          email: 'hello@falafel.local',
+          phone: '+970599111112',
+          logoUrl: 'https://cdn.example.com/logo.png',
+          bannerUrl: 'https://cdn.example.com/banner.png',
+          status: 'open',
+          isActive: true,
+          averageRating: null,
+          createdAt: '2026-10-27T10:00:00.000Z',
+        },
+      },
+    });
+  });
+
+  it('forwards a phone-taken conflict from the service', async () => {
+    const error = AppError.conflict(AUTH_ERRORS.PHONE_ALREADY_REGISTERED);
+    registerRestaurant.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    await assert.rejects(
+      () => invokeHandler(restaurantController.registerRestaurant, { validated: { body: registerBody } }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController createMenu', () => {
+  beforeEach(() => {
+    registerRestaurant.mock.resetCalls();
+    createMenu.mock.resetCalls();
+  });
+
+  it('returns 201 with the created menu and forwards the body flag', async () => {
+    createMenu.mock.mockImplementation(async () => ({
+      menuId: 3,
+      restaurantId: 7,
+      isActive: false,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+    }));
+
+    const response = await invokeHandler(restaurantController.createMenu, {
+      validated: { params: { restaurantId: 7 }, body: { isActive: false } },
+    });
+
+    assert.deepEqual(createMenu.mock.calls[0].arguments, [
+      { restaurantId: 7, isActive: false },
+    ]);
+    assert.deepEqual(response, {
+      statusCode: 201,
+      body: {
+        success: true,
+        message: 'Menu created',
+        data: {
+          menuId: 3,
+          restaurantId: 7,
+          isActive: false,
+          createdAt: '2026-10-27T10:00:00.000Z',
+        },
+      },
+    });
+  });
+
+  it('calls the service with an undefined flag when no body is sent', async () => {
+    createMenu.mock.mockImplementation(async () => ({
+      menuId: 3,
+      restaurantId: 7,
+      isActive: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+    }));
+
+    const response = await invokeHandler(restaurantController.createMenu, {
+      validated: { params: { restaurantId: 7 } },
+    });
+
+    assert.deepEqual(createMenu.mock.calls[0].arguments, [
+      { restaurantId: 7, isActive: undefined },
+    ]);
+    assert.equal(response.statusCode, 201);
+  });
+
+  it('forwards a missing-restaurant error from the service', async () => {
+    const error = AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
+    createMenu.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    await assert.rejects(
+      () => invokeHandler(restaurantController.createMenu, { validated: { params: { restaurantId: 999 } } }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});

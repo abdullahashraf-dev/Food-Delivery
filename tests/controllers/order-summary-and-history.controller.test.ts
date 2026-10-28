@@ -6,10 +6,11 @@ import { AppError, CART_ERRORS } from '../../src/errors';
 import { CartItemResponse } from '../../src/types/cart';
 import { invokeHandler } from '../helpers/invoke-handler';
 import { orderListRow } from '../helpers/order-list-row';
+import { mockFn } from '../helpers/mock-fn';
 
-const getSummary = mock.fn();
-const listForRestaurant = mock.fn();
-const getCustomerOrders = mock.fn();
+const getSummary = mockFn();
+const listForRestaurant = mockFn();
+const getCustomerOrders = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {

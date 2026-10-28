@@ -3,12 +3,16 @@ import { restaurantController } from '../controllers';
 import { PUBLIC_ROUTE_SECURITY, registry } from '../docs/registry';
 import {
   CancelOrderDto,
+  CreateMenuDto,
   ErrorResponseDto,
+  MenuResponseDto,
   OrderDetailsResponseDto,
+  RegisterRestaurantDto,
   RestaurantIdParamsDto,
   RestaurantOrderHistoryQueryDto,
   RestaurantOrderHistoryResponseDto,
   RestaurantOrderParamsDto,
+  RestaurantResponseDto,
   UpdateOrderStatusDto,
   successResponse,
 } from '../dtos';
@@ -121,6 +125,83 @@ restaurantRoutes.patch(
   '/:restaurantId/orders/:orderId/status',
   validateRequest({ params: RestaurantOrderParamsDto, body: UpdateOrderStatusDto }),
   restaurantController.updateOrderStatus,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/restaurants',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Register a restaurant',
+  description:
+    'Creates the owner account with the restaurant admin role and the restaurant itself in one transaction. The owner phone or email must be available. The restaurant starts open and active, without an approval date. Returns 409 when the owner phone or email is already registered.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: RegisterRestaurantDto } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Restaurant registered',
+      content: { 'application/json': { schema: successResponse(RestaurantResponseDto) } },
+    },
+    400: {
+      description: 'Invalid request body',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    409: {
+      description: 'Owner phone or email already registered',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+restaurantRoutes.post(
+  '/',
+  validateRequest({ body: RegisterRestaurantDto }),
+  restaurantController.registerRestaurant,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/restaurants/{restaurantId}/menu',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Create a restaurant menu',
+  description:
+    'Creates the menu for a restaurant that does not have one yet. An unknown restaurant returns 404 and an existing menu returns 409. The menu starts active unless isActive is false.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    params: RestaurantIdParamsDto,
+    body: {
+      required: false,
+      content: { 'application/json': { schema: CreateMenuDto } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Menu created',
+      content: { 'application/json': { schema: successResponse(MenuResponseDto) } },
+    },
+    400: {
+      description: 'Invalid restaurant id or body',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    404: {
+      description: 'Restaurant not found',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    409: {
+      description: 'Restaurant already has a menu',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+  },
+});
+
+restaurantRoutes.post(
+  '/:restaurantId/menu',
+  validateRequest({ params: RestaurantIdParamsDto, body: CreateMenuDto }),
+  restaurantController.createMenu,
 );
 
 export { restaurantRoutes };

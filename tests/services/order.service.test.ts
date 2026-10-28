@@ -5,10 +5,11 @@ import { AppError, CART_ERRORS } from '../../src/errors';
 import type { OrderService } from '../../src/services/order.service';
 import { CartItemResponse } from '../../src/types/cart';
 import { orderListRow } from '../helpers/order-list-row';
+import { mockFn } from '../helpers/mock-fn';
 
-const viewCart = mock.fn();
-const getOrdersByCustomerId = mock.fn();
-const findByRestaurantId = mock.fn();
+const viewCart = mockFn();
+const getOrdersByCustomerId = mockFn();
+const findByRestaurantId = mockFn();
 
 mock.module('../../src/repositories/order.repository.ts', {
   namedExports: {
@@ -23,7 +24,7 @@ mock.module('../../src/services/cart.service.ts', {
   namedExports: {
     cartService: {
       viewCart,
-      clearCartLines: mock.fn(),
+      clearCartLines: mockFn(),
     },
   },
 });
@@ -31,15 +32,15 @@ mock.module('../../src/services/cart.service.ts', {
 mock.module('../../src/services/transaction.service.ts', {
   namedExports: {
     transactionService: {
-      insertPayment: mock.fn(),
-      cancelPendingPayments: mock.fn(),
+      insertPayment: mockFn(),
+      cancelPendingPayments: mockFn(),
     },
   },
 });
 
 mock.module('../../src/handlers/place-order/index.ts', {
   namedExports: {
-    buildPlaceOrderChain: mock.fn(),
+    buildPlaceOrderChain: mockFn(),
   },
 });
 

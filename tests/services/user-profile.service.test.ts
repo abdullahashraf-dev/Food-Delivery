@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { AppError, AUTH_ERRORS } from '../../src/errors';
 import type { UserService } from '../../src/services/user.service';
+import { mockFn } from '../helpers/mock-fn';
 
-const getUserByEmail = mock.fn();
-const updateProfile = mock.fn();
+const getUserByEmail = mockFn();
+const updateProfile = mockFn();
 
 mock.module('../../src/repositories/user.repository.ts', {
   namedExports: {

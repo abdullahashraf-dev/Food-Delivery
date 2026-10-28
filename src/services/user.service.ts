@@ -4,7 +4,11 @@ import { AppError, AUTH_ERRORS } from '../errors';
 import { User } from '../models';
 import { userRepository } from '../repositories/user.repository';
 import { hashPassword, normalizeEmail } from '../shared';
-import { CreateUnverifiedCustomerInput, UpdateUserProfileData } from '../types/user';
+import {
+  CreateRestaurantAdminInput,
+  CreateUnverifiedCustomerInput,
+  UpdateUserProfileData,
+} from '../types/user';
 
 export class UserService {
   async checkPhoneAndEmailAreAvailable(
@@ -46,6 +50,30 @@ export class UserService {
 
     if (!userType || !role) {
       throw new Error('Customer identity is not seeded');
+    }
+
+    return userRepository.insertUser(
+      {
+        name: input.fullName,
+        phone: input.phoneNumber,
+        email: normalizeEmail(input.email),
+        password: await hashPassword(input.password),
+        userTypeId: userType.userTypeId,
+        roleId: role.roleId,
+      },
+      manager,
+    );
+  }
+
+  async createUserWithTypeRestaurantAdmin(
+    input: CreateRestaurantAdminInput,
+    manager?: EntityManager,
+  ): Promise<User> {
+    const userType = await userRepository.getUserTypeByName(UserTypeName.RESTAURANT_USER, manager);
+    const role = await userRepository.getRoleByName(RoleName.RESTAURANT_ADMIN, manager);
+
+    if (!userType || !role) {
+      throw new Error('Restaurant admin identity is not seeded');
     }
 
     return userRepository.insertUser(
