@@ -418,6 +418,100 @@ describe('CustomerAuthService', () => {
     });
   });
 
+  describe('sendLoginOtp', () => {
+    const eligibleUser = {
+      ...customer.user,
+      phoneVerified: true,
+      customer: { customerId: 4, userId: 9, isActive: true },
+    };
+
+    it('stores a login code for an active verified customer', async () => {
+      findUserByPhone.mock.mockImplementation(async () => eligibleUser);
+      createOtp.mock.mockImplementation(async () => ({ code: '123456' }));
+
+      assert.equal(await service.sendLoginOtp({ phoneNumber: '+970599000001' }), undefined);
+      assert.deepEqual(createOtp.mock.calls[0].arguments, [9]);
+    });
+
+    it('returns success without storing a code when the phone cannot log in', async () => {
+      const ineligibleUsers = [
+        null,
+        { ...eligibleUser, phoneVerified: false },
+        { ...eligibleUser, customer: { ...eligibleUser.customer, isActive: false } },
+        { ...eligibleUser, customer: null, userType: { name: UserTypeName.RESTAURANT_USER } },
+      ];
+
+      for (const user of ineligibleUsers) {
+        findUserByPhone.mock.resetCalls();
+        createOtp.mock.resetCalls();
+        findUserByPhone.mock.mockImplementation(async () => user);
+
+        assert.equal(await service.sendLoginOtp({ phoneNumber: '+970599000001' }), undefined);
+        assert.equal(createOtp.mock.calls.length, 0);
+      }
+    });
+  });
+
+  describe('loginWithOtp', () => {
+    const eligibleUser = {
+      ...customer.user,
+      phoneVerified: true,
+      customer: { customerId: 4, userId: 9, isActive: true },
+    };
+
+    it('issues a session when the login code is accepted', async () => {
+      findUserByPhone.mock.mockImplementation(async () => eligibleUser);
+      verifyOtp.mock.mockImplementation(async () => undefined);
+
+      assert.deepEqual(
+        await service.loginWithOtp({ phoneNumber: '+970599000001', otp: '123456' }),
+        session,
+      );
+      assert.deepEqual(verifyOtp.mock.calls[0].arguments, [9, '123456']);
+      assert.deepEqual(signAccessToken.mock.calls[0].arguments[0], {
+        userId: 9,
+        role: RoleName.CUSTOMER,
+      });
+      assert.deepEqual(insertRefreshToken.mock.calls[0].arguments, [9, 'refresh-token']);
+    });
+
+    it('returns the same incorrect-code error when the phone cannot log in', async () => {
+      const ineligibleUsers = [
+        null,
+        { ...eligibleUser, phoneVerified: false },
+        { ...eligibleUser, customer: { ...eligibleUser.customer, isActive: false } },
+        { ...eligibleUser, customer: null, userType: { name: UserTypeName.RESTAURANT_USER } },
+      ];
+
+      for (const user of ineligibleUsers) {
+        verifyOtp.mock.resetCalls();
+        signAccessToken.mock.resetCalls();
+        findUserByPhone.mock.mockImplementation(async () => user);
+
+        await assert.rejects(
+          () => service.loginWithOtp({ phoneNumber: '+970599000001', otp: '123456' }),
+          assertAppError(400, AUTH_ERRORS.INCORRECT_CODE),
+        );
+        assert.equal(verifyOtp.mock.calls.length, 0);
+        assert.equal(signAccessToken.mock.calls.length, 0);
+      }
+    });
+
+    it('does not issue a session when the code is rejected', async () => {
+      findUserByPhone.mock.mockImplementation(async () => eligibleUser);
+      verifyOtp.mock.mockImplementation(async () => {
+        throw AppError.badRequest(AUTH_ERRORS.INCORRECT_CODE);
+      });
+
+      await assert.rejects(
+        () => service.loginWithOtp({ phoneNumber: '+970599000001', otp: '000000' }),
+        assertAppError(400, AUTH_ERRORS.INCORRECT_CODE),
+      );
+      assert.equal(signAccessToken.mock.calls.length, 0);
+      assert.equal(insertRefreshToken.mock.calls.length, 0);
+    });
+  });
+
   describe('activateAccount', () => {
     const verifiedUser = (isActive: boolean) => ({
       ...customer.user,

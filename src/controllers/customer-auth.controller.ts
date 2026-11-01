@@ -47,6 +47,18 @@ export class CustomerAuthController {
     res.status(HttpStatus.OK).json(ok(toAuthSession(session)));
   });
 
+  public sendLoginOtp: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    await customerAuthService.sendLoginOtp(req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok({}, AUTH_MESSAGES.LOGIN_CODE_SENT));
+  });
+
+  public loginWithOtp: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const session = await customerAuthService.loginWithOtp(req.validated!.body);
+
+    res.status(HttpStatus.OK).json(ok(toAuthSession(session)));
+  });
+
   public refresh: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const session = await customerAuthService.createrefreshToken(req.validated!.body);
 
