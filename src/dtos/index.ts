@@ -34,6 +34,8 @@ export {
   AuthSessionResponseDto,
   ForgotPasswordDto,
   LoginDto,
+  LoginOtpSentResponseDto,
+  LoginWithOtpDto,
   LogoutResponseDto,
   PasswordResetResponseDto,
   RefreshTokenDto,
@@ -41,6 +43,7 @@ export {
   RegisterCustomerResponseDto,
   ResendOtpDto,
   ResetPasswordDto,
+  SendLoginOtpDto,
   VerifyPhoneDto,
 } from './auth';
 export { PlaceOrderDto } from './order/place-order.dto';

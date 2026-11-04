@@ -44,3 +44,12 @@ export type AuthSession = {
   expiresIn: number;
   customerId: number;
 };
+
+export type SendLoginOtpInput = {
+  phoneNumber: string;
+};
+
+export type LoginWithOtpInput = {
+  phoneNumber: string;
+  otp: string;
+};

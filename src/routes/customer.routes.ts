@@ -18,6 +18,8 @@ import {
   ErrorResponseDto,
   ForgotPasswordDto,
   LoginDto,
+  LoginOtpSentResponseDto,
+  LoginWithOtpDto,
   LogoutResponseDto,
   PasswordResetResponseDto,
   RefreshTokenDto,
@@ -25,6 +27,7 @@ import {
   RegisterCustomerDto,
   RegisterCustomerResponseDto,
   ResendOtpDto,
+  SendLoginOtpDto,
   SetPreferredPaymentMethodDto,
   SetPreferredPaymentMethodResponseDto,
   VerifyPhoneDto,
@@ -158,6 +161,65 @@ customerRoutes.post(
   '/login',
   validateRequest({ body: LoginDto }),
   customerAuthController.login,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/login/send-otp',
+  tags: ['Auth'],
+  summary: 'Send a login code',
+  description:
+    'Stores a login code for an active, verified customer. The response is the same when the phone is unknown, unverified, or deactivated. SMS sending is not implemented yet.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: SendLoginOtpDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Login code stored when the account can log in',
+      content: { 'application/json': { schema: successResponse(LoginOtpSentResponseDto) } },
+    },
+    400: { description: 'Invalid request body', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/login/send-otp',
+  validateRequest({ body: SendLoginOtpDto }),
+  customerAuthController.sendLoginOtp,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/customers/login/verify-otp',
+  tags: ['Auth'],
+  summary: 'Log in with a login code',
+  description:
+    'Checks the latest unused login code for the phone and returns access and refresh tokens. The same incorrect-code error is returned when the phone is unknown, unverified, or deactivated.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: LoginWithOtpDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Session created',
+      content: { 'application/json': { schema: successResponse(AuthSessionResponseDto) } },
+    },
+    400: { description: 'Invalid input, missing/expired code, or incorrect code', ...errorContent },
+    429: { description: 'Too many incorrect code attempts', ...errorContent },
+  },
+});
+
+customerRoutes.post(
+  '/login/verify-otp',
+  validateRequest({ body: LoginWithOtpDto }),
+  customerAuthController.loginWithOtp,
 );
 
 registry.registerPath({
