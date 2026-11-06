@@ -94,6 +94,16 @@ export const verifyRefreshToken = (token: string): RefreshTokenPayload => {
   return { sub: payload.sub, typ: JwtTokenType.REFRESH };
 };
 
+export const parseBearerToken = (header: string | undefined): string | null => {
+  if (!header) {
+    return null;
+  }
+
+  const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
+
+  return match?.[1] ?? null;
+};
+
 export const parseUserIdFromSub = (sub: string): number => {
   const userId = Number(sub);
 

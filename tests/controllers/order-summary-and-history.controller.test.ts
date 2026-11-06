@@ -118,10 +118,11 @@ describe('order summary and history controllers', () => {
     }));
 
     const response = await invokeHandler(restaurantController.listOrders, {
+      userId: 42,
       validated: { params: { restaurantId: 9 }, query },
     });
 
-    assert.deepEqual(listForRestaurant.mock.calls[0].arguments, [9, query]);
+    assert.deepEqual(listForRestaurant.mock.calls[0].arguments, [9, query, 42]);
     assert.equal(response.statusCode, 200);
     assert.deepEqual(response.body, {
       success: true,

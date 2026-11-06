@@ -13,6 +13,8 @@ mock.module('../../src/services/index.ts', {
   namedExports: {
     restaurantService: {
       registerRestaurant,
+    },
+    menuService: {
       createMenu,
     },
     restaurantOrderService: {
@@ -53,7 +55,7 @@ const registeredRestaurant = {
   phone: '+970599111112',
   logoUrl: 'https://cdn.example.com/logo.png',
   bannerUrl: 'https://cdn.example.com/banner.png',
-  status: RestaurantStatus.OPEN,
+  status: RestaurantStatus.CLOSED,
   isActive: true,
   averageRating: null,
   createdAt: new Date('2026-10-27T10:00:00.000Z'),
@@ -89,7 +91,7 @@ describe('RestaurantController registerRestaurant', () => {
           phone: '+970599111112',
           logoUrl: 'https://cdn.example.com/logo.png',
           bannerUrl: 'https://cdn.example.com/banner.png',
-          status: 'open',
+          status: 'closed',
           isActive: true,
           averageRating: null,
           createdAt: '2026-10-27T10:00:00.000Z',
@@ -120,7 +122,7 @@ describe('RestaurantController createMenu', () => {
     createMenu.mock.resetCalls();
   });
 
-  it('returns 201 with the created menu and forwards the body flag', async () => {
+  it('returns 201 with the created menu and forwards the owner id', async () => {
     createMenu.mock.mockImplementation(async () => ({
       menuId: 3,
       restaurantId: 7,
@@ -129,12 +131,11 @@ describe('RestaurantController createMenu', () => {
     }));
 
     const response = await invokeHandler(restaurantController.createMenu, {
-      validated: { params: { restaurantId: 7 }, body: { isActive: false } },
+      userId: 42,
+      validated: { params: { restaurantId: 7 }, body: {} },
     });
 
-    assert.deepEqual(createMenu.mock.calls[0].arguments, [
-      { restaurantId: 7, isActive: false },
-    ]);
+    assert.deepEqual(createMenu.mock.calls[0].arguments, [{ restaurantId: 7, userId: 42 }]);
     assert.deepEqual(response, {
       statusCode: 201,
       body: {
@@ -150,21 +151,20 @@ describe('RestaurantController createMenu', () => {
     });
   });
 
-  it('calls the service with an undefined flag when no body is sent', async () => {
+  it('forwards the restaurant id and owner id when no body is sent', async () => {
     createMenu.mock.mockImplementation(async () => ({
       menuId: 3,
       restaurantId: 7,
-      isActive: true,
+      isActive: false,
       createdAt: new Date('2026-10-27T10:00:00.000Z'),
     }));
 
     const response = await invokeHandler(restaurantController.createMenu, {
+      userId: 42,
       validated: { params: { restaurantId: 7 } },
     });
 
-    assert.deepEqual(createMenu.mock.calls[0].arguments, [
-      { restaurantId: 7, isActive: undefined },
-    ]);
+    assert.deepEqual(createMenu.mock.calls[0].arguments, [{ restaurantId: 7, userId: 42 }]);
     assert.equal(response.statusCode, 201);
   });
 

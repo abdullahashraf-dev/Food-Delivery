@@ -10,6 +10,8 @@ export { orderService, OrderService } from './order.service';
 export { ratingService, RatingService } from './rating.service';
 export { transactionService, TransactionService } from './transaction.service';
 export { paymentMethodService, PaymentMethodService } from './payment-method.service';
+export { menuService, MenuService } from './menu.service';
+export { restaurantAuthService, RestaurantAuthService } from './restaurant-auth.service';
 export { restaurantService, RestaurantService } from './restaurant.service';
 export { restaurantOrderService, RestaurantOrderService } from './restaurant-order.service';
 

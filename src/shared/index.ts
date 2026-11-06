@@ -5,6 +5,7 @@ export {
   getAccessExpiresInSeconds,
   getRefreshTokenExpiresAt,
   hashRefreshToken,
+  parseBearerToken,
   parseUserIdFromSub,
   signAccessToken,
   signRefreshToken,

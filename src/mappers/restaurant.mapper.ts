@@ -1,5 +1,6 @@
 import { MenuResponseDto, RestaurantResponseDto } from '../dtos';
-import { CreateMenuResult, RegisterRestaurantResult } from '../types/restaurant';
+import { CreateMenuResult } from '../types/menu';
+import { RegisterRestaurantResult } from '../types/restaurant';
 
 export const toRestaurantResponse = (
   restaurant: RegisterRestaurantResult,

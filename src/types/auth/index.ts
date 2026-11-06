@@ -9,5 +9,6 @@ export type {
   RegisterCustomerResult,
   ResendOtpInput,
   ResetPasswordInput,
+  RestaurantAdminSession,
   VerifyPhoneInput,
 } from './session';

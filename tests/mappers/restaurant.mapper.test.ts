@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { toMenuResponse, toRestaurantResponse } from '../../src/mappers/restaurant.mapper';
 import { RestaurantStatus } from '../../src/enums';
-import { CreateMenuResult, RegisterRestaurantResult } from '../../src/types/restaurant';
+import { CreateMenuResult } from '../../src/types/menu';
+import { RegisterRestaurantResult } from '../../src/types/restaurant';
 
 const restaurant = (
   overrides: Partial<RegisterRestaurantResult> = {},
@@ -13,7 +14,7 @@ const restaurant = (
   phone: '+970599111112',
   logoUrl: 'https://cdn.example.com/logo.png',
   bannerUrl: 'https://cdn.example.com/banner.png',
-  status: RestaurantStatus.OPEN,
+  status: RestaurantStatus.CLOSED,
   isActive: true,
   averageRating: '4.60',
   createdAt: new Date('2026-10-27T10:00:00.000Z'),
@@ -29,7 +30,7 @@ describe('toRestaurantResponse', () => {
       phone: '+970599111112',
       logoUrl: 'https://cdn.example.com/logo.png',
       bannerUrl: 'https://cdn.example.com/banner.png',
-      status: 'open',
+      status: 'closed',
       isActive: true,
       averageRating: '4.60',
       createdAt: '2026-10-27T10:00:00.000Z',

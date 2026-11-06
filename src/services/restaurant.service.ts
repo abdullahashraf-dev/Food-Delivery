@@ -2,12 +2,7 @@ import { RestaurantStatus } from '../enums';
 import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Restaurant } from '../models';
 import { restaurantRepository } from '../repositories/restaurant.repository';
-import {
-  CreateMenuInput,
-  CreateMenuResult,
-  RegisterRestaurantInput,
-  RegisterRestaurantResult,
-} from '../types/restaurant';
+import { RegisterRestaurantInput, RegisterRestaurantResult } from '../types/restaurant';
 import { userService } from './user.service';
 
 export class RestaurantService {
@@ -31,6 +26,16 @@ export class RestaurantService {
     return restaurant;
   }
 
+  async getByUserId(userId: number): Promise<Restaurant> {
+    const restaurant = await restaurantRepository.findByUserId(userId);
+
+    if (!restaurant) {
+      throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
+    }
+
+    return restaurant;
+  }
+
   async registerRestaurant(input: RegisterRestaurantInput): Promise<RegisterRestaurantResult> {
     await userService.checkPhoneAndEmailAreAvailable(input.owner.phoneNumber, input.owner.email);
 
@@ -46,7 +51,7 @@ export class RestaurantService {
           logoUrl: input.restaurant.logoUrl,
           bannerUrl: input.restaurant.bannerUrl,
           coordinates: [input.restaurant.longitude, input.restaurant.latitude],
-          status: RestaurantStatus.OPEN,
+          status: RestaurantStatus.CLOSED,
           isActive: true,
         },
         manager,
@@ -64,28 +69,6 @@ export class RestaurantService {
       isActive: restaurant.isActive,
       averageRating: restaurant.averageRating,
       createdAt: restaurant.createdAt,
-    };
-  }
-
-  async createMenu(input: CreateMenuInput): Promise<CreateMenuResult> {
-    await this.getById(input.restaurantId);
-
-    const existingMenu = await restaurantRepository.findMenuByRestaurantId(input.restaurantId);
-
-    if (existingMenu) {
-      throw AppError.conflict(RESTAURANT_ERRORS.MENU_ALREADY_EXISTS);
-    }
-
-    const menu = await restaurantRepository.insertMenu({
-      restaurantId: input.restaurantId,
-      isActive: input.isActive ?? true,
-    });
-
-    return {
-      menuId: menu.menuId,
-      restaurantId: menu.restaurantId,
-      isActive: menu.isActive,
-      createdAt: menu.createdAt,
     };
   }
 }

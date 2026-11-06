@@ -1,13 +1,17 @@
 import { Router } from 'express';
-import { restaurantController } from '../controllers';
-import { PUBLIC_ROUTE_SECURITY, registry } from '../docs/registry';
+import { restaurantAuthController, restaurantController } from '../controllers';
+import { PUBLIC_ROUTE_SECURITY, RESTAURANT_BEARER_SECURITY, registry } from '../docs/registry';
 import {
   CancelOrderDto,
   CreateMenuDto,
   ErrorResponseDto,
+  LoginDto,
+  LogoutResponseDto,
   MenuResponseDto,
   OrderDetailsResponseDto,
+  RefreshTokenDto,
   RegisterRestaurantDto,
+  RestaurantAuthSessionResponseDto,
   RestaurantIdParamsDto,
   RestaurantOrderHistoryQueryDto,
   RestaurantOrderHistoryResponseDto,
@@ -16,9 +20,11 @@ import {
   UpdateOrderStatusDto,
   successResponse,
 } from '../dtos';
-import { validateRequest } from '../middlewares';
+import { requireRestaurantAdminAuth, validateRequest } from '../middlewares';
 
 const restaurantRoutes = Router();
+
+const errorContent = { 'application/json': { schema: ErrorResponseDto } };
 
 registry.registerPath({
   method: 'get',
@@ -26,8 +32,8 @@ registry.registerPath({
   tags: ['Restaurants'],
   summary: 'Restaurant order history',
   description:
-    'Returns a paginated list of orders for a restaurant, newest first. An unknown restaurant returns 404. An empty history returns 200 with an empty list. Does not require auth.',
-  security: PUBLIC_ROUTE_SECURITY,
+    'Returns a paginated list of orders for a restaurant, newest first, for the owning restaurant admin. An unknown restaurant returns 404. An empty history returns 200 with an empty list. Requires a restaurant admin Bearer token; another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
   request: {
     params: RestaurantIdParamsDto,
     query: RestaurantOrderHistoryQueryDto,
@@ -39,17 +45,20 @@ registry.registerPath({
     },
     400: {
       description: 'Invalid restaurant id or query',
-      content: { 'application/json': { schema: ErrorResponseDto } },
+      content: errorContent,
     },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
     404: {
       description: 'Restaurant not found',
-      content: { 'application/json': { schema: ErrorResponseDto } },
+      content: errorContent,
     },
   },
 });
 
 restaurantRoutes.get(
   '/:restaurantId/orders',
+  requireRestaurantAdminAuth,
   validateRequest({
     params: RestaurantIdParamsDto,
     query: RestaurantOrderHistoryQueryDto,
@@ -63,8 +72,8 @@ registry.registerPath({
   tags: ['Restaurants'],
   summary: 'Cancel restaurant order',
   description:
-    'Cancels a pending or confirmed order that belongs to the restaurant. An unknown restaurant or order returns 404.',
-  security: PUBLIC_ROUTE_SECURITY,
+    'Cancels a pending or confirmed order that belongs to the restaurant. An unknown restaurant or order returns 404. Requires the owning restaurant admin Bearer token; another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
   request: {
     params: RestaurantOrderParamsDto,
     body: {
@@ -77,17 +86,20 @@ registry.registerPath({
       description: 'Order canceled',
       content: { 'application/json': { schema: successResponse(OrderDetailsResponseDto) } },
     },
-    400: { description: 'Invalid order id or body', content: { 'application/json': { schema: ErrorResponseDto } } },
-    404: { description: 'Restaurant or order not found', content: { 'application/json': { schema: ErrorResponseDto } } },
+    400: { description: 'Invalid order id or body', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
+    404: { description: 'Restaurant or order not found', content: errorContent },
     409: {
       description: 'Order cannot be canceled in its current status',
-      content: { 'application/json': { schema: ErrorResponseDto } },
+      content: errorContent,
     },
   },
 });
 
 restaurantRoutes.patch(
   '/:restaurantId/orders/:orderId/cancel',
+  requireRestaurantAdminAuth,
   validateRequest({ params: RestaurantOrderParamsDto, body: CancelOrderDto }),
   restaurantController.cancelOrder,
 );
@@ -98,8 +110,8 @@ registry.registerPath({
   tags: ['Restaurants'],
   summary: 'Update restaurant order status',
   description:
-    'Moves an order owned by the restaurant through pending, confirmed, preparing, on the way, and delivered. There is no driver actor. An unknown restaurant or order returns 404.',
-  security: PUBLIC_ROUTE_SECURITY,
+    'Moves an order owned by the restaurant through pending, confirmed, preparing, on the way, and delivered. There is no driver actor. An unknown restaurant or order returns 404. Requires the owning restaurant admin Bearer token; another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
   request: {
     params: RestaurantOrderParamsDto,
     body: {
@@ -112,17 +124,20 @@ registry.registerPath({
       description: 'Order status updated',
       content: { 'application/json': { schema: successResponse(OrderDetailsResponseDto) } },
     },
-    400: { description: 'Invalid order id or status', content: { 'application/json': { schema: ErrorResponseDto } } },
-    404: { description: 'Restaurant or order not found', content: { 'application/json': { schema: ErrorResponseDto } } },
+    400: { description: 'Invalid order id or status', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
+    404: { description: 'Restaurant or order not found', content: errorContent },
     409: {
       description: 'Invalid status transition',
-      content: { 'application/json': { schema: ErrorResponseDto } },
+      content: errorContent,
     },
   },
 });
 
 restaurantRoutes.patch(
   '/:restaurantId/orders/:orderId/status',
+  requireRestaurantAdminAuth,
   validateRequest({ params: RestaurantOrderParamsDto, body: UpdateOrderStatusDto }),
   restaurantController.updateOrderStatus,
 );
@@ -133,7 +148,7 @@ registry.registerPath({
   tags: ['Restaurant & Menu Management'],
   summary: 'Register a restaurant',
   description:
-    'Creates the owner account with the restaurant admin role and the restaurant itself in one transaction. The owner phone or email must be available. The restaurant starts open and active, without an approval date. Returns 409 when the owner phone or email is already registered.',
+    'Creates the owner account with the restaurant admin role and the restaurant itself in one transaction. The owner phone or email must be available. The restaurant starts closed and active, without an approval date. Returns 409 when the owner phone or email is already registered.',
   security: PUBLIC_ROUTE_SECURITY,
   request: {
     body: {
@@ -148,11 +163,11 @@ registry.registerPath({
     },
     400: {
       description: 'Invalid request body',
-      content: { 'application/json': { schema: ErrorResponseDto } },
+      content: errorContent,
     },
     409: {
       description: 'Owner phone or email already registered',
-      content: { 'application/json': { schema: ErrorResponseDto } },
+      content: errorContent,
     },
   },
 });
@@ -165,12 +180,101 @@ restaurantRoutes.post(
 
 registry.registerPath({
   method: 'post',
+  path: '/restaurants/login',
+  tags: ['Restaurant Auth'],
+  summary: 'Restaurant admin login',
+  description:
+    'Authenticates a restaurant admin with phone number and password. Returns an access and refresh token pair scoped to the restaurant they own. Phone verification is not required.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: LoginDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Session created',
+      content: { 'application/json': { schema: successResponse(RestaurantAuthSessionResponseDto) } },
+    },
+    400: { description: 'Invalid request body', content: errorContent },
+    401: { description: 'Invalid credentials or not a restaurant admin', content: errorContent },
+  },
+});
+
+restaurantRoutes.post(
+  '/login',
+  validateRequest({ body: LoginDto }),
+  restaurantAuthController.login,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/restaurants/refresh',
+  tags: ['Restaurant Auth'],
+  summary: 'Refresh restaurant admin session',
+  description: 'Revokes the current refresh token and issues a new access and refresh pair.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: RefreshTokenDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'New session created',
+      content: { 'application/json': { schema: successResponse(RestaurantAuthSessionResponseDto) } },
+    },
+    400: { description: 'Invalid request body', content: errorContent },
+    401: { description: 'Refresh token is invalid, expired, or not a restaurant admin', content: errorContent },
+  },
+});
+
+restaurantRoutes.post(
+  '/refresh',
+  validateRequest({ body: RefreshTokenDto }),
+  restaurantAuthController.refresh,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/restaurants/logout',
+  tags: ['Restaurant Auth'],
+  summary: 'Log out the current restaurant admin session',
+  description:
+    'Revokes the presented refresh token. An already revoked or expired token still returns 200. The access token stays valid until it expires.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: RefreshTokenDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Session ended',
+      content: { 'application/json': { schema: LogoutResponseDto } },
+    },
+    400: { description: 'Invalid request body', content: errorContent },
+    401: { description: 'Refresh token is invalid or expired', content: errorContent },
+  },
+});
+
+restaurantRoutes.post(
+  '/logout',
+  validateRequest({ body: RefreshTokenDto }),
+  restaurantAuthController.logout,
+);
+
+registry.registerPath({
+  method: 'post',
   path: '/restaurants/{restaurantId}/menu',
   tags: ['Restaurant & Menu Management'],
   summary: 'Create a restaurant menu',
   description:
-    'Creates the menu for a restaurant that does not have one yet. An unknown restaurant returns 404 and an existing menu returns 409. The menu starts active unless isActive is false.',
-  security: PUBLIC_ROUTE_SECURITY,
+    'Creates the menu for a restaurant that does not have one yet. An unknown restaurant returns 404 and an existing menu returns 409. The menu is created inactive because it has no items yet. Requires the owning restaurant admin Bearer token; another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
   request: {
     params: RestaurantIdParamsDto,
     body: {
@@ -185,21 +289,24 @@ registry.registerPath({
     },
     400: {
       description: 'Invalid restaurant id or body',
-      content: { 'application/json': { schema: ErrorResponseDto } },
+      content: errorContent,
     },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
     404: {
       description: 'Restaurant not found',
-      content: { 'application/json': { schema: ErrorResponseDto } },
+      content: errorContent,
     },
     409: {
       description: 'Restaurant already has a menu',
-      content: { 'application/json': { schema: ErrorResponseDto } },
+      content: errorContent,
     },
   },
 });
 
 restaurantRoutes.post(
   '/:restaurantId/menu',
+  requireRestaurantAdminAuth,
   validateRequest({ params: RestaurantIdParamsDto, body: CreateMenuDto }),
   restaurantController.createMenu,
 );

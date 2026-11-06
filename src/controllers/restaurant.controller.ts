@@ -8,20 +8,29 @@ import {
   toRestaurantResponse,
 } from '../mappers';
 import { asyncHandler } from '../middlewares';
-import { restaurantOrderService, restaurantService } from '../services';
+import { menuService, restaurantOrderService, restaurantService } from '../services';
 import { ok } from '../shared';
 
 export class RestaurantController {
   public listOrders: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, query } = req.validated!;
-    const history = await restaurantOrderService.listOrders(params.restaurantId, query);
+    const history = await restaurantOrderService.listOrders(
+      params.restaurantId,
+      query,
+      req.userId!,
+    );
 
     res.status(HttpStatus.OK).json(ok(toRestaurantOrderHistory(history)));
   });
 
   public cancelOrder: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, body } = req.validated!;
-    const order = await restaurantOrderService.cancelOrder(params.restaurantId, params.orderId, body?.reason);
+    const order = await restaurantOrderService.cancelOrder(
+      params.restaurantId,
+      params.orderId,
+      req.userId!,
+      body?.reason,
+    );
 
     res
       .status(HttpStatus.OK)
@@ -33,6 +42,7 @@ export class RestaurantController {
     const order = await restaurantOrderService.updateOrderStatus(
       params.restaurantId,
       params.orderId,
+      req.userId!,
       body.status,
     );
 
@@ -53,10 +63,10 @@ export class RestaurantController {
   });
 
   public createMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const { params, body } = req.validated!;
-    const menu = await restaurantService.createMenu({
+    const { params } = req.validated!;
+    const menu = await menuService.createMenu({
       restaurantId: params.restaurantId,
-      isActive: body?.isActive,
+      userId: req.userId!,
     });
 
     res.status(HttpStatus.CREATED).json(ok(toMenuResponse(menu), 'Menu created'));

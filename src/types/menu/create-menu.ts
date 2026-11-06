@@ -1,6 +1,6 @@
 export type CreateMenuInput = {
   restaurantId: number;
-  isActive?: boolean;
+  userId: number;
 };
 
 export type CreateMenuResult = {

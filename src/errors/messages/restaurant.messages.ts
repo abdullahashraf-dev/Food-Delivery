@@ -7,4 +7,5 @@ export const RESTAURANT_ERRORS = {
   INVALID_BANNER_URL: 'Banner url is required',
   INVALID_COORDINATES: 'Latitude must be between -90 and 90 and longitude between -180 and 180',
   MENU_ALREADY_EXISTS: 'Restaurant already has a menu',
+  NOT_OWNER: 'You do not own this restaurant',
 } as const;

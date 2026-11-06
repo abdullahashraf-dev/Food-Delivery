@@ -2,7 +2,7 @@ import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { RoleName } from '../enums';
 import { AppError, AUTH_ERRORS } from '../errors';
 import { customerService } from '../services/customer.service';
-import { parseUserIdFromSub, verifyAccessToken } from '../shared/jwt';
+import { parseBearerToken, parseUserIdFromSub, verifyAccessToken } from '../shared/jwt';
 import { asyncHandler } from './async-handler.middleware';
 
 declare global {
@@ -13,16 +13,6 @@ declare global {
     }
   }
 }
-
-const parseBearerToken = (header: string | undefined): string | null => {
-  if (!header) {
-    return null;
-  }
-
-  const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
-
-  return match?.[1] ?? null;
-};
 
 const getCustomerAccessUserId = (header: string | undefined): number => {
   const token = parseBearerToken(header);

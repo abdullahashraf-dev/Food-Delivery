@@ -38,6 +38,13 @@ export class UserRepository {
     });
   }
 
+  async findById(userId: number): Promise<User | null> {
+    return this.users().findOne({
+      where: { userId },
+      relations: { userType: true },
+    });
+  }
+
   async getRoleByName(name: string, manager?: EntityManager): Promise<Role | null> {
     return this.roles(manager).findOneBy({ name });
   }

@@ -103,6 +103,10 @@ export class UserService {
     return userRepository.getUserByPhone(phoneNumber);
   }
 
+  async getUserById(userId: number): Promise<User | null> {
+    return userRepository.findById(userId);
+  }
+
   async replacePassword(userId: number, password: string, manager?: EntityManager): Promise<void> {
     await userRepository.updatePassword(userId, await hashPassword(password), manager);
   }

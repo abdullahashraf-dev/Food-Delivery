@@ -45,6 +45,7 @@ export {
   RegisterCustomerResponseDto,
   ResendOtpDto,
   ResetPasswordDto,
+  RestaurantAuthSessionResponseDto,
   VerifyPhoneDto,
 } from './auth';
 export { PlaceOrderDto } from './order/place-order.dto';

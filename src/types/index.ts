@@ -16,6 +16,7 @@ export type {
   RegisterCustomerInput,
   RegisterCustomerResult,
   ResendOtpInput,
+  RestaurantAdminSession,
   SignAccessTokenInput,
   VerifyPhoneInput,
 } from './auth';
@@ -65,6 +66,8 @@ export type {
   CreateMenuInput,
   CreateMenuResult,
   InsertMenuData,
+} from './menu';
+export type {
   InsertRestaurantData,
   RegisterRestaurantInput,
   RegisterRestaurantOwnerInput,

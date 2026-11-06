@@ -44,3 +44,11 @@ export type AuthSession = {
   expiresIn: number;
   customerId: number;
 };
+
+export type RestaurantAdminSession = {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: 'Bearer';
+  expiresIn: number;
+  restaurantId: number;
+};
