@@ -465,6 +465,49 @@ describe('POST /restaurants/:restaurantId/disable (integration)', () => {
   });
 });
 
+describe('GET /restaurants/:restaurantId/menus (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('returns the menus owned by the admin', async () => {
+    listMenus.mock.mockImplementation(async () => [
+      {
+        menuId: 3,
+        restaurantId: 7,
+        isActive: false,
+        createdAt: new Date('2026-10-27T10:00:00.000Z'),
+      },
+    ]);
+
+    const response = await get('/restaurants/7/menus', ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(listMenus.mock.calls[0].arguments, [7, OWNER_USER_ID]);
+    assert.deepEqual(response.body.data, [
+      {
+        menuId: 3,
+        restaurantId: 7,
+        isActive: false,
+        createdAt: '2026-10-27T10:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await get('/restaurants/7/menus');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(listMenus.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric restaurant id', async () => {
+    const response = await get('/restaurants/abc/menus', ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ID);
+    assert.equal(listMenus.mock.calls.length, 0);
+  });
+});
+
 describe('POST /restaurants/:restaurantId/menu (integration)', () => {
   beforeEach(resetAllMocks);
 
