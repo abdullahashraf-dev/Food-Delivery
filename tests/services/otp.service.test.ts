@@ -4,15 +4,16 @@ import { before, beforeEach, describe, it, mock } from 'node:test';
 import { AppError, AUTH_ERRORS } from '../../src/errors';
 import type { OtpService } from '../../src/services/otp.service';
 import { OTP_DEV_BYPASS_CODE } from '../../src/types/otp';
+import { mockFn } from '../helpers/mock-fn';
 
 const env = {
   isDevelopment: true,
   jwt: { accessSecret: 'test_access_secret_must_be_32_chars' },
 };
 
-const getLatestUnusedOtpByUserId = mock.fn();
-const markOtpAsUsed = mock.fn();
-const incrementOtpAttempts = mock.fn();
+const getLatestUnusedOtpByUserId = mockFn();
+const markOtpAsUsed = mockFn();
+const incrementOtpAttempts = mockFn();
 
 mock.module('../../src/config/index.ts', {
   namedExports: { env },
@@ -24,8 +25,8 @@ mock.module('../../src/repositories/otp.repository.ts', {
       getLatestUnusedOtpByUserId,
       markOtpAsUsed,
       incrementOtpAttempts,
-      invalidateUnusedOtpByUserId: mock.fn(),
-      insertOtp: mock.fn(),
+      invalidateUnusedOtpByUserId: mockFn(),
+      insertOtp: mockFn(),
     },
   },
 });

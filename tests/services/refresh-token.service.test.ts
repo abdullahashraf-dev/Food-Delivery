@@ -2,17 +2,18 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import type { RefreshTokenService } from '../../src/services/refresh-token.service';
+import { mockFn } from '../helpers/mock-fn';
 
-const getValidRefreshTokenByHash = mock.fn();
-const revokeRefreshToken = mock.fn();
+const getValidRefreshTokenByHash = mockFn();
+const revokeRefreshToken = mockFn();
 
 mock.module('../../src/repositories/refresh-token.repository.ts', {
   namedExports: {
     refreshTokenRepository: {
-      insertRefreshToken: mock.fn(),
+      insertRefreshToken: mockFn(),
       getValidRefreshTokenByHash,
       revokeRefreshToken,
-      revokeAllByUserId: mock.fn(),
+      revokeAllByUserId: mockFn(),
     },
   },
 });

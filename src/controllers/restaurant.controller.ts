@@ -1,21 +1,36 @@
 import { Request, Response, RequestHandler } from 'express';
 import { HttpStatus } from '../enums';
-import { toOrderDetailsResponse, toOrderItemInputs, toRestaurantOrderHistory } from '../mappers';
+import {
+  toMenuResponse,
+  toOrderDetailsResponse,
+  toOrderItemInputs,
+  toRestaurantOrderHistory,
+  toRestaurantResponse,
+} from '../mappers';
 import { asyncHandler } from '../middlewares';
-import { restaurantOrderService } from '../services';
+import { restaurantOrderService, restaurantService } from '../services';
 import { ok } from '../shared';
 
 export class RestaurantController {
   public listOrders: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, query } = req.validated!;
-    const history = await restaurantOrderService.listOrders(params.restaurantId, query);
+    const history = await restaurantOrderService.listOrders(
+      params.restaurantId,
+      query,
+      req.userId!,
+    );
 
     res.status(HttpStatus.OK).json(ok(toRestaurantOrderHistory(history)));
   });
 
   public cancelOrder: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, body } = req.validated!;
-    const order = await restaurantOrderService.cancelOrder(params.restaurantId, params.orderId, body?.reason);
+    const order = await restaurantOrderService.cancelOrder(
+      params.restaurantId,
+      params.orderId,
+      req.userId!,
+      body?.reason,
+    );
 
     res
       .status(HttpStatus.OK)
@@ -27,6 +42,7 @@ export class RestaurantController {
     const order = await restaurantOrderService.updateOrderStatus(
       params.restaurantId,
       params.orderId,
+      req.userId!,
       body.status,
     );
 
@@ -35,6 +51,25 @@ export class RestaurantController {
       .json(
         ok(toOrderDetailsResponse(order, toOrderItemInputs(order.orderItems)), 'Order status updated'),
       );
+  });
+
+  public registerRestaurant: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { body } = req.validated!;
+    const restaurant = await restaurantService.registerRestaurant(body);
+
+    res
+      .status(HttpStatus.CREATED)
+      .json(ok(toRestaurantResponse(restaurant), 'Restaurant registered'));
+  });
+
+  public createMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params } = req.validated!;
+    const menu = await restaurantService.createMenu({
+      restaurantId: params.restaurantId,
+      userId: req.userId!,
+    });
+
+    res.status(HttpStatus.CREATED).json(ok(toMenuResponse(menu), 'Menu created'));
   });
 }
 

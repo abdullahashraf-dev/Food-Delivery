@@ -5,6 +5,13 @@ export type CreateUnverifiedCustomerInput = {
   email?: string | null;
 };
 
+export type CreateRestaurantAdminInput = {
+  fullName: string;
+  phoneNumber: string;
+  password: string;
+  email?: string | null;
+};
+
 export type InsertUserData = {
   name: string;
   phone: string;

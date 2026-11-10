@@ -1,4 +1,4 @@
-export { toAuthSession, toRegisterCustomer } from './auth.mapper';
+export { toAuthSession, toRegisterCustomer, toRestaurantAuthSession } from './auth.mapper';
 export { toAddress, toAddressList } from './address.mapper';
 export {
   toCartItemResponse,
@@ -20,4 +20,5 @@ export {
   toSetPreferredPaymentMethod,
 } from './customer.mapper';
 export { toCustomerPaymentMethodList } from './payment-method.mapper';
+export { toMenuResponse, toRestaurantResponse } from './restaurant.mapper';
 

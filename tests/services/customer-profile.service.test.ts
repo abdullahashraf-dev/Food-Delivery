@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../src/errors';
 import type { CustomerService } from '../../src/services/customer.service';
+import { mockFn } from '../helpers/mock-fn';
 
-const getCustomer = mock.fn();
-const checkEmailIsAvailable = mock.fn();
-const updateUserProfile = mock.fn();
+const getCustomer = mockFn();
+const checkEmailIsAvailable = mockFn();
+const updateUserProfile = mockFn();
 
 mock.module('../../src/repositories/customer.repository.ts', {
   namedExports: {

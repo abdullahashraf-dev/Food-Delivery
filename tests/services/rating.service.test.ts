@@ -3,10 +3,11 @@ import { before, beforeEach, describe, it, mock } from 'node:test';
 import { OrderStatus } from '../../src/enums';
 import { AppError, RATING_ERRORS } from '../../src/errors';
 import type { RatingService } from '../../src/services/rating.service';
+import { mockFn } from '../helpers/mock-fn';
 
-const getOrderDetails = mock.fn();
-const findByOrderAndCustomer = mock.fn();
-const create = mock.fn();
+const getOrderDetails = mockFn();
+const findByOrderAndCustomer = mockFn();
+const create = mockFn();
 
 mock.module('../../src/services/order.service.ts', {
   namedExports: {

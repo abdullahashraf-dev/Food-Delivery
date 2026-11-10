@@ -3,14 +3,15 @@ import { before, beforeEach, describe, it, mock } from 'node:test';
 import { OrderStatus } from '../../src/enums';
 import { AppError, ORDER_ERRORS } from '../../src/errors';
 import type { OrderService } from '../../src/services/order.service';
+import { mockFn } from '../helpers/mock-fn';
 
-const getOrderByIdAndCustomerId = mock.fn();
-const findByIdAndRestaurantId = mock.fn();
-const markCanceledById = mock.fn();
-const updateStatusById = mock.fn();
-const insertTrackingOrder = mock.fn();
-const runInTransaction = mock.fn(async (work: (manager: unknown) => Promise<unknown>) => work({}));
-const cancelPendingPayments = mock.fn();
+const getOrderByIdAndCustomerId = mockFn();
+const findByIdAndRestaurantId = mockFn();
+const markCanceledById = mockFn();
+const updateStatusById = mockFn();
+const insertTrackingOrder = mockFn();
+const runInTransaction = mockFn(async (work: (manager: unknown) => Promise<unknown>) => work({}));
+const cancelPendingPayments = mockFn();
 
 mock.module('../../src/repositories/order.repository.ts', {
   namedExports: {
@@ -28,7 +29,7 @@ mock.module('../../src/repositories/order.repository.ts', {
 mock.module('../../src/services/cart.service.ts', {
   namedExports: {
     cartService: {
-      clearCartLines: mock.fn(),
+      clearCartLines: mockFn(),
     },
   },
 });
@@ -36,7 +37,7 @@ mock.module('../../src/services/cart.service.ts', {
 mock.module('../../src/services/transaction.service.ts', {
   namedExports: {
     transactionService: {
-      insertPayment: mock.fn(),
+      insertPayment: mockFn(),
       cancelPendingPayments,
     },
   },
@@ -44,7 +45,7 @@ mock.module('../../src/services/transaction.service.ts', {
 
 mock.module('../../src/handlers/place-order/index.ts', {
   namedExports: {
-    buildPlaceOrderChain: mock.fn(),
+    buildPlaceOrderChain: mockFn(),
   },
 });
 

@@ -3,31 +3,32 @@ import { before, beforeEach, describe, it, mock } from 'node:test';
 import { RoleName, UserTypeName } from '../../src/enums';
 import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../src/errors';
 import type { CustomerAuthService } from '../../src/services/customer-auth.service';
+import { mockFn } from '../helpers/mock-fn';
 
-const checkPhoneAndEmailAreAvailable = mock.fn();
-const createUserWithTypeCustomer = mock.fn();
-const getUserByPhone = mock.fn();
-const findUserByPhone = mock.fn();
-const replacePassword = mock.fn();
-const markPhoneVerified = mock.fn();
-const getCustomerById = mock.fn();
-const createCustomer = mock.fn();
-const getActiveCustomer = mock.fn();
-const activateAccount = mock.fn();
-const createOtp = mock.fn();
-const verifyOtp = mock.fn();
-const createCartForCustomer = mock.fn();
-const insertRefreshToken = mock.fn();
-const consumeRefreshToken = mock.fn();
-const revokePresentedToken = mock.fn();
-const revokeAllForUser = mock.fn();
-const runInTransaction = mock.fn();
-const comparePassword = mock.fn();
-const signAccessToken = mock.fn();
-const signRefreshToken = mock.fn();
-const getAccessExpiresInSeconds = mock.fn();
-const verifyRefreshToken = mock.fn();
-const parseUserIdFromSub = mock.fn();
+const checkPhoneAndEmailAreAvailable = mockFn();
+const createUserWithTypeCustomer = mockFn();
+const getUserByPhone = mockFn();
+const findUserByPhone = mockFn();
+const replacePassword = mockFn();
+const markPhoneVerified = mockFn();
+const getCustomerById = mockFn();
+const createCustomer = mockFn();
+const getActiveCustomer = mockFn();
+const activateAccount = mockFn();
+const createOtp = mockFn();
+const verifyOtp = mockFn();
+const createCartForCustomer = mockFn();
+const insertRefreshToken = mockFn();
+const consumeRefreshToken = mockFn();
+const revokePresentedToken = mockFn();
+const revokeAllForUser = mockFn();
+const runInTransaction = mockFn();
+const comparePassword = mockFn();
+const signAccessToken = mockFn();
+const signRefreshToken = mockFn();
+const getAccessExpiresInSeconds = mockFn();
+const verifyRefreshToken = mockFn();
+const parseUserIdFromSub = mockFn();
 
 mock.module('../../src/services/user.service.ts', {
   namedExports: {
@@ -102,7 +103,7 @@ mock.module('../../src/shared/jwt.ts', {
 mock.module('../../src/shared/index.ts', {
   namedExports: {
     comparePassword,
-    logger: { info: mock.fn() },
+    logger: { info: mockFn() },
   },
 });
 

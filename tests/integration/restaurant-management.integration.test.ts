@@ -1,0 +1,394 @@
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, beforeEach, describe, it, mock } from 'node:test';
+import type { Application } from 'express';
+import { env } from '../../src/config/env';
+import { RestaurantStatus, RoleName } from '../../src/enums';
+import { AppError, AUTH_ERRORS, RESTAURANT_ERRORS } from '../../src/errors';
+import { signAccessToken } from '../../src/shared/jwt';
+import { mockFn } from '../helpers/mock-fn';
+
+const registerRestaurant = mockFn();
+const createMenu = mockFn();
+const login = mockFn();
+const refresh = mockFn();
+const logout = mockFn();
+const getRestaurantAdminByUserId = mockFn();
+
+const restaurantAuthService = {
+  login,
+  refresh,
+  logout,
+  getRestaurantAdminByUserId,
+};
+
+mock.module('../../src/services/index.ts', {
+  namedExports: {
+    restaurantService: {
+      registerRestaurant,
+      createMenu,
+    },
+    restaurantOrderService: {
+      listOrders: mockFn(),
+      cancelOrder: mockFn(),
+      updateOrderStatus: mockFn(),
+    },
+    restaurantAuthService,
+  },
+});
+
+mock.module('../../src/services/restaurant-auth.service.ts', {
+  namedExports: {
+    restaurantAuthService,
+  },
+});
+
+let server: Server;
+let baseUrl: string;
+
+const OWNER_USER_ID = 9;
+const ownerToken = () => signAccessToken({ userId: OWNER_USER_ID, role: RoleName.RESTAURANT_ADMIN });
+const customerToken = () => signAccessToken({ userId: 4, role: RoleName.CUSTOMER });
+
+const post = async (path: string, body?: unknown, accessToken?: string) => {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  return { statusCode: response.status, body: await response.json() };
+};
+
+const registerPayload = () => ({
+  owner: {
+    fullName: 'Sara Owner',
+    phoneNumber: '+970599111111',
+    password: 'password',
+    email: 'owner@restaurant.local',
+  },
+  restaurant: {
+    name: 'Falafel King',
+    email: 'hello@falafel.local',
+    phone: '+970599111112',
+    logoUrl: 'https://cdn.example.com/logo.png',
+    bannerUrl: 'https://cdn.example.com/banner.png',
+    latitude: 31.9539,
+    longitude: 35.2347,
+  },
+});
+
+const registeredRestaurant = () => ({
+  restaurantId: 7,
+  name: 'Falafel King',
+  email: 'hello@falafel.local',
+  phone: '+970599111112',
+  logoUrl: 'https://cdn.example.com/logo.png',
+  bannerUrl: 'https://cdn.example.com/banner.png',
+  status: RestaurantStatus.CLOSED,
+  isActive: true,
+  averageRating: null,
+  createdAt: new Date('2026-10-27T10:00:00.000Z'),
+});
+
+const createdMenu = (isActive: boolean) => ({
+  menuId: 3,
+  restaurantId: 7,
+  isActive,
+  createdAt: new Date('2026-10-27T10:00:00.000Z'),
+});
+
+const authSession = () => ({
+  accessToken: 'access-token',
+  refreshToken: 'refresh-token',
+  tokenType: 'Bearer',
+  expiresIn: 900,
+  restaurantId: 7,
+});
+
+const resetAllMocks = () => {
+  for (const fn of [
+    registerRestaurant,
+    createMenu,
+    login,
+    refresh,
+    logout,
+    getRestaurantAdminByUserId,
+  ]) {
+    fn.mock.resetCalls();
+  }
+
+  getRestaurantAdminByUserId.mock.mockImplementation(async () => ({
+    userId: OWNER_USER_ID,
+    userType: { name: 'restaurant_user' },
+  }));
+};
+
+before(async () => {
+  const { createApp } = await import('../../src/app.ts');
+  const app: Application = createApp();
+
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, '127.0.0.1', resolve);
+  });
+
+  const { port } = server.address() as AddressInfo;
+  baseUrl = `http://127.0.0.1:${port}${env.apiPrefix}`;
+});
+
+after(async () => {
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+});
+
+describe('POST /restaurants (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('registers a restaurant and forwards trimmed input to the service', async () => {
+    registerRestaurant.mock.mockImplementation(async () => registeredRestaurant());
+
+    const response = await post('/restaurants', {
+      owner: { ...registerPayload().owner, fullName: '  Sara Owner  ' },
+      restaurant: { ...registerPayload().restaurant, name: '  Falafel King  ' },
+    });
+
+    assert.equal(response.statusCode, 201);
+    assert.deepEqual(response.body, {
+      success: true,
+      message: 'Restaurant registered',
+      data: {
+        ...registeredRestaurant(),
+        createdAt: '2026-10-27T10:00:00.000Z',
+      },
+    });
+
+    const received = registerRestaurant.mock.calls[0].arguments[0] as {
+      owner: { fullName: string };
+      restaurant: { name: string };
+    };
+    assert.equal(received.owner.fullName, 'Sara Owner');
+    assert.equal(received.restaurant.name, 'Falafel King');
+  });
+
+  it('rejects an invalid payload with 400 before reaching the service', async () => {
+    const payload = registerPayload();
+    const { email: _email, ...ownerWithoutEmail } = payload.owner;
+
+    const response = await post('/restaurants', {
+      ...payload,
+      owner: { ...ownerWithoutEmail, email: 'not-an-email' },
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: AUTH_ERRORS.INVALID_EMAIL,
+      details: [AUTH_ERRORS.INVALID_EMAIL],
+    });
+    assert.equal(registerRestaurant.mock.calls.length, 0);
+  });
+
+  it('forwards a phone-taken conflict as 409', async () => {
+    registerRestaurant.mock.mockImplementation(async () => {
+      throw AppError.conflict(AUTH_ERRORS.PHONE_ALREADY_REGISTERED);
+    });
+
+    const response = await post('/restaurants', registerPayload());
+
+    assert.equal(response.statusCode, 409);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: AUTH_ERRORS.PHONE_ALREADY_REGISTERED,
+    });
+  });
+});
+
+describe('POST /restaurants/login (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('returns 200 with the mapped restaurant admin session', async () => {
+    login.mock.mockImplementation(async () => authSession());
+
+    const response = await post('/restaurants/login', {
+      phoneNumber: '+970599111111',
+      password: 'password',
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(login.mock.calls[0].arguments, [
+      { phoneNumber: '+970599111111', password: 'password' },
+    ]);
+    assert.deepEqual(response.body, {
+      success: true,
+      message: 'Success',
+      data: authSession(),
+    });
+  });
+
+  it('returns 401 for invalid credentials', async () => {
+    login.mock.mockImplementation(async () => {
+      throw AppError.unauthorized(AUTH_ERRORS.INVALID_CREDENTIALS);
+    });
+
+    const response = await post('/restaurants/login', {
+      phoneNumber: '+970599111111',
+      password: 'wrong',
+    });
+
+    assert.equal(response.statusCode, 401);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: AUTH_ERRORS.INVALID_CREDENTIALS,
+    });
+  });
+
+  it('rejects an invalid payload with 400 before reaching the service', async () => {
+    const response = await post('/restaurants/login', { phoneNumber: '+970599111111' });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(login.mock.calls.length, 0);
+  });
+
+  it('returns 200 with a new session from refresh', async () => {
+    refresh.mock.mockImplementation(async () => authSession());
+
+    const response = await post('/restaurants/refresh', { refreshToken: 'presented-refresh' });
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(refresh.mock.calls[0].arguments, [{ refreshToken: 'presented-refresh' }]);
+    assert.equal(response.body.data.restaurantId, 7);
+  });
+
+  it('returns 200 when logging out', async () => {
+    logout.mock.mockImplementation(async () => undefined);
+
+    const response = await post('/restaurants/logout', { refreshToken: 'presented-refresh' });
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body, {
+      success: true,
+      message: 'Logged out',
+      data: {},
+    });
+  });
+});
+
+describe('POST /restaurants/:restaurantId/menu (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('creates an inactive menu for the owning restaurant admin', async () => {
+    createMenu.mock.mockImplementation(async () => createdMenu(false));
+
+    const response = await post('/restaurants/7/menu', undefined, ownerToken());
+
+    assert.equal(response.statusCode, 201);
+    assert.deepEqual(response.body, {
+      success: true,
+      message: 'Menu created',
+      data: {
+        menuId: 3,
+        restaurantId: 7,
+        isActive: false,
+        createdAt: '2026-10-27T10:00:00.000Z',
+      },
+    });
+    assert.deepEqual(createMenu.mock.calls[0].arguments, [
+      { restaurantId: 7, userId: OWNER_USER_ID },
+    ]);
+  });
+
+  it('ignores an isActive field in the body', async () => {
+    createMenu.mock.mockImplementation(async () => createdMenu(false));
+
+    const response = await post('/restaurants/7/menu', { isActive: true }, ownerToken());
+
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.body.data.isActive, false);
+    assert.deepEqual(createMenu.mock.calls[0].arguments, [
+      { restaurantId: 7, userId: OWNER_USER_ID },
+    ]);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await post('/restaurants/7/menu', {});
+
+    assert.equal(response.statusCode, 401);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: AUTH_ERRORS.UNAUTHENTICATED,
+    });
+    assert.equal(getRestaurantAdminByUserId.mock.calls.length, 0);
+    assert.equal(createMenu.mock.calls.length, 0);
+  });
+
+  it('returns 401 for a customer token', async () => {
+    const response = await post('/restaurants/7/menu', {}, customerToken());
+
+    assert.equal(response.statusCode, 401);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: AUTH_ERRORS.UNAUTHENTICATED,
+    });
+    assert.equal(getRestaurantAdminByUserId.mock.calls.length, 0);
+    assert.equal(createMenu.mock.calls.length, 0);
+  });
+
+  it('returns 403 when the caller does not own the restaurant', async () => {
+    createMenu.mock.mockImplementation(async () => {
+      throw AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    });
+
+    const response = await post('/restaurants/7/menu', {}, ownerToken());
+
+    assert.equal(response.statusCode, 403);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: RESTAURANT_ERRORS.NOT_OWNER,
+    });
+    assert.equal(createMenu.mock.calls.length, 1);
+  });
+
+  it('rejects a non-numeric restaurant id with 400', async () => {
+    const response = await post('/restaurants/abc/menu', {}, ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: RESTAURANT_ERRORS.INVALID_ID,
+      details: [RESTAURANT_ERRORS.INVALID_ID],
+    });
+    assert.equal(createMenu.mock.calls.length, 0);
+  });
+
+  it('returns 404 for an unknown restaurant', async () => {
+    createMenu.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
+    });
+
+    const response = await post('/restaurants/999/menu', {}, ownerToken());
+
+    assert.equal(response.statusCode, 404);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: RESTAURANT_ERRORS.NOT_FOUND,
+    });
+  });
+
+  it('returns 409 when the restaurant already has a menu', async () => {
+    createMenu.mock.mockImplementation(async () => {
+      throw AppError.conflict(RESTAURANT_ERRORS.MENU_ALREADY_EXISTS);
+    });
+
+    const response = await post('/restaurants/7/menu', {}, ownerToken());
+
+    assert.equal(response.statusCode, 409);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: RESTAURANT_ERRORS.MENU_ALREADY_EXISTS,
+    });
+  });
+});

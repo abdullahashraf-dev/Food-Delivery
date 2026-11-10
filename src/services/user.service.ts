@@ -4,7 +4,11 @@ import { AppError, AUTH_ERRORS } from '../errors';
 import { User } from '../models';
 import { userRepository } from '../repositories/user.repository';
 import { hashPassword, normalizeEmail } from '../shared';
-import { CreateUnverifiedCustomerInput, UpdateUserProfileData } from '../types/user';
+import {
+  CreateRestaurantAdminInput,
+  CreateUnverifiedCustomerInput,
+  UpdateUserProfileData,
+} from '../types/user';
 
 export class UserService {
   async checkPhoneAndEmailAreAvailable(
@@ -61,6 +65,30 @@ export class UserService {
     );
   }
 
+  async createUserWithTypeRestaurantAdmin(
+    input: CreateRestaurantAdminInput,
+    manager?: EntityManager,
+  ): Promise<User> {
+    const userType = await userRepository.getUserTypeByName(UserTypeName.RESTAURANT_USER, manager);
+    const role = await userRepository.getRoleByName(RoleName.RESTAURANT_ADMIN, manager);
+
+    if (!userType || !role) {
+      throw new Error('Restaurant admin identity is not seeded');
+    }
+
+    return userRepository.insertUser(
+      {
+        name: input.fullName,
+        phone: input.phoneNumber,
+        email: normalizeEmail(input.email),
+        password: await hashPassword(input.password),
+        userTypeId: userType.userTypeId,
+        roleId: role.roleId,
+      },
+      manager,
+    );
+  }
+
   async getUserByPhone(phoneNumber: string): Promise<User> {
     const user = await this.findUserByPhone(phoneNumber);
 
@@ -73,6 +101,10 @@ export class UserService {
 
   async findUserByPhone(phoneNumber: string): Promise<User | null> {
     return userRepository.getUserByPhone(phoneNumber);
+  }
+
+  async getUserById(userId: number): Promise<User | null> {
+    return userRepository.findById(userId);
   }
 
   async replacePassword(userId: number, password: string, manager?: EntityManager): Promise<void> {

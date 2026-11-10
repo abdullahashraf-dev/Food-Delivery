@@ -6,6 +6,7 @@ export { LoginWithOtpDto } from './login-with-otp.dto';
 export { LogoutResponseDto } from './logout.response.dto';
 export { PasswordResetResponseDto } from './password-reset.response.dto';
 export { RefreshTokenDto } from './refresh-token.dto';
+export { RestaurantAuthSessionResponseDto } from './restaurant-auth-session.response.dto';
 export { ResetPasswordDto } from './reset-password.dto';
 export { RegisterCustomerDto } from './register-customer.dto';
 export { RegisterCustomerResponseDto } from './register-customer.response.dto';

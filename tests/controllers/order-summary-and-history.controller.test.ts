@@ -6,10 +6,11 @@ import { AppError, CART_ERRORS } from '../../src/errors';
 import { CartItemResponse } from '../../src/types/cart';
 import { invokeHandler } from '../helpers/invoke-handler';
 import { orderListRow } from '../helpers/order-list-row';
+import { mockFn } from '../helpers/mock-fn';
 
-const getSummary = mock.fn();
-const listForRestaurant = mock.fn();
-const getCustomerOrders = mock.fn();
+const getSummary = mockFn();
+const listForRestaurant = mockFn();
+const getCustomerOrders = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -117,10 +118,11 @@ describe('order summary and history controllers', () => {
     }));
 
     const response = await invokeHandler(restaurantController.listOrders, {
+      userId: 42,
       validated: { params: { restaurantId: 9 }, query },
     });
 
-    assert.deepEqual(listForRestaurant.mock.calls[0].arguments, [9, query]);
+    assert.deepEqual(listForRestaurant.mock.calls[0].arguments, [9, query, 42]);
     assert.equal(response.statusCode, 200);
     assert.deepEqual(response.body, {
       success: true,
