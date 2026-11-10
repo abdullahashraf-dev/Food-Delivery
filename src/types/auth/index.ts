@@ -3,6 +3,7 @@ export { JwtTokenType } from './jwt';
 export type {
   AuthSession,
   LoginInput,
+  LoginWithOtpInput,
   RefreshInput,
   RegisterCustomerInput,
   ForgotPasswordInput,
@@ -10,5 +11,6 @@ export type {
   ResendOtpInput,
   ResetPasswordInput,
   RestaurantAdminSession,
+  SendLoginOtpInput,
   VerifyPhoneInput,
 } from './session';

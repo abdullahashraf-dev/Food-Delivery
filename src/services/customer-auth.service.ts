@@ -15,11 +15,13 @@ import {
   AuthSession,
   ForgotPasswordInput,
   LoginInput,
+  LoginWithOtpInput,
   RefreshInput,
   RegisterCustomerInput,
   RegisterCustomerResult,
   ResendOtpInput,
   ResetPasswordInput,
+  SendLoginOtpInput,
   VerifyPhoneInput,
 } from '../types/auth';
 import { ActivateAccountResult } from '../types/customer';
@@ -99,6 +101,29 @@ export class CustomerAuthService {
     const customer = this.checkIfCustomerIsActiveAndVerified(user);
 
     return this.issueCustomerSession(customer);
+  }
+
+  async sendLoginOtp(input: SendLoginOtpInput): Promise<void> {
+    const user = await this.findEligibleCustomer(input.phoneNumber);
+
+    if (!user) {
+      return;
+    }
+
+    const otp = await otpService.createOtp(user.userId);
+    this.queueOtpSms(user.phone, otp.code);
+  }
+
+  async loginWithOtp(input: LoginWithOtpInput): Promise<AuthSession> {
+    const user = await this.findEligibleCustomer(input.phoneNumber);
+
+    if (!user?.customer) {
+      throw AppError.badRequest(AUTH_ERRORS.INCORRECT_CODE);
+    }
+
+    await otpService.verifyOtp(user.userId, input.otp);
+
+    return this.issueCustomerSession(user.customer);
   }
 
   async activateAccount(input: LoginInput): Promise<ActivateAccountResult> {
