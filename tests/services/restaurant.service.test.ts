@@ -9,6 +9,7 @@ const findById = mockFn();
 const getActiveRestaurantById = mockFn();
 const runInTransaction = mockFn();
 const insertRestaurant = mockFn();
+const updateRestaurant = mockFn();
 
 const checkPhoneAndEmailAreAvailable = mockFn();
 const createUserWithTypeRestaurantAdmin = mockFn();
@@ -21,6 +22,7 @@ mock.module('../../src/repositories/restaurant.repository.ts', {
       getActiveRestaurantById,
       runInTransaction,
       insertRestaurant,
+      updateRestaurant,
     },
   },
 });
@@ -89,6 +91,7 @@ beforeEach(() => {
   getActiveRestaurantById.mock.resetCalls();
   runInTransaction.mock.resetCalls();
   insertRestaurant.mock.resetCalls();
+  updateRestaurant.mock.resetCalls();
   checkPhoneAndEmailAreAvailable.mock.resetCalls();
   createUserWithTypeRestaurantAdmin.mock.resetCalls();
   createMenu.mock.resetCalls();
@@ -236,5 +239,104 @@ describe('RestaurantService getUserOwnedRestaurant', () => {
         return true;
       },
     );
+  });
+});
+
+describe('RestaurantService updateRestaurant', () => {
+  it('writes only the name that was sent', async () => {
+    findById.mock.mockImplementation(async () => persistedRestaurant);
+    updateRestaurant.mock.mockImplementation(async () => ({
+      ...persistedRestaurant,
+      name: 'New Name',
+    }));
+    const sut = service;
+
+    const result = await sut.updateRestaurant(7, 42, { name: 'New Name' });
+
+    assert.equal(findById.mock.calls[0].arguments[0], 7);
+    assert.equal(updateRestaurant.mock.calls[0].arguments[0], persistedRestaurant);
+    assert.deepEqual(updateRestaurant.mock.calls[0].arguments[1], { name: 'New Name' });
+    assert.equal(result.name, 'New Name');
+    assert.equal(result.status, RestaurantStatus.CLOSED);
+    assert.equal(result.isActive, true);
+  });
+
+  it('stores longitude before latitude when the location changes', async () => {
+    findById.mock.mockImplementation(async () => persistedRestaurant);
+    updateRestaurant.mock.mockImplementation(async () => persistedRestaurant);
+    const sut = service;
+
+    await sut.updateRestaurant(7, 42, { latitude: 32.1, longitude: 35.9 });
+
+    assert.deepEqual(updateRestaurant.mock.calls[0].arguments[1], {
+      coordinates: [35.9, 32.1],
+    });
+  });
+
+  it('rejects an update that sends no fields', async () => {
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.updateRestaurant(7, 42, {}),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 400);
+        assert.equal(error.message, RESTAURANT_ERRORS.EMPTY_UPDATE);
+        return true;
+      },
+    );
+
+    assert.equal(findById.mock.calls.length, 0);
+    assert.equal(updateRestaurant.mock.calls.length, 0);
+  });
+
+  it('rejects a latitude sent without a longitude', async () => {
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.updateRestaurant(7, 42, { latitude: 31.9 }),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 400);
+        assert.equal(error.message, RESTAURANT_ERRORS.INVALID_COORDINATES);
+        return true;
+      },
+    );
+
+    assert.equal(updateRestaurant.mock.calls.length, 0);
+  });
+
+  it('rejects a caller that does not own the restaurant', async () => {
+    findById.mock.mockImplementation(async () => persistedRestaurant);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.updateRestaurant(7, 99, { name: 'New Name' }),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 403);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_OWNER);
+        return true;
+      },
+    );
+
+    assert.equal(updateRestaurant.mock.calls.length, 0);
+  });
+
+  it('returns not found when the restaurant does not exist', async () => {
+    findById.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.updateRestaurant(999, 42, { name: 'New Name' }),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(updateRestaurant.mock.calls.length, 0);
   });
 });

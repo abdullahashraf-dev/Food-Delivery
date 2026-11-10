@@ -69,6 +69,8 @@ export type {
 } from './menu';
 export type {
   InsertRestaurantData,
+  UpdateRestaurantData,
+  UpdateRestaurantInput,
   RegisterRestaurantInput,
   RegisterRestaurantOwnerInput,
   RegisterRestaurantPlaceInput,

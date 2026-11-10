@@ -21,6 +21,7 @@ export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
 export { CreateMenuDto } from './restaurant/create-menu.dto';
 export { MenuResponseDto } from './restaurant/menu.response.dto';
 export { RegisterRestaurantDto } from './restaurant/register-restaurant.dto';
+export { UpdateRestaurantDto } from './restaurant/update-restaurant.dto';
 export { RestaurantResponseDto } from './restaurant/restaurant.response.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';

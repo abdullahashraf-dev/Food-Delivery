@@ -3,7 +3,11 @@ import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Restaurant } from '../models';
 import { restaurantRepository } from '../repositories/restaurant.repository';
 import { CreateMenuInput, CreateMenuResult } from '../types/menu';
-import { RegisterRestaurantInput } from '../types/restaurant';
+import {
+  RegisterRestaurantInput,
+  UpdateRestaurantData,
+  UpdateRestaurantInput,
+} from '../types/restaurant';
 import { menuService } from './menu.service';
 import { userService } from './user.service';
 
@@ -48,6 +52,19 @@ export class RestaurantService {
     return this.checkRestaurantIsOwnedByUser(restaurantId, userId);
   }
 
+  async updateRestaurant(
+    restaurantId: number,
+    userId: number,
+    input: UpdateRestaurantInput,
+  ): Promise<Restaurant> {
+    this.rejectEmptyUpdate(input);
+    this.rejectUnpairedCoordinates(input);
+
+    const restaurant = await this.checkRestaurantIsOwnedByUser(restaurantId, userId);
+
+    return restaurantRepository.updateRestaurant(restaurant, this.mapUpdateInputToUpdateData(input));
+  }
+
   async registerRestaurant(input: RegisterRestaurantInput): Promise<Restaurant> {
     await userService.checkPhoneAndEmailAreAvailable(input.owner.phoneNumber, input.owner.email);
 
@@ -81,6 +98,54 @@ export class RestaurantService {
     }
 
     return restaurant;
+  }
+
+  private rejectEmptyUpdate(input: UpdateRestaurantInput): void {
+    if (this.hasUpdateField(input)) {
+      return;
+    }
+
+    throw AppError.badRequest(RESTAURANT_ERRORS.EMPTY_UPDATE);
+  }
+
+  private rejectUnpairedCoordinates(input: UpdateRestaurantInput): void {
+    if ((input.latitude === undefined) === (input.longitude === undefined)) {
+      return;
+    }
+
+    throw AppError.badRequest(RESTAURANT_ERRORS.INVALID_COORDINATES);
+  }
+
+  private hasUpdateField(input: UpdateRestaurantInput): boolean {
+    return (
+      input.name !== undefined ||
+      input.logoUrl !== undefined ||
+      input.bannerUrl !== undefined ||
+      input.latitude !== undefined ||
+      input.longitude !== undefined
+    );
+  }
+
+  private mapUpdateInputToUpdateData(input: UpdateRestaurantInput): UpdateRestaurantData {
+    const data: UpdateRestaurantData = {};
+
+    if (input.name !== undefined) {
+      data.name = input.name;
+    }
+
+    if (input.logoUrl !== undefined) {
+      data.logoUrl = input.logoUrl;
+    }
+
+    if (input.bannerUrl !== undefined) {
+      data.bannerUrl = input.bannerUrl;
+    }
+
+    if (input.latitude !== undefined && input.longitude !== undefined) {
+      data.coordinates = [input.longitude, input.latitude];
+    }
+
+    return data;
   }
 }
 

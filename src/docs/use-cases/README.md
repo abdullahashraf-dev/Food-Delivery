@@ -2049,6 +2049,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
+| [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 
 ---
 
@@ -2106,6 +2107,72 @@ sequenceDiagram
             API-->>Client: 403 Forbidden
         else caller owns the restaurant
             Restaurants-->>API: profile
+            API-->>Client: 200 OK { restaurant, latitude, longitude, status, isActive }
+        end
+    end
+```
+
+---
+
+### Update restaurant
+
+`PATCH /restaurants/:restaurantId` — change only the fields sent by the owning restaurant admin. Allowed fields are `name`, `logoUrl`, `bannerUrl`, and location. Email and phone are not accepted, because changing them requires verification. Latitude and longitude must be sent together. An empty body is **400**. `status` and `isActive` are ignored and stay as they are. A missing or non-admin token is **401**. An invalid id is **400**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["PATCH /restaurants/:restaurantId"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid id and at least one allowed field?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Pair{Latitude and longitude sent together?}
+    Pair -- No --> Res400
+    Pair -- Yes --> Load[(Load restaurant by id)]
+
+    Load --> Found{Restaurant exists?}
+    Found -- No --> Res404[Return 404 Restaurant not found]
+    Found -- Yes --> Owner{Caller owns this restaurant?}
+    Owner -- No --> Res403[Return 403 Forbidden]
+    Owner -- Yes --> Save[(Update only the sent fields)]
+    Save --> Map[Map response including latitude and longitude]
+    Map --> Res200([Return 200 OK + Restaurant])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant Store as Restaurant Repository
+
+    Client->>API: PATCH /restaurants/:restaurantId { name?, logoUrl?, bannerUrl?, latitude?, longitude? }<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId is invalid, the body is empty, or latitude and longitude are not sent together
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: updateRestaurant(restaurantId, userId, sent fields)
+        Restaurants->>Store: findById(restaurantId)
+        Store-->>Restaurants: restaurant or null
+
+        alt restaurant is null
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else caller does not own the restaurant
+            Restaurants-->>API: 403 Forbidden
+            API-->>Client: 403 Forbidden
+        else caller owns the restaurant
+            Restaurants->>Store: update only the sent fields
+            Store-->>Restaurants: updated restaurant
+            Restaurants-->>API: restaurant
             API-->>Client: 200 OK { restaurant, latitude, longitude, status, isActive }
         end
     end
