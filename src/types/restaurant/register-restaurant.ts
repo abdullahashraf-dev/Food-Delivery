@@ -1,5 +1,3 @@
-import { RestaurantStatus } from '../../enums';
-
 export type RegisterRestaurantOwnerInput = {
   fullName: string;
   phoneNumber: string;
@@ -20,17 +18,4 @@ export type RegisterRestaurantPlaceInput = {
 export type RegisterRestaurantInput = {
   owner: RegisterRestaurantOwnerInput;
   restaurant: RegisterRestaurantPlaceInput;
-};
-
-export type RegisterRestaurantResult = {
-  restaurantId: number;
-  name: string;
-  email: string | null;
-  phone: string | null;
-  logoUrl: string;
-  bannerUrl: string;
-  status: RestaurantStatus;
-  isActive: boolean;
-  averageRating: string | null;
-  createdAt: Date;
 };

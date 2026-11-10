@@ -3,5 +3,4 @@ export type {
   RegisterRestaurantInput,
   RegisterRestaurantOwnerInput,
   RegisterRestaurantPlaceInput,
-  RegisterRestaurantResult,
 } from './register-restaurant';

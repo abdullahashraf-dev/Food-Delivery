@@ -8,12 +8,14 @@ import { mockFn } from '../helpers/mock-fn';
 
 const registerRestaurant = mockFn();
 const createMenu = mockFn();
+const getUserOwnedRestaurant = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
     restaurantService: {
       registerRestaurant,
       createMenu,
+      getUserOwnedRestaurant,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -26,6 +28,7 @@ mock.module('../../src/services/index.ts', {
 let restaurantController: {
   registerRestaurant: RequestHandler;
   createMenu: RequestHandler;
+  viewRestaurant: RequestHandler;
 };
 
 const registerBody = {
@@ -53,6 +56,7 @@ const registeredRestaurant = {
   phone: '+970599111112',
   logoUrl: 'https://cdn.example.com/logo.png',
   bannerUrl: 'https://cdn.example.com/banner.png',
+  geoLocation: { type: 'Point', coordinates: [35.2347, 31.9539] },
   status: RestaurantStatus.CLOSED,
   isActive: true,
   averageRating: null,
@@ -67,6 +71,7 @@ describe('RestaurantController registerRestaurant', () => {
   beforeEach(() => {
     registerRestaurant.mock.resetCalls();
     createMenu.mock.resetCalls();
+    getUserOwnedRestaurant.mock.resetCalls();
   });
 
   it('returns 201 with the registered restaurant', async () => {
@@ -89,6 +94,8 @@ describe('RestaurantController registerRestaurant', () => {
           phone: '+970599111112',
           logoUrl: 'https://cdn.example.com/logo.png',
           bannerUrl: 'https://cdn.example.com/banner.png',
+          latitude: 31.9539,
+          longitude: 35.2347,
           status: 'closed',
           isActive: true,
           averageRating: null,
@@ -106,6 +113,62 @@ describe('RestaurantController registerRestaurant', () => {
 
     await assert.rejects(
       () => invokeHandler(restaurantController.registerRestaurant, { validated: { body: registerBody } }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController viewRestaurant', () => {
+  beforeEach(() => {
+    getUserOwnedRestaurant.mock.resetCalls();
+  });
+
+  it('returns 200 with the owned restaurant', async () => {
+    getUserOwnedRestaurant.mock.mockImplementation(async () => registeredRestaurant);
+
+    const sut = restaurantController.viewRestaurant;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7 } },
+    });
+
+    assert.deepEqual(getUserOwnedRestaurant.mock.calls[0].arguments, [7, 42]);
+    assert.deepEqual(response, {
+      statusCode: 200,
+      body: {
+        success: true,
+        message: 'Success',
+        data: {
+          restaurantId: 7,
+          name: 'Falafel King',
+          email: 'hello@falafel.local',
+          phone: '+970599111112',
+          logoUrl: 'https://cdn.example.com/logo.png',
+          bannerUrl: 'https://cdn.example.com/banner.png',
+          latitude: 31.9539,
+          longitude: 35.2347,
+          status: 'closed',
+          isActive: true,
+          averageRating: null,
+          createdAt: '2026-10-27T10:00:00.000Z',
+        },
+      },
+    });
+  });
+
+  it('forwards a forbidden error when the caller does not own the restaurant', async () => {
+    const error = AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    getUserOwnedRestaurant.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.viewRestaurant;
+
+    await assert.rejects(
+      () => invokeHandler(sut, { userId: 99, validated: { params: { restaurantId: 7 } } }),
       (caught: unknown) => {
         assert.equal(caught, error);
         return true;

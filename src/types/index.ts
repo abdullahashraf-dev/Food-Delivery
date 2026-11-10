@@ -72,7 +72,6 @@ export type {
   RegisterRestaurantInput,
   RegisterRestaurantOwnerInput,
   RegisterRestaurantPlaceInput,
-  RegisterRestaurantResult,
 } from './restaurant';
 export type {
   PaginatedResult,

@@ -53,6 +53,13 @@ export class RestaurantController {
       );
   });
 
+  public viewRestaurant: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params } = req.validated!;
+    const restaurant = await restaurantService.getUserOwnedRestaurant(params.restaurantId, req.userId!);
+
+    res.status(HttpStatus.OK).json(ok(toRestaurantResponse(restaurant)));
+  });
+
   public registerRestaurant: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { body } = req.validated!;
     const restaurant = await restaurantService.registerRestaurant(body);

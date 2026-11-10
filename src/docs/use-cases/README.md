@@ -1,6 +1,6 @@
 # Use cases
 
-Customer authentication, profile, cart, checkout, order, restaurant order history, payment method, and address flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
+Customer authentication, profile, cart, checkout, order, restaurant order history, restaurant management, payment method, and address flows for the Food Delivery API. Diagrams are Mermaid and render on GitHub, in VS Code/Cursor preview, and on any Markdown viewer with Mermaid support.
 
 ## Cart
 
@@ -2036,6 +2036,77 @@ sequenceDiagram
                 Store-->>API: address
                 API-->>Client: 200 OK
             end
+        end
+    end
+```
+
+---
+
+## Restaurant
+
+A restaurant admin reads and changes the restaurant they own with a restaurant-admin Bearer access token. Another admin's restaurant is **403**. An unknown restaurant is **404**. `status` (`open`, `busy`, `pause`, `closed`) is separate from `isActive`. View, update, enable, and disable do not change `status`.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
+
+---
+
+### View restaurant
+
+`GET /restaurants/:restaurantId` — return the restaurant owned by the authenticated admin, including latitude and longitude. A missing or non-admin token is **401**. An invalid id is **400**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid restaurantId?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Load[(Load restaurant by id)]
+
+    Load --> Found{Restaurant exists?}
+    Found -- No --> Res404[Return 404 Restaurant not found]
+    Found -- Yes --> Owner{Caller owns this restaurant?}
+    Owner -- No --> Res403[Return 403 Forbidden]
+    Owner -- Yes --> Map[Map profile including latitude and longitude]
+    Map --> Res200([Return 200 OK + Restaurant])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant Store as Restaurant Repository
+
+    Client->>API: GET /restaurants/:restaurantId<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: getUserOwnedRestaurant(restaurantId, userId)
+        Restaurants->>Store: findById(restaurantId)
+        Store-->>Restaurants: restaurant or null
+
+        alt restaurant is null
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else caller does not own the restaurant
+            Restaurants-->>API: 403 Forbidden
+            API-->>Client: 403 Forbidden
+        else caller owns the restaurant
+            Restaurants-->>API: profile
+            API-->>Client: 200 OK { restaurant, latitude, longitude, status, isActive }
         end
     end
 ```

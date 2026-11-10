@@ -10,6 +10,8 @@ export const RestaurantResponseDto = z
     phone: z.string().nullable().openapi({ example: '+970599111112' }),
     logoUrl: z.string().openapi({ example: 'https://cdn.example.com/logo.png' }),
     bannerUrl: z.string().openapi({ example: 'https://cdn.example.com/banner.png' }),
+    latitude: z.number().openapi({ example: 31.9539 }),
+    longitude: z.number().openapi({ example: 35.2347 }),
     status: z
       .enum([
         RestaurantStatus.OPEN,

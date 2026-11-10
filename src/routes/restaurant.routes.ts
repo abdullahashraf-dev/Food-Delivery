@@ -311,4 +311,34 @@ restaurantRoutes.post(
   restaurantController.createMenu,
 );
 
+registry.registerPath({
+  method: 'get',
+  path: '/restaurants/{restaurantId}',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'View a restaurant',
+  description:
+    'Returns the restaurant owned by the authenticated restaurant admin, including latitude and longitude. An unknown restaurant returns 404. Requires the owning restaurant admin Bearer token; another restaurant token returns 403. Does not change status or isActive.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: RestaurantIdParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Restaurant profile',
+      content: { 'application/json': { schema: successResponse(RestaurantResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
+    404: { description: 'Restaurant not found', content: errorContent },
+  },
+});
+
+restaurantRoutes.get(
+  '/:restaurantId',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: RestaurantIdParamsDto }),
+  restaurantController.viewRestaurant,
+);
+
 export { restaurantRoutes };

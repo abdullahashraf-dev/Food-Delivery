@@ -11,6 +11,7 @@ import { mockFn } from '../helpers/mock-fn';
 
 const registerRestaurant = mockFn();
 const createMenu = mockFn();
+const getUserOwnedRestaurant = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -28,6 +29,7 @@ mock.module('../../src/services/index.ts', {
     restaurantService: {
       registerRestaurant,
       createMenu,
+      getUserOwnedRestaurant,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -51,9 +53,14 @@ const OWNER_USER_ID = 9;
 const ownerToken = () => signAccessToken({ userId: OWNER_USER_ID, role: RoleName.RESTAURANT_ADMIN });
 const customerToken = () => signAccessToken({ userId: 4, role: RoleName.CUSTOMER });
 
-const post = async (path: string, body?: unknown, accessToken?: string) => {
+const send = async (
+  method: string,
+  path: string,
+  body?: unknown,
+  accessToken?: string,
+) => {
   const response = await fetch(`${baseUrl}${path}`, {
-    method: 'POST',
+    method,
     headers: {
       'content-type': 'application/json',
       ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
@@ -63,6 +70,11 @@ const post = async (path: string, body?: unknown, accessToken?: string) => {
 
   return { statusCode: response.status, body: await response.json() };
 };
+
+const post = (path: string, body?: unknown, accessToken?: string) =>
+  send('POST', path, body, accessToken);
+
+const get = (path: string, accessToken?: string) => send('GET', path, undefined, accessToken);
 
 const registerPayload = () => ({
   owner: {
@@ -89,10 +101,26 @@ const registeredRestaurant = () => ({
   phone: '+970599111112',
   logoUrl: 'https://cdn.example.com/logo.png',
   bannerUrl: 'https://cdn.example.com/banner.png',
+  geoLocation: { type: 'Point' as const, coordinates: [35.2347, 31.9539] as [number, number] },
   status: RestaurantStatus.CLOSED,
   isActive: true,
   averageRating: null,
   createdAt: new Date('2026-10-27T10:00:00.000Z'),
+});
+
+const restaurantBody = () => ({
+  restaurantId: 7,
+  name: 'Falafel King',
+  email: 'hello@falafel.local',
+  phone: '+970599111112',
+  logoUrl: 'https://cdn.example.com/logo.png',
+  bannerUrl: 'https://cdn.example.com/banner.png',
+  latitude: 31.9539,
+  longitude: 35.2347,
+  status: RestaurantStatus.CLOSED,
+  isActive: true,
+  averageRating: null,
+  createdAt: '2026-10-27T10:00:00.000Z',
 });
 
 const createdMenu = (isActive: boolean) => ({
@@ -114,6 +142,7 @@ const resetAllMocks = () => {
   for (const fn of [
     registerRestaurant,
     createMenu,
+    getUserOwnedRestaurant,
     login,
     refresh,
     logout,
@@ -160,10 +189,7 @@ describe('POST /restaurants (integration)', () => {
     assert.deepEqual(response.body, {
       success: true,
       message: 'Restaurant registered',
-      data: {
-        ...registeredRestaurant(),
-        createdAt: '2026-10-27T10:00:00.000Z',
-      },
+      data: restaurantBody(),
     });
 
     const received = registerRestaurant.mock.calls[0].arguments[0] as {
@@ -274,6 +300,39 @@ describe('POST /restaurants/login (integration)', () => {
       message: 'Logged out',
       data: {},
     });
+  });
+});
+
+describe('GET /restaurants/:restaurantId (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('returns the restaurant owned by the admin', async () => {
+    getUserOwnedRestaurant.mock.mockImplementation(async () => registeredRestaurant());
+
+    const response = await get('/restaurants/7', ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(getUserOwnedRestaurant.mock.calls[0].arguments, [7, OWNER_USER_ID]);
+    assert.deepEqual(response.body, {
+      success: true,
+      message: 'Success',
+      data: restaurantBody(),
+    });
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await get('/restaurants/7');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(getUserOwnedRestaurant.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric restaurant id', async () => {
+    const response = await get('/restaurants/abc', ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ID);
+    assert.equal(getUserOwnedRestaurant.mock.calls.length, 0);
   });
 });
 

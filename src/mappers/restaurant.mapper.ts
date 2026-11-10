@@ -1,16 +1,21 @@
 import { MenuResponseDto, RestaurantResponseDto } from '../dtos';
+import { Restaurant } from '../models';
 import { CreateMenuResult } from '../types/menu';
-import { RegisterRestaurantResult } from '../types/restaurant';
 
-export const toRestaurantResponse = (
-  restaurant: RegisterRestaurantResult,
-): RestaurantResponseDto => ({
+const toCoordinates = (restaurant: Restaurant): Pick<RestaurantResponseDto, 'latitude' | 'longitude'> => {
+  const [longitude, latitude] = restaurant.geoLocation.coordinates;
+
+  return { latitude, longitude };
+};
+
+export const toRestaurantResponse = (restaurant: Restaurant): RestaurantResponseDto => ({
   restaurantId: restaurant.restaurantId,
   name: restaurant.name,
   email: restaurant.email,
   phone: restaurant.phone,
   logoUrl: restaurant.logoUrl,
   bannerUrl: restaurant.bannerUrl,
+  ...toCoordinates(restaurant),
   status: restaurant.status,
   isActive: restaurant.isActive,
   averageRating: restaurant.averageRating,
