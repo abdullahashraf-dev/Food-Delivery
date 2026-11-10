@@ -20,6 +20,7 @@ export {
 export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
 export { CreateMenuDto } from './restaurant/create-menu.dto';
 export { MenuListResponseDto, MenuResponseDto } from './restaurant/menu.response.dto';
+export { MenuParamsDto } from './restaurant/menu.params.dto';
 export { RegisterRestaurantDto } from './restaurant/register-restaurant.dto';
 export { UpdateRestaurantDto } from './restaurant/update-restaurant.dto';
 export { RestaurantResponseDto } from './restaurant/restaurant.response.dto';

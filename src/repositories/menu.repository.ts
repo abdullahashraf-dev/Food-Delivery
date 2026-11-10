@@ -8,6 +8,17 @@ export class MenuRepository {
     return AppDataSource.getRepository(Menu);
   }
 
+  async findById(menuId: number): Promise<Menu | null> {
+    return this.menus.findOne({ where: { menuId } });
+  }
+
+  async enableRestaurantMenu(restaurantId: number, menuId: number): Promise<void> {
+    await this.menus.query(
+      `UPDATE "menu" SET "is_active" = ("menu_id" = $1), "updated_at" = CURRENT_TIMESTAMP WHERE "restaurant_id" = $2`,
+      [menuId, restaurantId],
+    );
+  }
+
   async findByRestaurantId(restaurantId: number): Promise<Menu[]> {
     return this.menus.find({
       where: { restaurantId },

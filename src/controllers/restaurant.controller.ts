@@ -110,6 +110,13 @@ export class RestaurantController {
 
     res.status(HttpStatus.OK).json(ok(menus.map(toMenuResponse)));
   });
+
+  public enableRestaurantMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params } = req.validated!;
+    const menu = await restaurantService.enableRestaurantMenu(params.restaurantId, params.menuId, req.userId!);
+
+    res.status(HttpStatus.OK).json(ok(toMenuResponse(menu), 'Menu enabled'));
+  });
 }
 
 export const restaurantController = new RestaurantController();

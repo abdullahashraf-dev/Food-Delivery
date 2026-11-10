@@ -1,3 +1,4 @@
+import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Menu } from '../models';
 import { menuRepository } from '../repositories/menu.repository';
 import { CreateMenuResult } from '../types/menu';
@@ -19,6 +20,29 @@ export class MenuService {
       isActive: menu.isActive,
       createdAt: menu.createdAt,
     };
+  }
+
+  async enableRestaurantMenu(restaurantId: number, menuId: number): Promise<Menu> {
+    const menu = await this.getRestaurantMenu(restaurantId, menuId);
+
+    if (menu.isActive) {
+      return menu;
+    }
+
+    await menuRepository.enableRestaurantMenu(restaurantId, menuId);
+    menu.isActive = true;
+
+    return menu;
+  }
+
+  private async getRestaurantMenu(restaurantId: number, menuId: number): Promise<Menu> {
+    const menu = await menuRepository.findById(menuId);
+
+    if (!menu || menu.restaurantId !== restaurantId) {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    }
+
+    return menu;
   }
 }
 
