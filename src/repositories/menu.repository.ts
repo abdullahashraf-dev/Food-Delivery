@@ -19,6 +19,13 @@ export class MenuRepository {
     );
   }
 
+  async disableRestaurantMenu(restaurantId: number, menuId: number): Promise<void> {
+    await this.menus.query(
+      `UPDATE "menu" SET "is_active" = false, "updated_at" = CURRENT_TIMESTAMP WHERE "restaurant_id" = $1 AND "menu_id" = $2`,
+      [restaurantId, menuId],
+    );
+  }
+
   async findByRestaurantId(restaurantId: number): Promise<Menu[]> {
     return this.menus.find({
       where: { restaurantId },

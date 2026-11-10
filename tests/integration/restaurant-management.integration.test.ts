@@ -17,6 +17,7 @@ const enableRestaurant = mockFn();
 const disableRestaurant = mockFn();
 const listMenus = mockFn();
 const enableRestaurantMenu = mockFn();
+const disableRestaurantMenu = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -40,6 +41,7 @@ mock.module('../../src/services/index.ts', {
       disableRestaurant,
       listMenus,
       enableRestaurantMenu,
+      disableRestaurantMenu,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -161,6 +163,7 @@ const resetAllMocks = () => {
     disableRestaurant,
     listMenus,
     enableRestaurantMenu,
+    disableRestaurantMenu,
     login,
     refresh,
     logout,
@@ -543,6 +546,41 @@ describe('POST /restaurants/:restaurantId/menus/:menuId/enable (integration)', (
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_MENU_ID);
     assert.equal(enableRestaurantMenu.mock.calls.length, 0);
+  });
+});
+
+describe('POST /restaurants/:restaurantId/menus/:menuId/disable (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('turns the owned menu off', async () => {
+    disableRestaurantMenu.mock.mockImplementation(async () => ({
+      menuId: 4,
+      restaurantId: 7,
+      isActive: false,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+    }));
+
+    const response = await post('/restaurants/7/menus/4/disable', undefined, ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Menu disabled');
+    assert.deepEqual(disableRestaurantMenu.mock.calls[0].arguments, [7, 4, OWNER_USER_ID]);
+    assert.equal(response.body.data.isActive, false);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await post('/restaurants/7/menus/4/disable');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(disableRestaurantMenu.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric menu id', async () => {
+    const response = await post('/restaurants/7/menus/abc/disable', undefined, ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_MENU_ID);
+    assert.equal(disableRestaurantMenu.mock.calls.length, 0);
   });
 });
 

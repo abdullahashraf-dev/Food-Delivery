@@ -371,6 +371,36 @@ restaurantRoutes.post(
 );
 
 registry.registerPath({
+  method: 'post',
+  path: '/restaurants/{restaurantId}/menus/{menuId}/disable',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Disable a restaurant menu',
+  description:
+    'Turns off this menu for the restaurant owned by the authenticated restaurant admin. Other menus are left unchanged, so the restaurant can have no active menu. Disabling an already inactive menu returns 200 and does not write. An unknown menu returns 404. Another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: MenuParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Menu disabled',
+      content: { 'application/json': { schema: successResponse(MenuResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant id or menu id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
+    404: { description: 'Restaurant or menu not found', content: errorContent },
+  },
+});
+
+restaurantRoutes.post(
+  '/:restaurantId/menus/:menuId/disable',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: MenuParamsDto }),
+  restaurantController.disableRestaurantMenu,
+);
+
+registry.registerPath({
   method: 'get',
   path: '/restaurants/{restaurantId}',
   tags: ['Restaurant & Menu Management'],
