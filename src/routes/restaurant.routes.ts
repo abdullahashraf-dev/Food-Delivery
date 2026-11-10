@@ -376,4 +376,64 @@ restaurantRoutes.patch(
   restaurantController.updateRestaurant,
 );
 
+registry.registerPath({
+  method: 'post',
+  path: '/restaurants/{restaurantId}/enable',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Enable a restaurant',
+  description:
+    'Sets isActive to true for the restaurant owned by the authenticated restaurant admin. Status is not changed. Enabling an already active restaurant returns 200 and does not write. An unknown restaurant returns 404. Another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: RestaurantIdParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Restaurant enabled',
+      content: { 'application/json': { schema: successResponse(RestaurantResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
+    404: { description: 'Restaurant not found', content: errorContent },
+  },
+});
+
+restaurantRoutes.post(
+  '/:restaurantId/enable',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: RestaurantIdParamsDto }),
+  restaurantController.enableRestaurant,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/restaurants/{restaurantId}/disable',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Disable a restaurant',
+  description:
+    'Sets isActive to false for the restaurant owned by the authenticated restaurant admin. Status is not changed. In-progress orders do not block this. Disabling an already inactive restaurant returns 200 and does not write. An unknown restaurant returns 404. Another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: RestaurantIdParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Restaurant disabled',
+      content: { 'application/json': { schema: successResponse(RestaurantResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
+    404: { description: 'Restaurant not found', content: errorContent },
+  },
+});
+
+restaurantRoutes.post(
+  '/:restaurantId/disable',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: RestaurantIdParamsDto }),
+  restaurantController.disableRestaurant,
+);
+
 export { restaurantRoutes };

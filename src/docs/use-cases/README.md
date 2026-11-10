@@ -2050,6 +2050,8 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 |---|---|---|---|
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
+| [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
+| [Disable restaurant](#disable-restaurant) | `POST /restaurants/:restaurantId/disable` | [flowchart](./restaurant/disable/disable-restaurant-flowchart.md) | [sequence](./restaurant/disable/disable-restaurant-sequence-diagram.md) |
 
 ---
 
@@ -2172,6 +2174,144 @@ sequenceDiagram
         else caller owns the restaurant
             Restaurants->>Store: update only the sent fields
             Store-->>Restaurants: updated restaurant
+            Restaurants-->>API: restaurant
+            API-->>Client: 200 OK { restaurant, latitude, longitude, status, isActive }
+        end
+    end
+```
+
+---
+
+### Enable restaurant
+
+`POST /restaurants/:restaurantId/enable` — set `isActive` to true for the restaurant owned by the authenticated admin. `status` stays as it is. An already active restaurant returns **200** and is not written again. A disabled restaurant's admin can still call this, because the token is checked against the user, not `isActive`. A missing or non-admin token is **401**. An invalid id is **400**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["POST /restaurants/:restaurantId/enable"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid restaurantId?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Load[(Load restaurant by id)]
+
+    Load --> Found{Restaurant exists?}
+    Found -- No --> Res404[Return 404 Restaurant not found]
+    Found -- Yes --> Owner{Caller owns this restaurant?}
+    Owner -- No --> Res403[Return 403 Forbidden]
+    Owner -- Yes --> Active{Already active?}
+    Active -- Yes --> Map[Map response including latitude and longitude]
+    Active -- No --> Save[(Set isActive true and leave status unchanged)]
+    Save --> Map
+    Map --> Res200([Return 200 OK + Restaurant])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant Store as Restaurant Repository
+
+    Client->>API: POST /restaurants/:restaurantId/enable<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: enableRestaurant(restaurantId, userId)
+        Restaurants->>Store: findById(restaurantId)
+        Store-->>Restaurants: restaurant or null
+
+        alt restaurant is null
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else caller does not own the restaurant
+            Restaurants-->>API: 403 Forbidden
+            API-->>Client: 403 Forbidden
+        else restaurant is already active
+            Restaurants-->>API: restaurant
+            API-->>Client: 200 OK { restaurant, latitude, longitude, status, isActive }
+        else restaurant is inactive
+            Restaurants->>Store: set isActive true
+            Store-->>Restaurants: restaurant
+            Restaurants-->>API: restaurant
+            API-->>Client: 200 OK { restaurant, latitude, longitude, status, isActive }
+        end
+    end
+```
+
+---
+
+### Disable restaurant
+
+`POST /restaurants/:restaurantId/disable` — set `isActive` to false for the restaurant owned by the authenticated admin. `status` stays as it is. Orders that are still in progress do not block this. An already inactive restaurant returns **200** and is not written again. A missing or non-admin token is **401**. An invalid id is **400**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["POST /restaurants/:restaurantId/disable"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid restaurantId?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Load[(Load restaurant by id)]
+
+    Load --> Found{Restaurant exists?}
+    Found -- No --> Res404[Return 404 Restaurant not found]
+    Found -- Yes --> Owner{Caller owns this restaurant?}
+    Owner -- No --> Res403[Return 403 Forbidden]
+    Owner -- Yes --> Active{Already inactive?}
+    Active -- Yes --> Map[Map response including latitude and longitude]
+    Active -- No --> Save[(Set isActive false and leave status unchanged)]
+    Save --> Map
+    Map --> Res200([Return 200 OK + Restaurant])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant Store as Restaurant Repository
+
+    Client->>API: POST /restaurants/:restaurantId/disable<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: disableRestaurant(restaurantId, userId)
+        Restaurants->>Store: findById(restaurantId)
+        Store-->>Restaurants: restaurant or null
+
+        alt restaurant is null
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else caller does not own the restaurant
+            Restaurants-->>API: 403 Forbidden
+            API-->>Client: 403 Forbidden
+        else restaurant is already inactive
+            Restaurants-->>API: restaurant
+            API-->>Client: 200 OK { restaurant, latitude, longitude, status, isActive }
+        else restaurant is active
+            Restaurants->>Store: set isActive false
+            Store-->>Restaurants: restaurant
             Restaurants-->>API: restaurant
             API-->>Client: 200 OK { restaurant, latitude, longitude, status, isActive }
         end
