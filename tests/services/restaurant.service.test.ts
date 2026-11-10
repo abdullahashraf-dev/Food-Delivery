@@ -122,10 +122,7 @@ describe('RestaurantService registerRestaurant', () => {
     assert.deepEqual(inserted.coordinates, [35.2347, 31.9539]);
     assert.equal(insertRestaurant.mock.calls[0].arguments[1], manager);
 
-    assert.equal(result.restaurantId, 7);
-    assert.equal(result.name, 'Falafel King');
-    assert.equal(result.averageRating, null);
-    assert.equal(result.createdAt, persistedRestaurant.createdAt);
+    assert.equal(result, persistedRestaurant);
   });
 
   it('rejects registration when the owner phone is already taken', async () => {
@@ -197,5 +194,47 @@ describe('RestaurantService createMenu', () => {
     );
 
     assert.equal(createMenu.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantService getUserOwnedRestaurant', () => {
+  it('returns the profile of a restaurant the admin owns', async () => {
+    findById.mock.mockImplementation(async () => persistedRestaurant);
+    const sut = service;
+
+    const result = await sut.getUserOwnedRestaurant(7, 42);
+
+    assert.equal(findById.mock.calls[0].arguments[0], 7);
+    assert.equal(result, persistedRestaurant);
+  });
+
+  it('rejects a caller that does not own the restaurant', async () => {
+    findById.mock.mockImplementation(async () => persistedRestaurant);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getUserOwnedRestaurant(7, 99),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 403);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_OWNER);
+        return true;
+      },
+    );
+  });
+
+  it('returns not found when the restaurant does not exist', async () => {
+    findById.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getUserOwnedRestaurant(999, 42),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_FOUND);
+        return true;
+      },
+    );
   });
 });

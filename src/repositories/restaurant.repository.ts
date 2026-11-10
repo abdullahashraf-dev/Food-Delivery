@@ -15,6 +15,7 @@ export class RestaurantRepository {
   async findByUserId(userId: number): Promise<Restaurant | null> {
     return this.restaurants.findOne({ where: { userId } });
   }
+
   async getActiveRestaurantById(restaurantId: number): Promise<Restaurant | null> {
     return this.restaurants.findOne({
       where: { restaurantId, isActive: true },

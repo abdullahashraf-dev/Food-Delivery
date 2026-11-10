@@ -3,7 +3,7 @@ import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Restaurant } from '../models';
 import { restaurantRepository } from '../repositories/restaurant.repository';
 import { CreateMenuInput, CreateMenuResult } from '../types/menu';
-import { RegisterRestaurantInput, RegisterRestaurantResult } from '../types/restaurant';
+import { RegisterRestaurantInput } from '../types/restaurant';
 import { menuService } from './menu.service';
 import { userService } from './user.service';
 
@@ -44,7 +44,11 @@ export class RestaurantService {
     return menuService.createMenu(input.restaurantId);
   }
 
-  async registerRestaurant(input: RegisterRestaurantInput): Promise<RegisterRestaurantResult> {
+  async getUserOwnedRestaurant(restaurantId: number, userId: number): Promise<Restaurant> {
+    return this.checkRestaurantIsOwnedByUser(restaurantId, userId);
+  }
+
+  async registerRestaurant(input: RegisterRestaurantInput): Promise<Restaurant> {
     await userService.checkPhoneAndEmailAreAvailable(input.owner.phoneNumber, input.owner.email);
 
     const restaurant = await restaurantRepository.runInTransaction(async (manager) => {
@@ -66,26 +70,17 @@ export class RestaurantService {
       );
     });
 
-    return {
-      restaurantId: restaurant.restaurantId,
-      name: restaurant.name,
-      email: restaurant.email,
-      phone: restaurant.phone,
-      logoUrl: restaurant.logoUrl,
-      bannerUrl: restaurant.bannerUrl,
-      status: restaurant.status,
-      isActive: restaurant.isActive,
-      averageRating: restaurant.averageRating,
-      createdAt: restaurant.createdAt,
-    };
+    return restaurant;
   }
 
-  private async checkRestaurantIsOwnedByUser(restaurantId: number, userId: number): Promise<void> {
+  private async checkRestaurantIsOwnedByUser(restaurantId: number, userId: number): Promise<Restaurant> {
     const restaurant = await this.getById(restaurantId);
 
     if (restaurant.userId !== userId) {
       throw AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
     }
+
+    return restaurant;
   }
 }
 
