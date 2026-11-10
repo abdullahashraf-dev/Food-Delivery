@@ -13,6 +13,7 @@ const updateRestaurant = mockFn();
 const enableRestaurant = mockFn();
 const disableRestaurant = mockFn();
 const listMenus = mockFn();
+const enableRestaurantMenu = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -24,6 +25,7 @@ mock.module('../../src/services/index.ts', {
       enableRestaurant,
       disableRestaurant,
       listMenus,
+      enableRestaurantMenu,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -41,6 +43,7 @@ let restaurantController: {
   enableRestaurant: RequestHandler;
   disableRestaurant: RequestHandler;
   listMenus: RequestHandler;
+  enableRestaurantMenu: RequestHandler;
 };
 
 const registerBody = {
@@ -374,6 +377,54 @@ describe('RestaurantController listMenus', () => {
 
     await assert.rejects(
       () => invokeHandler(sut, { userId: 99, validated: { params: { restaurantId: 7 } } }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController enableRestaurantMenu', () => {
+  beforeEach(() => {
+    enableRestaurantMenu.mock.resetCalls();
+  });
+
+  it('returns 200 when the menu is turned on', async () => {
+    enableRestaurantMenu.mock.mockImplementation(async () => ({
+      menuId: 4,
+      restaurantId: 7,
+      isActive: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+    }));
+
+    const sut = restaurantController.enableRestaurantMenu;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7, menuId: 4 } },
+    });
+
+    assert.deepEqual(enableRestaurantMenu.mock.calls[0].arguments, [7, 4, 42]);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Menu enabled');
+    assert.equal(response.body.data.isActive, true);
+    assert.equal(response.body.data.menuId, 4);
+  });
+
+  it('forwards a forbidden error when the caller does not own the restaurant', async () => {
+    const error = AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    enableRestaurantMenu.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.enableRestaurantMenu;
+
+    await assert.rejects(
+      () =>
+        invokeHandler(sut, {
+          userId: 99,
+          validated: { params: { restaurantId: 7, menuId: 4 } },
+        }),
       (caught: unknown) => {
         assert.equal(caught, error);
         return true;

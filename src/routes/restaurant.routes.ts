@@ -6,6 +6,7 @@ import {
   CreateMenuDto,
   ErrorResponseDto,
   MenuListResponseDto,
+  MenuParamsDto,
   LoginDto,
   LogoutResponseDto,
   MenuResponseDto,
@@ -337,6 +338,36 @@ restaurantRoutes.get(
   requireRestaurantAdminAuth,
   validateRequest({ params: RestaurantIdParamsDto }),
   restaurantController.listMenus,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/restaurants/{restaurantId}/menus/{menuId}/enable',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Enable a restaurant menu',
+  description:
+    'Makes this menu the only active menu for the restaurant owned by the authenticated restaurant admin. Any other active menu for that restaurant is turned off in the same write. Enabling an already active menu returns 200 and does not write. An unknown menu returns 404. Another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: MenuParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Menu enabled',
+      content: { 'application/json': { schema: successResponse(MenuResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant id or menu id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
+    404: { description: 'Restaurant or menu not found', content: errorContent },
+  },
+});
+
+restaurantRoutes.post(
+  '/:restaurantId/menus/:menuId/enable',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: MenuParamsDto }),
+  restaurantController.enableRestaurantMenu,
 );
 
 registry.registerPath({
