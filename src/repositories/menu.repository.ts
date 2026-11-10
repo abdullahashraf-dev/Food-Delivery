@@ -8,10 +8,6 @@ export class MenuRepository {
     return AppDataSource.getRepository(Menu);
   }
 
-  async findMenuByRestaurantId(restaurantId: number): Promise<Menu | null> {
-    return this.menus.findOne({ where: { restaurantId } });
-  }
-
   async insertMenu(data: InsertMenuData, manager?: EntityManager): Promise<Menu> {
     const menus = (manager ?? AppDataSource.manager).getRepository(Menu);
 

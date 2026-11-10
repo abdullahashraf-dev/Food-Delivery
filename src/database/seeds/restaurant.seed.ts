@@ -380,7 +380,7 @@ async function seedRestaurant(seed: SeedRestaurant): Promise<void> {
 
   let restaurant = await restaurants.findOne({
     where: { name: seed.restaurant.name },
-    relations: { menu: { categories: true }, items: { categories: true } },
+    relations: { menus: { categories: true }, items: { categories: true } },
   });
 
   if (!restaurant) {

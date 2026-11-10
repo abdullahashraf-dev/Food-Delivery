@@ -83,8 +83,8 @@ export class Restaurant {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
   updatedAt: Date | null;
 
-  @OneToOne(() => Menu, (menu) => menu.restaurant)
-  menu: Menu | null;
+  @OneToMany(() => Menu, (menu) => menu.restaurant)
+  menus: Menu[];
 
   @OneToMany(() => Item, (item) => item.restaurant)
   items: Item[];

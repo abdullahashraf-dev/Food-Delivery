@@ -2048,10 +2048,76 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
+| [Create menu](#create-menu) | `POST /restaurants/:restaurantId/menu` | [flowchart](./restaurant/create-menu/create-menu-flowchart.md) | [sequence](./restaurant/create-menu/create-menu-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
 | [Disable restaurant](#disable-restaurant) | `POST /restaurants/:restaurantId/disable` | [flowchart](./restaurant/disable/disable-restaurant-flowchart.md) | [sequence](./restaurant/disable/disable-restaurant-sequence-diagram.md) |
+
+---
+
+### Create menu
+
+`POST /restaurants/:restaurantId/menu` — add another menu for the restaurant owned by the authenticated admin. The new menu is inactive. A restaurant may already have menus; that is not an error. A missing or non-admin token is **401**. An invalid id is **400**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["POST /restaurants/:restaurantId/menu"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid restaurantId?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Load[(Load restaurant by id)]
+
+    Load --> Found{Restaurant exists?}
+    Found -- No --> Res404[Return 404 Restaurant not found]
+    Found -- Yes --> Owner{Caller owns this restaurant?}
+    Owner -- No --> Res403[Return 403 Forbidden]
+    Owner -- Yes --> Save[(Insert another inactive menu)]
+    Save --> Res201([Return 201 Created + Menu])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant Menus as Menu Service
+    participant Store as Menu Repository
+
+    Client->>API: POST /restaurants/:restaurantId/menu<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: createMenu(restaurantId, userId)
+        Restaurants->>Restaurants: confirm the caller owns the restaurant
+
+        alt restaurant is missing
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else caller does not own the restaurant
+            Restaurants-->>API: 403 Forbidden
+            API-->>Client: 403 Forbidden
+        else caller owns the restaurant
+            Restaurants->>Menus: createMenu(restaurantId)
+            Menus->>Store: insert inactive menu
+            Store-->>Menus: menu
+            Menus-->>Restaurants: menu
+            Restaurants-->>API: menu
+            API-->>Client: 201 Created { menuId, restaurantId, isActive false }
+        end
+    end
+```
 
 ---
 
