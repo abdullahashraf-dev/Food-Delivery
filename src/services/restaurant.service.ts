@@ -65,6 +65,26 @@ export class RestaurantService {
     return restaurantRepository.updateRestaurant(restaurant, this.mapUpdateInputToUpdateData(input));
   }
 
+  async enableRestaurant(restaurantId: number, userId: number): Promise<Restaurant> {
+    const restaurant = await this.checkRestaurantIsOwnedByUser(restaurantId, userId);
+
+    if (restaurant.isActive) {
+      return restaurant;
+    }
+
+    return restaurantRepository.setActive(restaurant, true);
+  }
+
+  async disableRestaurant(restaurantId: number, userId: number): Promise<Restaurant> {
+    const restaurant = await this.checkRestaurantIsOwnedByUser(restaurantId, userId);
+
+    if (!restaurant.isActive) {
+      return restaurant;
+    }
+
+    return restaurantRepository.setActive(restaurant, false);
+  }
+
   async registerRestaurant(input: RegisterRestaurantInput): Promise<Restaurant> {
     await userService.checkPhoneAndEmailAreAvailable(input.owner.phoneNumber, input.owner.email);
 

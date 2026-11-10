@@ -10,6 +10,8 @@ const registerRestaurant = mockFn();
 const createMenu = mockFn();
 const getUserOwnedRestaurant = mockFn();
 const updateRestaurant = mockFn();
+const enableRestaurant = mockFn();
+const disableRestaurant = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -18,6 +20,8 @@ mock.module('../../src/services/index.ts', {
       createMenu,
       getUserOwnedRestaurant,
       updateRestaurant,
+      enableRestaurant,
+      disableRestaurant,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -32,6 +36,8 @@ let restaurantController: {
   createMenu: RequestHandler;
   viewRestaurant: RequestHandler;
   updateRestaurant: RequestHandler;
+  enableRestaurant: RequestHandler;
+  disableRestaurant: RequestHandler;
 };
 
 const registerBody = {
@@ -221,6 +227,87 @@ describe('RestaurantController updateRestaurant', () => {
           userId: 99,
           validated: { params: { restaurantId: 7 }, body: { name: 'New Name' } },
         }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController enableRestaurant', () => {
+  beforeEach(() => {
+    enableRestaurant.mock.resetCalls();
+  });
+
+  it('returns 200 when the restaurant is turned on', async () => {
+    enableRestaurant.mock.mockImplementation(async () => registeredRestaurant);
+
+    const sut = restaurantController.enableRestaurant;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7 } },
+    });
+
+    assert.deepEqual(enableRestaurant.mock.calls[0].arguments, [7, 42]);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Restaurant enabled');
+    assert.equal(response.body.data.isActive, true);
+    assert.equal(response.body.data.status, 'closed');
+  });
+
+  it('forwards a forbidden error when the caller does not own the restaurant', async () => {
+    const error = AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    enableRestaurant.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.enableRestaurant;
+
+    await assert.rejects(
+      () => invokeHandler(sut, { userId: 99, validated: { params: { restaurantId: 7 } } }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController disableRestaurant', () => {
+  beforeEach(() => {
+    disableRestaurant.mock.resetCalls();
+  });
+
+  it('returns 200 when the restaurant is turned off', async () => {
+    disableRestaurant.mock.mockImplementation(async () => ({
+      ...registeredRestaurant,
+      isActive: false,
+    }));
+
+    const sut = restaurantController.disableRestaurant;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7 } },
+    });
+
+    assert.deepEqual(disableRestaurant.mock.calls[0].arguments, [7, 42]);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Restaurant disabled');
+    assert.equal(response.body.data.isActive, false);
+    assert.equal(response.body.data.status, 'closed');
+  });
+
+  it('forwards a forbidden error when the caller does not own the restaurant', async () => {
+    const error = AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    disableRestaurant.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.disableRestaurant;
+
+    await assert.rejects(
+      () => invokeHandler(sut, { userId: 99, validated: { params: { restaurantId: 7 } } }),
       (caught: unknown) => {
         assert.equal(caught, error);
         return true;

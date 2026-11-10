@@ -47,6 +47,12 @@ export class RestaurantRepository {
     );
   }
 
+  async setActive(restaurant: Restaurant, isActive: boolean): Promise<Restaurant> {
+    restaurant.isActive = isActive;
+
+    return this.restaurants.save(restaurant);
+  }
+
   async updateRestaurant(restaurant: Restaurant, data: UpdateRestaurantData): Promise<Restaurant> {
     this.applyRestaurantChanges(restaurant, data);
 

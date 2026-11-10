@@ -13,6 +13,8 @@ const registerRestaurant = mockFn();
 const createMenu = mockFn();
 const getUserOwnedRestaurant = mockFn();
 const updateRestaurant = mockFn();
+const enableRestaurant = mockFn();
+const disableRestaurant = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -32,6 +34,8 @@ mock.module('../../src/services/index.ts', {
       createMenu,
       getUserOwnedRestaurant,
       updateRestaurant,
+      enableRestaurant,
+      disableRestaurant,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -149,6 +153,8 @@ const resetAllMocks = () => {
     createMenu,
     getUserOwnedRestaurant,
     updateRestaurant,
+    enableRestaurant,
+    disableRestaurant,
     login,
     refresh,
     logout,
@@ -383,6 +389,76 @@ describe('PATCH /restaurants/:restaurantId (integration)', () => {
 
     assert.equal(response.statusCode, 401);
     assert.equal(updateRestaurant.mock.calls.length, 0);
+  });
+});
+
+describe('POST /restaurants/:restaurantId/enable (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('turns the owned restaurant on', async () => {
+    enableRestaurant.mock.mockImplementation(async () => registeredRestaurant());
+
+    const response = await post('/restaurants/7/enable', undefined, ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(enableRestaurant.mock.calls[0].arguments, [7, OWNER_USER_ID]);
+    assert.deepEqual(response.body, {
+      success: true,
+      message: 'Restaurant enabled',
+      data: restaurantBody(),
+    });
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await post('/restaurants/7/enable');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(enableRestaurant.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric restaurant id', async () => {
+    const response = await post('/restaurants/abc/enable', undefined, ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ID);
+    assert.equal(enableRestaurant.mock.calls.length, 0);
+  });
+});
+
+describe('POST /restaurants/:restaurantId/disable (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('turns the owned restaurant off', async () => {
+    disableRestaurant.mock.mockImplementation(async () => ({
+      ...registeredRestaurant(),
+      isActive: false,
+    }));
+
+    const response = await post('/restaurants/7/disable', undefined, ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(disableRestaurant.mock.calls[0].arguments, [7, OWNER_USER_ID]);
+    assert.equal(response.body.message, 'Restaurant disabled');
+    assert.equal(response.body.data.isActive, false);
+    assert.equal(response.body.data.status, RestaurantStatus.CLOSED);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await post('/restaurants/7/disable');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(disableRestaurant.mock.calls.length, 0);
+  });
+
+  it('returns 403 when the caller does not own the restaurant', async () => {
+    disableRestaurant.mock.mockImplementation(async () => {
+      throw AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    });
+
+    const response = await post('/restaurants/7/disable', undefined, ownerToken());
+
+    assert.equal(response.statusCode, 403);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.NOT_OWNER);
   });
 });
 
