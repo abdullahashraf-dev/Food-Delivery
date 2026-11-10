@@ -35,6 +35,19 @@ export class MenuService {
     return menu;
   }
 
+  async disableRestaurantMenu(restaurantId: number, menuId: number): Promise<Menu> {
+    const menu = await this.getRestaurantMenu(restaurantId, menuId);
+
+    if (!menu.isActive) {
+      return menu;
+    }
+
+    await menuRepository.disableRestaurantMenu(restaurantId, menuId);
+    menu.isActive = false;
+
+    return menu;
+  }
+
   private async getRestaurantMenu(restaurantId: number, menuId: number): Promise<Menu> {
     const menu = await menuRepository.findById(menuId);
 

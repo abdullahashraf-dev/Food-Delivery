@@ -17,6 +17,7 @@ const createUserWithTypeRestaurantAdmin = mockFn();
 const createMenu = mockFn();
 const listMenus = mockFn();
 const enableRestaurantMenu = mockFn();
+const disableRestaurantMenu = mockFn();
 
 mock.module('../../src/repositories/restaurant.repository.ts', {
   namedExports: {
@@ -46,6 +47,7 @@ mock.module('../../src/services/menu.service.ts', {
       createMenu,
       listMenus,
       enableRestaurantMenu,
+      disableRestaurantMenu,
     },
   },
 });
@@ -104,6 +106,7 @@ beforeEach(() => {
   createMenu.mock.resetCalls();
   listMenus.mock.resetCalls();
   enableRestaurantMenu.mock.resetCalls();
+  disableRestaurantMenu.mock.resetCalls();
 });
 
 describe('RestaurantService registerRestaurant', () => {
@@ -303,6 +306,54 @@ describe('RestaurantService enableRestaurantMenu', () => {
     );
 
     assert.equal(enableRestaurantMenu.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantService disableRestaurantMenu', () => {
+  it('disables the menu after confirming ownership', async () => {
+    const menu = { menuId: 4, restaurantId: 7, isActive: false };
+    findById.mock.mockImplementation(async () => ({ restaurantId: 7, userId: 42 }));
+    disableRestaurantMenu.mock.mockImplementation(async () => menu);
+    const sut = service;
+
+    const result = await sut.disableRestaurantMenu(7, 4, 42);
+
+    assert.deepEqual(disableRestaurantMenu.mock.calls[0].arguments, [7, 4]);
+    assert.equal(result, menu);
+  });
+
+  it('rejects a caller that does not own the restaurant', async () => {
+    findById.mock.mockImplementation(async () => ({ restaurantId: 7, userId: 42 }));
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.disableRestaurantMenu(7, 4, 99),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 403);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_OWNER);
+        return true;
+      },
+    );
+
+    assert.equal(disableRestaurantMenu.mock.calls.length, 0);
+  });
+
+  it('returns not found when the restaurant does not exist', async () => {
+    findById.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.disableRestaurantMenu(999, 4, 42),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(disableRestaurantMenu.mock.calls.length, 0);
   });
 });
 

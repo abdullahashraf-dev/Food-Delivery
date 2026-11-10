@@ -2051,6 +2051,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [Create menu](#create-menu) | `POST /restaurants/:restaurantId/menu` | [flowchart](./restaurant/create-menu/create-menu-flowchart.md) | [sequence](./restaurant/create-menu/create-menu-sequence-diagram.md) |
 | [List menus](#list-menus) | `GET /restaurants/:restaurantId/menus` | [flowchart](./restaurant/list-menus/list-menus-flowchart.md) | [sequence](./restaurant/list-menus/list-menus-sequence-diagram.md) |
 | [Enable menu](#enable-menu) | `POST /restaurants/:restaurantId/menus/:menuId/enable` | [flowchart](./restaurant/enable-menu/enable-menu-flowchart.md) | [sequence](./restaurant/enable-menu/enable-menu-sequence-diagram.md) |
+| [Disable menu](#disable-menu) | `POST /restaurants/:restaurantId/menus/:menuId/disable` | [flowchart](./restaurant/disable-menu/disable-menu-flowchart.md) | [sequence](./restaurant/disable-menu/disable-menu-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2256,6 +2257,80 @@ sequenceDiagram
             Store-->>Menus: done
             Menus-->>API: menu
             API-->>Client: 200 OK { menu, isActive true }
+        end
+    end
+```
+
+---
+
+### Disable menu
+
+`POST /restaurants/:restaurantId/menus/:menuId/disable` — turn off this menu for the restaurant owned by the authenticated admin. Other menus stay as they are, so the restaurant can have no active menu. An already inactive menu returns **200** and is not written again. A missing or non-admin token is **401**. An invalid restaurant or menu id is **400**. A menu that belongs to another restaurant is **404**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["POST /restaurants/:restaurantId/menus/:menuId/disable"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid restaurant and menu ids?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Load[(Load restaurant by id)]
+
+    Load --> Found{Restaurant exists?}
+    Found -- No --> Res404[Return 404 Restaurant not found]
+    Found -- Yes --> Owner{Caller owns this restaurant?}
+    Owner -- No --> Res403[Return 403 Forbidden]
+    Owner -- Yes --> Menu{Menu belongs to this restaurant?}
+    Menu -- No --> Res404b[Return 404 Menu not found]
+    Menu -- Yes --> Active{Already inactive?}
+    Active -- Yes --> Res200([Return 200 OK + Menu])
+    Active -- No --> Save[(Set this menu inactive)]
+    Save --> Res200
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant Menus as Menu Service
+    participant Store as Menu Repository
+
+    Client->>API: POST /restaurants/:restaurantId/menus/:menuId/disable<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId or menuId is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: disableRestaurantMenu(restaurantId, menuId, userId)
+        Restaurants->>Restaurants: confirm the caller owns the restaurant
+
+        alt restaurant is missing
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else caller does not own the restaurant
+            Restaurants-->>API: 403 Forbidden
+            API-->>Client: 403 Forbidden
+        else menu is missing or belongs to another restaurant
+            Restaurants->>Menus: disableRestaurantMenu(restaurantId, menuId)
+            Menus-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else menu is already inactive
+            Menus-->>API: menu
+            API-->>Client: 200 OK { menu, isActive false }
+        else menu is active
+            Menus->>Store: set this menu inactive
+            Store-->>Menus: done
+            Menus-->>API: menu
+            API-->>Client: 200 OK { menu, isActive false }
         end
     end
 ```
