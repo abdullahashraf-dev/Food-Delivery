@@ -5,6 +5,7 @@ import {
   CancelOrderDto,
   CreateMenuDto,
   ErrorResponseDto,
+  MenuListResponseDto,
   LoginDto,
   LogoutResponseDto,
   MenuResponseDto,
@@ -306,6 +307,36 @@ restaurantRoutes.post(
   requireRestaurantAdminAuth,
   validateRequest({ params: RestaurantIdParamsDto, body: CreateMenuDto }),
   restaurantController.createMenu,
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/restaurants/{restaurantId}/menus',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'List restaurant menus',
+  description:
+    'Returns every menu for the restaurant owned by the authenticated restaurant admin, oldest first. An empty list returns 200. An unknown restaurant returns 404. Another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: RestaurantIdParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Restaurant menus',
+      content: { 'application/json': { schema: successResponse(MenuListResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
+    404: { description: 'Restaurant not found', content: errorContent },
+  },
+});
+
+restaurantRoutes.get(
+  '/:restaurantId/menus',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: RestaurantIdParamsDto }),
+  restaurantController.listMenus,
 );
 
 registry.registerPath({

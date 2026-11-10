@@ -12,6 +12,7 @@ const getUserOwnedRestaurant = mockFn();
 const updateRestaurant = mockFn();
 const enableRestaurant = mockFn();
 const disableRestaurant = mockFn();
+const listMenus = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -22,6 +23,7 @@ mock.module('../../src/services/index.ts', {
       updateRestaurant,
       enableRestaurant,
       disableRestaurant,
+      listMenus,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -38,6 +40,7 @@ let restaurantController: {
   updateRestaurant: RequestHandler;
   enableRestaurant: RequestHandler;
   disableRestaurant: RequestHandler;
+  listMenus: RequestHandler;
 };
 
 const registerBody = {
@@ -305,6 +308,69 @@ describe('RestaurantController disableRestaurant', () => {
     });
 
     const sut = restaurantController.disableRestaurant;
+
+    await assert.rejects(
+      () => invokeHandler(sut, { userId: 99, validated: { params: { restaurantId: 7 } } }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController listMenus', () => {
+  beforeEach(() => {
+    listMenus.mock.resetCalls();
+  });
+
+  it('returns 200 with the menus for the owned restaurant', async () => {
+    listMenus.mock.mockImplementation(async () => [
+      {
+        menuId: 3,
+        restaurantId: 7,
+        isActive: false,
+        createdAt: new Date('2026-10-27T10:00:00.000Z'),
+      },
+      {
+        menuId: 4,
+        restaurantId: 7,
+        isActive: true,
+        createdAt: new Date('2026-10-28T10:00:00.000Z'),
+      },
+    ]);
+
+    const sut = restaurantController.listMenus;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7 } },
+    });
+
+    assert.deepEqual(listMenus.mock.calls[0].arguments, [7, 42]);
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body.data, [
+      {
+        menuId: 3,
+        restaurantId: 7,
+        isActive: false,
+        createdAt: '2026-10-27T10:00:00.000Z',
+      },
+      {
+        menuId: 4,
+        restaurantId: 7,
+        isActive: true,
+        createdAt: '2026-10-28T10:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('forwards a forbidden error when the caller does not own the restaurant', async () => {
+    const error = AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    listMenus.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.listMenus;
 
     await assert.rejects(
       () => invokeHandler(sut, { userId: 99, validated: { params: { restaurantId: 7 } } }),

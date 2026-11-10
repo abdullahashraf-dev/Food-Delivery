@@ -1,7 +1,12 @@
+import { Menu } from '../models';
 import { menuRepository } from '../repositories/menu.repository';
 import { CreateMenuResult } from '../types/menu';
 
 export class MenuService {
+  async listMenus(restaurantId: number): Promise<Menu[]> {
+    return menuRepository.findByRestaurantId(restaurantId);
+  }
+
   async createMenu(restaurantId: number): Promise<CreateMenuResult> {
     const menu = await menuRepository.insertMenu({
       restaurantId,

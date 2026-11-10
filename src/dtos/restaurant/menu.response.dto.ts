@@ -11,3 +11,7 @@ export const MenuResponseDto = z
   .openapi('MenuResponse');
 
 export type MenuResponseDto = z.infer<typeof MenuResponseDto>;
+
+export const MenuListResponseDto = z.array(MenuResponseDto).openapi('MenuListResponse');
+
+export type MenuListResponseDto = z.infer<typeof MenuListResponseDto>;

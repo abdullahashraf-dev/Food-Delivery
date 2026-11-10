@@ -2049,6 +2049,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
 | [Create menu](#create-menu) | `POST /restaurants/:restaurantId/menu` | [flowchart](./restaurant/create-menu/create-menu-flowchart.md) | [sequence](./restaurant/create-menu/create-menu-sequence-diagram.md) |
+| [List menus](#list-menus) | `GET /restaurants/:restaurantId/menus` | [flowchart](./restaurant/list-menus/list-menus-flowchart.md) | [sequence](./restaurant/list-menus/list-menus-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2115,6 +2116,71 @@ sequenceDiagram
             Menus-->>Restaurants: menu
             Restaurants-->>API: menu
             API-->>Client: 201 Created { menuId, restaurantId, isActive false }
+        end
+    end
+```
+
+---
+
+### List menus
+
+`GET /restaurants/:restaurantId/menus` — return every menu for the restaurant owned by the authenticated admin, oldest first. Each row includes `menuId`, `isActive`, and `createdAt`. An empty list is **200**. A missing or non-admin token is **401**. An invalid id is **400**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/menus"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid restaurantId?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Load[(Load restaurant by id)]
+
+    Load --> Found{Restaurant exists?}
+    Found -- No --> Res404[Return 404 Restaurant not found]
+    Found -- Yes --> Owner{Caller owns this restaurant?}
+    Owner -- No --> Res403[Return 403 Forbidden]
+    Owner -- Yes --> Menus[(Load menus for this restaurant)]
+    Menus --> Res200([Return 200 OK + Menus])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant Menus as Menu Service
+    participant Store as Menu Repository
+
+    Client->>API: GET /restaurants/:restaurantId/menus<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: listMenus(restaurantId, userId)
+        Restaurants->>Restaurants: confirm the caller owns the restaurant
+
+        alt restaurant is missing
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else caller does not own the restaurant
+            Restaurants-->>API: 403 Forbidden
+            API-->>Client: 403 Forbidden
+        else caller owns the restaurant
+            Restaurants->>Menus: listMenus(restaurantId)
+            Menus->>Store: find menus by restaurant id
+            Store-->>Menus: menus
+            Menus-->>Restaurants: menus
+            Restaurants-->>API: menus
+            API-->>Client: 200 OK { menus }
         end
     end
 ```
