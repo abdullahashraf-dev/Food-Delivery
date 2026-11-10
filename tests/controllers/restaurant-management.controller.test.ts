@@ -15,6 +15,7 @@ const disableRestaurant = mockFn();
 const listMenus = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
+const getOwnedRestaurantMenu = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -28,6 +29,7 @@ mock.module('../../src/services/index.ts', {
       listMenus,
       enableRestaurantMenu,
       disableRestaurantMenu,
+      getOwnedRestaurantMenu,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -47,6 +49,7 @@ let restaurantController: {
   listMenus: RequestHandler;
   enableRestaurantMenu: RequestHandler;
   disableRestaurantMenu: RequestHandler;
+  viewRestaurantMenu: RequestHandler;
 };
 
 const registerBody = {
@@ -469,6 +472,161 @@ describe('RestaurantController disableRestaurantMenu', () => {
     });
 
     const sut = restaurantController.disableRestaurantMenu;
+
+    await assert.rejects(
+      () =>
+        invokeHandler(sut, {
+          userId: 99,
+          validated: { params: { restaurantId: 7, menuId: 4 } },
+        }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController viewRestaurantMenu', () => {
+  const falafel = {
+    itemId: 10,
+    name: 'Falafel',
+    description: null,
+    price: '12.50',
+    imagePath: 'https://cdn.example.com/falafel.png',
+    notes: null,
+    isAvailable: false,
+    createdAt: new Date('2026-10-27T11:00:00.000Z'),
+  };
+  const fries = {
+    itemId: 11,
+    name: 'Fries',
+    description: null,
+    price: '6.00',
+    imagePath: 'https://cdn.example.com/fries.png',
+    notes: null,
+    isAvailable: true,
+    createdAt: new Date('2026-10-27T10:00:00.000Z'),
+  };
+
+  beforeEach(() => {
+    getOwnedRestaurantMenu.mock.resetCalls();
+  });
+
+  it('returns an unavailable item inside its category', async () => {
+    getOwnedRestaurantMenu.mock.mockImplementation(async () => ({
+      menuId: 4,
+      restaurantId: 7,
+      isActive: true,
+      createdAt: new Date('2026-10-27T09:00:00.000Z'),
+      categories: [
+        {
+          categoryId: 1,
+          title: 'Sandwiches',
+          isActive: true,
+          createdAt: new Date('2026-10-27T10:00:00.000Z'),
+          items: [falafel],
+        },
+      ],
+    }));
+
+    const sut = restaurantController.viewRestaurantMenu;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7, menuId: 4 } },
+    });
+
+    assert.deepEqual(getOwnedRestaurantMenu.mock.calls[0].arguments, [7, 4, 42]);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Success');
+    assert.equal(response.body.data.categories[0].items[0].isAvailable, false);
+    assert.equal(response.body.data.categories[0].items[0].price, '12.50');
+  });
+
+  it('lists an item under every category it belongs to', async () => {
+    getOwnedRestaurantMenu.mock.mockImplementation(async () => ({
+      menuId: 4,
+      restaurantId: 7,
+      isActive: true,
+      createdAt: new Date('2026-10-27T09:00:00.000Z'),
+      categories: [
+        {
+          categoryId: 1,
+          title: 'Sandwiches',
+          isActive: true,
+          createdAt: new Date('2026-10-27T10:00:00.000Z'),
+          items: [falafel],
+        },
+        {
+          categoryId: 2,
+          title: 'Drinks',
+          isActive: false,
+          createdAt: new Date('2026-10-27T12:00:00.000Z'),
+          items: [falafel],
+        },
+      ],
+    }));
+
+    const sut = restaurantController.viewRestaurantMenu;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7, menuId: 4 } },
+    });
+
+    const itemIds = response.body.data.categories.map(
+      (category: { items: { itemId: number }[] }) => category.items[0].itemId,
+    );
+    assert.deepEqual(itemIds, [10, 10]);
+    assert.equal(response.body.data.categories[1].isActive, false);
+  });
+
+  it('returns categories and items oldest first', async () => {
+    getOwnedRestaurantMenu.mock.mockImplementation(async () => ({
+      menuId: 4,
+      restaurantId: 7,
+      isActive: true,
+      createdAt: new Date('2026-10-27T09:00:00.000Z'),
+      categories: [
+        {
+          categoryId: 2,
+          title: 'Drinks',
+          isActive: true,
+          createdAt: new Date('2026-10-27T12:00:00.000Z'),
+          items: [falafel, fries],
+        },
+        {
+          categoryId: 1,
+          title: 'Sandwiches',
+          isActive: true,
+          createdAt: new Date('2026-10-27T10:00:00.000Z'),
+          items: [],
+        },
+      ],
+    }));
+
+    const sut = restaurantController.viewRestaurantMenu;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7, menuId: 4 } },
+    });
+
+    assert.deepEqual(
+      response.body.data.categories.map((category: { title: string }) => category.title),
+      ['Sandwiches', 'Drinks'],
+    );
+    assert.deepEqual(
+      response.body.data.categories[1].items.map((item: { itemId: number }) => item.itemId),
+      [11, 10],
+    );
+  });
+
+  it('forwards a forbidden error when the caller does not own the restaurant', async () => {
+    const error = AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    getOwnedRestaurantMenu.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.viewRestaurantMenu;
 
     await assert.rejects(
       () =>

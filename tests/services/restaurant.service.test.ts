@@ -18,6 +18,7 @@ const createMenu = mockFn();
 const listMenus = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
+const getRestaurantMenuDetail = mockFn();
 
 mock.module('../../src/repositories/restaurant.repository.ts', {
   namedExports: {
@@ -48,6 +49,7 @@ mock.module('../../src/services/menu.service.ts', {
       listMenus,
       enableRestaurantMenu,
       disableRestaurantMenu,
+      getRestaurantMenuDetail,
     },
   },
 });
@@ -107,6 +109,7 @@ beforeEach(() => {
   listMenus.mock.resetCalls();
   enableRestaurantMenu.mock.resetCalls();
   disableRestaurantMenu.mock.resetCalls();
+  getRestaurantMenuDetail.mock.resetCalls();
 });
 
 describe('RestaurantService registerRestaurant', () => {
@@ -354,6 +357,54 @@ describe('RestaurantService disableRestaurantMenu', () => {
     );
 
     assert.equal(disableRestaurantMenu.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantService getOwnedRestaurantMenu', () => {
+  it('returns the menu after confirming ownership', async () => {
+    const menu = { menuId: 4, restaurantId: 7, categories: [] };
+    findById.mock.mockImplementation(async () => ({ restaurantId: 7, userId: 42 }));
+    getRestaurantMenuDetail.mock.mockImplementation(async () => menu);
+    const sut = service;
+
+    const result = await sut.getOwnedRestaurantMenu(7, 4, 42);
+
+    assert.deepEqual(getRestaurantMenuDetail.mock.calls[0].arguments, [7, 4]);
+    assert.equal(result, menu);
+  });
+
+  it('rejects a caller that does not own the restaurant', async () => {
+    findById.mock.mockImplementation(async () => ({ restaurantId: 7, userId: 42 }));
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getOwnedRestaurantMenu(7, 4, 99),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 403);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_OWNER);
+        return true;
+      },
+    );
+
+    assert.equal(getRestaurantMenuDetail.mock.calls.length, 0);
+  });
+
+  it('returns not found when the restaurant does not exist', async () => {
+    findById.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getOwnedRestaurantMenu(999, 4, 42),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(getRestaurantMenuDetail.mock.calls.length, 0);
   });
 });
 

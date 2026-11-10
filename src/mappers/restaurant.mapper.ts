@@ -1,5 +1,11 @@
-import { MenuResponseDto, RestaurantResponseDto } from '../dtos';
-import { Restaurant } from '../models';
+import {
+  MenuCategoryResponseDto,
+  MenuDetailResponseDto,
+  MenuItemResponseDto,
+  MenuResponseDto,
+  RestaurantResponseDto,
+} from '../dtos';
+import { Category, Item, Menu, Restaurant } from '../models';
 import { CreateMenuResult } from '../types/menu';
 
 const toCoordinates = (restaurant: Restaurant): Pick<RestaurantResponseDto, 'latitude' | 'longitude'> => {
@@ -27,4 +33,45 @@ export const toMenuResponse = (menu: CreateMenuResult): MenuResponseDto => ({
   restaurantId: menu.restaurantId,
   isActive: menu.isActive,
   createdAt: menu.createdAt.toISOString(),
+});
+
+const byCreatedAtThenId = <T extends { createdAt: Date }>(
+  rows: T[],
+  idOf: (row: T) => number,
+): T[] =>
+  [...rows].sort((left, right) => {
+    const createdAtDelta = left.createdAt.getTime() - right.createdAt.getTime();
+
+    if (createdAtDelta !== 0) {
+      return createdAtDelta;
+    }
+
+    return idOf(left) - idOf(right);
+  });
+
+const toMenuItemResponse = (item: Item): MenuItemResponseDto => ({
+  itemId: item.itemId,
+  name: item.name,
+  description: item.description,
+  price: item.price,
+  imagePath: item.imagePath,
+  notes: item.notes,
+  isAvailable: item.isAvailable,
+});
+
+const toMenuCategoryResponse = (category: Category): MenuCategoryResponseDto => ({
+  categoryId: category.categoryId,
+  title: category.title,
+  isActive: category.isActive,
+  items: byCreatedAtThenId(category.items ?? [], (item) => item.itemId).map(toMenuItemResponse),
+});
+
+export const toMenuDetailResponse = (menu: Menu): MenuDetailResponseDto => ({
+  menuId: menu.menuId,
+  restaurantId: menu.restaurantId,
+  isActive: menu.isActive,
+  createdAt: menu.createdAt.toISOString(),
+  categories: byCreatedAtThenId(menu.categories ?? [], (category) => category.categoryId).map(
+    toMenuCategoryResponse,
+  ),
 });

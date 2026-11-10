@@ -12,6 +12,13 @@ export class MenuRepository {
     return this.menus.findOne({ where: { menuId } });
   }
 
+  async getMenuWithCategoriesById(menuId: number): Promise<Menu | null> {
+    return this.menus.findOne({
+      where: { menuId },
+      relations: { categories: { items: true } },
+    });
+  }
+
   async enableRestaurantMenu(restaurantId: number, menuId: number): Promise<void> {
     await this.menus.query(
       `UPDATE "menu" SET "is_active" = ("menu_id" = $1), "updated_at" = CURRENT_TIMESTAMP WHERE "restaurant_id" = $2`,
