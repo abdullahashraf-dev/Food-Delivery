@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import jwt, { type JwtPayload, type SignOptions } from 'jsonwebtoken';
 import { env } from '../config';
 import {
@@ -55,6 +55,7 @@ export const signRefreshToken = (userId: number): string => {
   const payload: RefreshTokenPayload = {
     sub: String(userId),
     typ: JwtTokenType.REFRESH,
+    jti: randomUUID(),
   };
 
   return jwt.sign(payload, env.jwt.refreshSecret, {
@@ -86,12 +87,14 @@ export const verifyRefreshToken = (token: string): RefreshTokenPayload => {
     !payload ||
     payload.typ !== JwtTokenType.REFRESH ||
     typeof payload.sub !== 'string' ||
-    payload.sub.length === 0
+    payload.sub.length === 0 ||
+    typeof payload.jti !== 'string' ||
+    payload.jti.length === 0
   ) {
     throw new Error('Invalid refresh token');
   }
 
-  return { sub: payload.sub, typ: JwtTokenType.REFRESH };
+  return { sub: payload.sub, typ: JwtTokenType.REFRESH, jti: payload.jti };
 };
 
 export const parseBearerToken = (header: string | undefined): string | null => {

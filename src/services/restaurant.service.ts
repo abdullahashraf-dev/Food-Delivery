@@ -2,7 +2,9 @@ import { RestaurantStatus } from '../enums';
 import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Restaurant } from '../models';
 import { restaurantRepository } from '../repositories/restaurant.repository';
+import { CreateMenuInput, CreateMenuResult } from '../types/menu';
 import { RegisterRestaurantInput, RegisterRestaurantResult } from '../types/restaurant';
+import { menuService } from './menu.service';
 import { userService } from './user.service';
 
 export class RestaurantService {
@@ -34,6 +36,12 @@ export class RestaurantService {
     }
 
     return restaurant;
+  }
+
+  async createMenu(input: CreateMenuInput): Promise<CreateMenuResult> {
+    await this.checkRestaurantIsOwnedByUser(input.restaurantId, input.userId);
+
+    return menuService.createMenu(input.restaurantId);
   }
 
   async registerRestaurant(input: RegisterRestaurantInput): Promise<RegisterRestaurantResult> {
@@ -70,6 +78,14 @@ export class RestaurantService {
       averageRating: restaurant.averageRating,
       createdAt: restaurant.createdAt,
     };
+  }
+
+  private async checkRestaurantIsOwnedByUser(restaurantId: number, userId: number): Promise<void> {
+    const restaurant = await this.getById(restaurantId);
+
+    if (restaurant.userId !== userId) {
+      throw AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    }
   }
 }
 

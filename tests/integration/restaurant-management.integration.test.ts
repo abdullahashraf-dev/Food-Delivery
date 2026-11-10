@@ -27,8 +27,6 @@ mock.module('../../src/services/index.ts', {
   namedExports: {
     restaurantService: {
       registerRestaurant,
-    },
-    menuService: {
       createMenu,
     },
     restaurantOrderService: {

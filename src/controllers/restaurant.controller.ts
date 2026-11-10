@@ -8,7 +8,7 @@ import {
   toRestaurantResponse,
 } from '../mappers';
 import { asyncHandler } from '../middlewares';
-import { menuService, restaurantOrderService, restaurantService } from '../services';
+import { restaurantOrderService, restaurantService } from '../services';
 import { ok } from '../shared';
 
 export class RestaurantController {
@@ -64,7 +64,7 @@ export class RestaurantController {
 
   public createMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params } = req.validated!;
-    const menu = await menuService.createMenu({
+    const menu = await restaurantService.createMenu({
       restaurantId: params.restaurantId,
       userId: req.userId!,
     });

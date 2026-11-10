@@ -14,6 +14,7 @@ export type AccessTokenPayload = {
 export type RefreshTokenPayload = {
   sub: string;
   typ: typeof JwtTokenType.REFRESH;
+  jti: string;
 };
 
 export type SignAccessTokenInput = {
