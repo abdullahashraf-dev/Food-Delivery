@@ -2,9 +2,10 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
+  ManyToOne,
   OneToMany,
-  OneToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -12,14 +13,18 @@ import { Category } from './category.entity';
 import { Restaurant } from './restaurant.entity';
 
 @Entity({ name: 'menu' })
+@Index('UQ_menu_one_active_per_restaurant', ['restaurantId'], {
+  unique: true,
+  where: '"is_active" = true',
+})
 export class Menu {
   @PrimaryGeneratedColumn({ name: 'menu_id', type: 'int' })
   menuId: number;
 
-  @Column({ name: 'restaurant_id', type: 'int', unique: true })
+  @Column({ name: 'restaurant_id', type: 'int' })
   restaurantId: number;
 
-  @OneToOne(() => Restaurant, (restaurant) => restaurant.menu, {
+  @ManyToOne(() => Restaurant, (restaurant) => restaurant.menus, {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'restaurant_id' })

@@ -563,17 +563,13 @@ describe('POST /restaurants/:restaurantId/menu (integration)', () => {
     });
   });
 
-  it('returns 409 when the restaurant already has a menu', async () => {
-    createMenu.mock.mockImplementation(async () => {
-      throw AppError.conflict(RESTAURANT_ERRORS.MENU_ALREADY_EXISTS);
-    });
+  it('returns 201 when the restaurant creates another menu', async () => {
+    createMenu.mock.mockImplementation(async () => createdMenu(false));
 
-    const response = await post('/restaurants/7/menu', {}, ownerToken());
+    const response = await post('/restaurants/7/menu', undefined, ownerToken());
 
-    assert.equal(response.statusCode, 409);
-    assert.deepEqual(response.body, {
-      success: false,
-      message: RESTAURANT_ERRORS.MENU_ALREADY_EXISTS,
-    });
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.body.message, 'Menu created');
+    assert.equal(response.body.data.isActive, false);
   });
 });

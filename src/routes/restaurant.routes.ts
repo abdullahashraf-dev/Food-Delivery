@@ -274,7 +274,7 @@ registry.registerPath({
   tags: ['Restaurant & Menu Management'],
   summary: 'Create a restaurant menu',
   description:
-    'Creates the menu for a restaurant that does not have one yet. An unknown restaurant returns 404 and an existing menu returns 409. The menu is created inactive because it has no items yet. Requires the owning restaurant admin Bearer token; another restaurant token returns 403.',
+    'Creates another inactive menu for the restaurant owned by the authenticated restaurant admin. A restaurant may have more than one menu. An unknown restaurant returns 404. Another restaurant token returns 403.',
   security: RESTAURANT_BEARER_SECURITY,
   request: {
     params: RestaurantIdParamsDto,
@@ -296,10 +296,6 @@ registry.registerPath({
     403: { description: 'Caller does not own this restaurant', content: errorContent },
     404: {
       description: 'Restaurant not found',
-      content: errorContent,
-    },
-    409: {
-      description: 'Restaurant already has a menu',
       content: errorContent,
     },
   },
