@@ -1,7 +1,7 @@
 import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { Restaurant } from '../models';
-import { InsertRestaurantData } from '../types/restaurant';
+import { InsertRestaurantData, UpdateRestaurantData } from '../types/restaurant';
 
 export class RestaurantRepository {
   private get restaurants(): Repository<Restaurant> {
@@ -45,6 +45,33 @@ export class RestaurantRepository {
         isActive: data.isActive,
       }),
     );
+  }
+
+  async updateRestaurant(restaurant: Restaurant, data: UpdateRestaurantData): Promise<Restaurant> {
+    this.applyRestaurantChanges(restaurant, data);
+
+    return this.restaurants.save(restaurant);
+  }
+
+  private applyRestaurantChanges(restaurant: Restaurant, data: UpdateRestaurantData): void {
+    if (data.name !== undefined) {
+      restaurant.name = data.name;
+    }
+
+    if (data.logoUrl !== undefined) {
+      restaurant.logoUrl = data.logoUrl;
+    }
+
+    if (data.bannerUrl !== undefined) {
+      restaurant.bannerUrl = data.bannerUrl;
+    }
+
+    if (data.coordinates !== undefined) {
+      restaurant.geoLocation = {
+        type: 'Point',
+        coordinates: data.coordinates,
+      };
+    }
   }
 }
 

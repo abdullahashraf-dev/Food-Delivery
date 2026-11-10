@@ -11,6 +11,7 @@ import {
   OrderDetailsResponseDto,
   RefreshTokenDto,
   RegisterRestaurantDto,
+  UpdateRestaurantDto,
   RestaurantAuthSessionResponseDto,
   RestaurantIdParamsDto,
   RestaurantOrderHistoryQueryDto,
@@ -339,6 +340,40 @@ restaurantRoutes.get(
   requireRestaurantAdminAuth,
   validateRequest({ params: RestaurantIdParamsDto }),
   restaurantController.viewRestaurant,
+);
+
+registry.registerPath({
+  method: 'patch',
+  path: '/restaurants/{restaurantId}',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Update a restaurant',
+  description:
+    'Updates only the fields sent for the restaurant owned by the authenticated restaurant admin. Name, logo, banner, and location can change. Email and phone cannot change here because they require verification. Latitude and longitude must be sent together. An empty body returns 400. Status and isActive are ignored. An unknown restaurant returns 404. Another restaurant token returns 403.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: RestaurantIdParamsDto,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: UpdateRestaurantDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Restaurant updated',
+      content: { 'application/json': { schema: successResponse(RestaurantResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant id or body', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    403: { description: 'Caller does not own this restaurant', content: errorContent },
+    404: { description: 'Restaurant not found', content: errorContent },
+  },
+});
+
+restaurantRoutes.patch(
+  '/:restaurantId',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: RestaurantIdParamsDto, body: UpdateRestaurantDto }),
+  restaurantController.updateRestaurant,
 );
 
 export { restaurantRoutes };

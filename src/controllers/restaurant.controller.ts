@@ -60,6 +60,17 @@ export class RestaurantController {
     res.status(HttpStatus.OK).json(ok(toRestaurantResponse(restaurant)));
   });
 
+  public updateRestaurant: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+    const restaurant = await restaurantService.updateRestaurant(
+      params.restaurantId,
+      req.userId!,
+      body,
+    );
+
+    res.status(HttpStatus.OK).json(ok(toRestaurantResponse(restaurant), 'Restaurant updated'));
+  });
+
   public registerRestaurant: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { body } = req.validated!;
     const restaurant = await restaurantService.registerRestaurant(body);

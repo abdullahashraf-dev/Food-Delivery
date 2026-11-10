@@ -12,6 +12,7 @@ import { mockFn } from '../helpers/mock-fn';
 const registerRestaurant = mockFn();
 const createMenu = mockFn();
 const getUserOwnedRestaurant = mockFn();
+const updateRestaurant = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -30,6 +31,7 @@ mock.module('../../src/services/index.ts', {
       registerRestaurant,
       createMenu,
       getUserOwnedRestaurant,
+      updateRestaurant,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -75,6 +77,9 @@ const post = (path: string, body?: unknown, accessToken?: string) =>
   send('POST', path, body, accessToken);
 
 const get = (path: string, accessToken?: string) => send('GET', path, undefined, accessToken);
+
+const patch = (path: string, body?: unknown, accessToken?: string) =>
+  send('PATCH', path, body, accessToken);
 
 const registerPayload = () => ({
   owner: {
@@ -143,6 +148,7 @@ const resetAllMocks = () => {
     registerRestaurant,
     createMenu,
     getUserOwnedRestaurant,
+    updateRestaurant,
     login,
     refresh,
     logout,
@@ -333,6 +339,50 @@ describe('GET /restaurants/:restaurantId (integration)', () => {
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ID);
     assert.equal(getUserOwnedRestaurant.mock.calls.length, 0);
+  });
+});
+
+describe('PATCH /restaurants/:restaurantId (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('updates only the name sent by the owning admin', async () => {
+    updateRestaurant.mock.mockImplementation(async () => ({
+      ...registeredRestaurant(),
+      name: 'New Name',
+    }));
+
+    const response = await patch('/restaurants/7', { name: 'New Name' }, ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(updateRestaurant.mock.calls[0].arguments, [7, OWNER_USER_ID, { name: 'New Name' }]);
+    assert.deepEqual(response.body, {
+      success: true,
+      message: 'Restaurant updated',
+      data: { ...restaurantBody(), name: 'New Name' },
+    });
+  });
+
+  it('returns 400 for an empty body', async () => {
+    const response = await patch('/restaurants/7', {}, ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.EMPTY_UPDATE);
+    assert.equal(updateRestaurant.mock.calls.length, 0);
+  });
+
+  it('returns 400 when latitude is sent without longitude', async () => {
+    const response = await patch('/restaurants/7', { latitude: 31.9 }, ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_COORDINATES);
+    assert.equal(updateRestaurant.mock.calls.length, 0);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await patch('/restaurants/7', { name: 'New Name' });
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(updateRestaurant.mock.calls.length, 0);
   });
 });
 

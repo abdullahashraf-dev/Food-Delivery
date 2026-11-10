@@ -9,6 +9,7 @@ import { mockFn } from '../helpers/mock-fn';
 const registerRestaurant = mockFn();
 const createMenu = mockFn();
 const getUserOwnedRestaurant = mockFn();
+const updateRestaurant = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -16,6 +17,7 @@ mock.module('../../src/services/index.ts', {
       registerRestaurant,
       createMenu,
       getUserOwnedRestaurant,
+      updateRestaurant,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -29,6 +31,7 @@ let restaurantController: {
   registerRestaurant: RequestHandler;
   createMenu: RequestHandler;
   viewRestaurant: RequestHandler;
+  updateRestaurant: RequestHandler;
 };
 
 const registerBody = {
@@ -169,6 +172,55 @@ describe('RestaurantController viewRestaurant', () => {
 
     await assert.rejects(
       () => invokeHandler(sut, { userId: 99, validated: { params: { restaurantId: 7 } } }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController updateRestaurant', () => {
+  beforeEach(() => {
+    updateRestaurant.mock.resetCalls();
+  });
+
+  it('returns 200 with the updated restaurant', async () => {
+    updateRestaurant.mock.mockImplementation(async () => ({
+      ...registeredRestaurant,
+      name: 'New Name',
+    }));
+
+    const sut = restaurantController.updateRestaurant;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7 }, body: { name: 'New Name' } },
+    });
+
+    assert.deepEqual(updateRestaurant.mock.calls[0].arguments, [7, 42, { name: 'New Name' }]);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Restaurant updated');
+    assert.equal(response.body.data.name, 'New Name');
+    assert.equal(response.body.data.latitude, 31.9539);
+    assert.equal(response.body.data.longitude, 35.2347);
+    assert.equal(response.body.data.status, 'closed');
+    assert.equal(response.body.data.isActive, true);
+  });
+
+  it('forwards a forbidden error when the caller does not own the restaurant', async () => {
+    const error = AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    updateRestaurant.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.updateRestaurant;
+
+    await assert.rejects(
+      () =>
+        invokeHandler(sut, {
+          userId: 99,
+          validated: { params: { restaurantId: 7 }, body: { name: 'New Name' } },
+        }),
       (caught: unknown) => {
         assert.equal(caught, error);
         return true;
