@@ -15,6 +15,7 @@ const getUserOwnedRestaurant = mockFn();
 const updateRestaurant = mockFn();
 const enableRestaurant = mockFn();
 const disableRestaurant = mockFn();
+const listMenus = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -36,6 +37,7 @@ mock.module('../../src/services/index.ts', {
       updateRestaurant,
       enableRestaurant,
       disableRestaurant,
+      listMenus,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -155,6 +157,7 @@ const resetAllMocks = () => {
     updateRestaurant,
     enableRestaurant,
     disableRestaurant,
+    listMenus,
     login,
     refresh,
     logout,

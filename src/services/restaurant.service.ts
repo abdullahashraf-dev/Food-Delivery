@@ -1,6 +1,6 @@
 import { RestaurantStatus } from '../enums';
 import { AppError, RESTAURANT_ERRORS } from '../errors';
-import { Restaurant } from '../models';
+import { Menu, Restaurant } from '../models';
 import { restaurantRepository } from '../repositories/restaurant.repository';
 import { CreateMenuInput, CreateMenuResult } from '../types/menu';
 import {
@@ -46,6 +46,12 @@ export class RestaurantService {
     await this.checkRestaurantIsOwnedByUser(input.restaurantId, input.userId);
 
     return menuService.createMenu(input.restaurantId);
+  }
+
+  async listMenus(restaurantId: number, userId: number): Promise<Menu[]> {
+    await this.checkRestaurantIsOwnedByUser(restaurantId, userId);
+
+    return menuService.listMenus(restaurantId);
   }
 
   async getUserOwnedRestaurant(restaurantId: number, userId: number): Promise<Restaurant> {
