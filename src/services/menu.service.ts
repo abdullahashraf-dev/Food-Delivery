@@ -48,9 +48,19 @@ export class MenuService {
     return menu;
   }
 
+  async getRestaurantMenuDetail(restaurantId: number, menuId: number): Promise<Menu> {
+    const menu = await menuRepository.getMenuWithCategoriesById(menuId);
+
+    return this.checkMenuBelongsToRestaurant(menu, restaurantId);
+  }
+
   private async getRestaurantMenu(restaurantId: number, menuId: number): Promise<Menu> {
     const menu = await menuRepository.findById(menuId);
 
+    return this.checkMenuBelongsToRestaurant(menu, restaurantId);
+  }
+
+  private checkMenuBelongsToRestaurant(menu: Menu | null, restaurantId: number): Menu {
     if (!menu || menu.restaurantId !== restaurantId) {
       throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
     }

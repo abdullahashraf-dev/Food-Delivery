@@ -18,6 +18,7 @@ const disableRestaurant = mockFn();
 const listMenus = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
+const getOwnedRestaurantMenu = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -42,6 +43,7 @@ mock.module('../../src/services/index.ts', {
       listMenus,
       enableRestaurantMenu,
       disableRestaurantMenu,
+      getOwnedRestaurantMenu,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -164,6 +166,7 @@ const resetAllMocks = () => {
     listMenus,
     enableRestaurantMenu,
     disableRestaurantMenu,
+    getOwnedRestaurantMenu,
     login,
     refresh,
     logout,
@@ -581,6 +584,84 @@ describe('POST /restaurants/:restaurantId/menus/:menuId/disable (integration)', 
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_MENU_ID);
     assert.equal(disableRestaurantMenu.mock.calls.length, 0);
+  });
+});
+
+describe('GET /restaurants/:restaurantId/menus/:menuId (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('returns the owned menu with an unavailable item still listed', async () => {
+    getOwnedRestaurantMenu.mock.mockImplementation(async () => ({
+      menuId: 4,
+      restaurantId: 7,
+      isActive: true,
+      createdAt: new Date('2026-10-27T09:00:00.000Z'),
+      categories: [
+        {
+          categoryId: 2,
+          title: 'Drinks',
+          isActive: false,
+          createdAt: new Date('2026-10-27T12:00:00.000Z'),
+          items: [
+            {
+              itemId: 10,
+              name: 'Falafel',
+              description: null,
+              price: '12.50',
+              imagePath: 'https://cdn.example.com/falafel.png',
+              notes: null,
+              isAvailable: false,
+              createdAt: new Date('2026-10-27T11:00:00.000Z'),
+            },
+          ],
+        },
+        {
+          categoryId: 1,
+          title: 'Sandwiches',
+          isActive: true,
+          createdAt: new Date('2026-10-27T10:00:00.000Z'),
+          items: [
+            {
+              itemId: 10,
+              name: 'Falafel',
+              description: null,
+              price: '12.50',
+              imagePath: 'https://cdn.example.com/falafel.png',
+              notes: null,
+              isAvailable: false,
+              createdAt: new Date('2026-10-27T11:00:00.000Z'),
+            },
+          ],
+        },
+      ],
+    }));
+
+    const response = await get('/restaurants/7/menus/4', ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Success');
+    assert.deepEqual(getOwnedRestaurantMenu.mock.calls[0].arguments, [7, 4, OWNER_USER_ID]);
+    assert.deepEqual(
+      response.body.data.categories.map((category: { title: string }) => category.title),
+      ['Sandwiches', 'Drinks'],
+    );
+    assert.equal(response.body.data.categories[0].items[0].isAvailable, false);
+    assert.equal(response.body.data.categories[1].items[0].itemId, 10);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await get('/restaurants/7/menus/4');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(getOwnedRestaurantMenu.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric menu id', async () => {
+    const response = await get('/restaurants/7/menus/abc', ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_MENU_ID);
+    assert.equal(getOwnedRestaurantMenu.mock.calls.length, 0);
   });
 });
 

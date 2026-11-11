@@ -20,5 +20,5 @@ export {
   toSetPreferredPaymentMethod,
 } from './customer.mapper';
 export { toCustomerPaymentMethodList } from './payment-method.mapper';
-export { toMenuResponse, toRestaurantResponse } from './restaurant.mapper';
+export { toMenuDetailResponse, toMenuResponse, toRestaurantResponse } from './restaurant.mapper';
 

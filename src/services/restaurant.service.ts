@@ -66,6 +66,12 @@ export class RestaurantService {
     return menuService.disableRestaurantMenu(restaurantId, menuId);
   }
 
+  async getOwnedRestaurantMenu(restaurantId: number, menuId: number, userId: number): Promise<Menu> {
+    await this.checkRestaurantIsOwnedByUser(restaurantId, userId);
+
+    return menuService.getRestaurantMenuDetail(restaurantId, menuId);
+  }
+
   async getUserOwnedRestaurant(restaurantId: number, userId: number): Promise<Restaurant> {
     return this.checkRestaurantIsOwnedByUser(restaurantId, userId);
   }

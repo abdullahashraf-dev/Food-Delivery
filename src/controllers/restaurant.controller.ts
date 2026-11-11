@@ -1,6 +1,7 @@
 import { Request, Response, RequestHandler } from 'express';
 import { HttpStatus } from '../enums';
 import {
+  toMenuDetailResponse,
   toMenuResponse,
   toOrderDetailsResponse,
   toOrderItemInputs,
@@ -109,6 +110,17 @@ export class RestaurantController {
     const menus = await restaurantService.listMenus(params.restaurantId, req.userId!);
 
     res.status(HttpStatus.OK).json(ok(menus.map(toMenuResponse)));
+  });
+
+  public viewRestaurantMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params } = req.validated!;
+    const menu = await restaurantService.getOwnedRestaurantMenu(
+      params.restaurantId,
+      params.menuId,
+      req.userId!,
+    );
+
+    res.status(HttpStatus.OK).json(ok(toMenuDetailResponse(menu)));
   });
 
   public enableRestaurantMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {

@@ -2052,6 +2052,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [List menus](#list-menus) | `GET /restaurants/:restaurantId/menus` | [flowchart](./restaurant/list-menus/list-menus-flowchart.md) | [sequence](./restaurant/list-menus/list-menus-sequence-diagram.md) |
 | [Enable menu](#enable-menu) | `POST /restaurants/:restaurantId/menus/:menuId/enable` | [flowchart](./restaurant/enable-menu/enable-menu-flowchart.md) | [sequence](./restaurant/enable-menu/enable-menu-sequence-diagram.md) |
 | [Disable menu](#disable-menu) | `POST /restaurants/:restaurantId/menus/:menuId/disable` | [flowchart](./restaurant/disable-menu/disable-menu-flowchart.md) | [sequence](./restaurant/disable-menu/disable-menu-sequence-diagram.md) |
+| [View menu](#view-menu) | `GET /restaurants/:restaurantId/menus/:menuId` | [flowchart](./restaurant/view-menu/view-menu-flowchart.md) | [sequence](./restaurant/view-menu/view-menu-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2331,6 +2332,75 @@ sequenceDiagram
             Store-->>Menus: done
             Menus-->>API: menu
             API-->>Client: 200 OK { menu, isActive false }
+        end
+    end
+```
+
+---
+
+### View menu
+
+`GET /restaurants/:restaurantId/menus/:menuId` — return one menu for the restaurant owned by the authenticated admin, grouped by category. Unavailable items and inactive categories are included. Removed items are omitted. An item that belongs to two categories appears in both. Categories and items are oldest first. A missing or non-admin token is **401**. An invalid restaurant or menu id is **400**. A menu that belongs to another restaurant is **404**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/menus/:menuId"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid restaurant and menu ids?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Load[(Load restaurant by id)]
+
+    Load --> Found{Restaurant exists?}
+    Found -- No --> Res404[Return 404 Restaurant not found]
+    Found -- Yes --> Owner{Caller owns this restaurant?}
+    Owner -- No --> Res403[Return 403 Forbidden]
+    Owner -- Yes --> Menu{Menu belongs to this restaurant?}
+    Menu -- No --> Res404b[Return 404 Menu not found]
+    Menu -- Yes --> Map[Group items by category, including unavailable items]
+    Map --> Res200([Return 200 OK + Menu])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant Menus as Menu Service
+    participant Store as Menu Repository
+
+    Client->>API: GET /restaurants/:restaurantId/menus/:menuId<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId or menuId is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: getOwnedRestaurantMenu(restaurantId, menuId, userId)
+        Restaurants->>Restaurants: confirm the caller owns the restaurant
+
+        alt restaurant is missing
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else caller does not own the restaurant
+            Restaurants-->>API: 403 Forbidden
+            API-->>Client: 403 Forbidden
+        else menu is missing or belongs to another restaurant
+            Restaurants->>Menus: getRestaurantMenuDetail(restaurantId, menuId)
+            Menus-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else menu belongs to this restaurant
+            Menus->>Store: load the menu with categories and items
+            Store-->>Menus: menu
+            Menus-->>API: menu
+            API-->>Client: 200 OK { menu grouped by category }
         end
     end
 ```
