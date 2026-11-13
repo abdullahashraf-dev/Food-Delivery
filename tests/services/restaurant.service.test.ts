@@ -22,6 +22,7 @@ const disableRestaurantMenu = mockFn();
 const getRestaurantMenuDetail = mockFn();
 const getMenuCategories = mockFn();
 const updateCategory = mockFn();
+const deleteCategory = mockFn();
 const createCategory = mockFn();
 
 mock.module('../../src/repositories/restaurant.repository.ts', {
@@ -64,6 +65,7 @@ mock.module('../../src/services/category.service.ts', {
     categoryService: {
       getMenuCategories,
       updateCategory,
+      deleteCategory,
       createCategory,
     },
   },
@@ -128,6 +130,7 @@ beforeEach(() => {
   getRestaurantMenuDetail.mock.resetCalls();
   getMenuCategories.mock.resetCalls();
   updateCategory.mock.resetCalls();
+  deleteCategory.mock.resetCalls();
   createCategory.mock.resetCalls();
 });
 
@@ -505,6 +508,40 @@ describe('RestaurantService updateMenuCategory', () => {
     );
 
     assert.equal(updateCategory.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantService deleteMenuCategory', () => {
+  const input = { restaurantId: 7, menuId: 4, categoryId: 1, userId: 42 };
+
+  it('deletes the category after confirming the caller owns the menu', async () => {
+    const category = { categoryId: 1, menuId: 4, title: 'Drinks', isActive: true };
+    getRestaurantMenu.mock.mockImplementation(async () => ({ menuId: 4, restaurantId: 7 }));
+    deleteCategory.mock.mockImplementation(async () => category);
+    const sut = service;
+
+    const result = await sut.deleteMenuCategory(input);
+
+    assert.deepEqual(getRestaurantMenu.mock.calls[0].arguments, [7, 4, 42]);
+    assert.deepEqual(deleteCategory.mock.calls[0].arguments[0], { menuId: 4, categoryId: 1 });
+    assert.equal(result, category);
+  });
+
+  it('returns not found when the caller does not own that menu', async () => {
+    getRestaurantMenu.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.deleteMenuCategory(input),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.MENU_NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(deleteCategory.mock.calls.length, 0);
   });
 });
 

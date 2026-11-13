@@ -2056,6 +2056,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [Create category](#create-category) | `POST /restaurants/:restaurantId/menus/:menuId/categories` | [flowchart](./restaurant/create-category/create-category-flowchart.md) | [sequence](./restaurant/create-category/create-category-sequence-diagram.md) |
 | [List categories](#list-categories) | `GET /restaurants/:restaurantId/menus/:menuId/categories` | [flowchart](./restaurant/list-categories/list-categories-flowchart.md) | [sequence](./restaurant/list-categories/list-categories-sequence-diagram.md) |
 | [Update category](#update-category) | `PATCH /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` | [flowchart](./restaurant/update-category/update-category-flowchart.md) | [sequence](./restaurant/update-category/update-category-sequence-diagram.md) |
+| [Delete category](#delete-category) | `DELETE /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` | [flowchart](./restaurant/delete-category/delete-category-flowchart.md) | [sequence](./restaurant/delete-category/delete-category-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2594,6 +2595,76 @@ sequenceDiagram
             API-->>Client: 409 Conflict
         else changes are allowed
             Categories->>Store: save the sent fields
+            Store-->>Categories: category
+            Categories-->>API: category
+            API-->>Client: 200 OK { category }
+        end
+    end
+```
+
+---
+
+### Delete category
+
+`DELETE /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` — delete a category on a menu owned by the authenticated admin. The category is deleted only when it has no items linked to it. A category that still has items is **409** and is not deleted. A missing or non-admin token is **401**. An invalid id is **400**. A missing restaurant, a menu on another restaurant, a caller who does not own the restaurant, or a category that is not on this menu is **404**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["DELETE /restaurants/:restaurantId/menus/:menuId/categories/:categoryId"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid ids?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Owned{Menu belongs to a restaurant this caller owns?}
+    Owned -- No --> Res404[Return 404 Menu not found]
+    Owned -- Yes --> OnMenu{Category is on this menu?}
+    OnMenu -- No --> Res404b[Return 404 Category not found]
+    OnMenu -- Yes --> Items{Category has any linked items?}
+    Items -- Yes --> Res409[Return 409 Conflict]
+    Items -- No --> Remove[(Delete the category)]
+    Remove --> Res200([Return 200 OK + Category])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant RestaurantStore as Restaurant Repository
+    participant Categories as Category Service
+    participant Store as Category Repository
+
+    Client->>API: DELETE /restaurants/:restaurantId/menus/:menuId/categories/:categoryId<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else an id is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: deleteMenuCategory(restaurantId, menuId, categoryId, userId)
+        Restaurants->>RestaurantStore: getRestaurantMenu(restaurantId, menuId, userId)
+
+        alt menu is missing, or the caller does not own its restaurant
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else category is not on this menu
+            Restaurants->>Categories: deleteCategory(menuId, categoryId)
+            Categories->>Store: find the category on this menu
+            Categories-->>API: 404 Category not found
+            API-->>Client: 404 Category not found
+        else category still has items
+            Categories->>Store: checkCategoryHasItems(categoryId)
+            Categories-->>API: 409 Category still has items
+            API-->>Client: 409 Conflict
+        else category has no items
+            Categories->>Store: deleteCategoryIfEmpty(categoryId)
             Store-->>Categories: category
             Categories-->>API: category
             API-->>Client: 200 OK { category }

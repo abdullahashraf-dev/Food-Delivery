@@ -42,6 +42,34 @@ export class CategoryRepository {
     };
   }
 
+  async checkCategoryHasItems(categoryId: number): Promise<boolean> {
+    const count = await this.categories
+      .createQueryBuilder('category')
+      .innerJoin('category.items', 'item')
+      .where('category.categoryId = :categoryId', { categoryId })
+      .withDeleted()
+      .getCount();
+
+    return count > 0;
+  }
+
+  async deleteCategoryIfEmpty(categoryId: number): Promise<boolean> {
+    const result = await this.categories
+      .createQueryBuilder()
+      .delete()
+      .from(Category)
+      .where('category_id = :categoryId', { categoryId })
+      .andWhere(
+        `NOT EXISTS (
+          SELECT 1 FROM "category_items" "link"
+          WHERE "link"."category_id" = :categoryId
+        )`,
+      )
+      .execute();
+
+    return (result.affected ?? 0) > 0;
+  }
+
   async insertCategory(menuId: number, title: string): Promise<Category> {
     return this.categories.save(
       this.categories.create({

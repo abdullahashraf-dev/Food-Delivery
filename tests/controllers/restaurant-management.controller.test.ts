@@ -18,6 +18,7 @@ const disableRestaurantMenu = mockFn();
 const getOwnedRestaurantMenu = mockFn();
 const getMenuCategories = mockFn();
 const updateMenuCategory = mockFn();
+const deleteMenuCategory = mockFn();
 const createMenuCategory = mockFn();
 
 mock.module('../../src/services/index.ts', {
@@ -35,6 +36,7 @@ mock.module('../../src/services/index.ts', {
       getOwnedRestaurantMenu,
       getMenuCategories,
       updateMenuCategory,
+      deleteMenuCategory,
       createMenuCategory,
     },
     restaurantOrderService: {
@@ -58,6 +60,7 @@ let restaurantController: {
   viewRestaurantMenu: RequestHandler;
   getMenuCategories: RequestHandler;
   updateMenuCategory: RequestHandler;
+  deleteMenuCategory: RequestHandler;
   createMenuCategory: RequestHandler;
 };
 
@@ -775,6 +778,59 @@ describe('RestaurantController updateMenuCategory', () => {
             params: { restaurantId: 7, menuId: 4, categoryId: 9 },
             body: { title: 'Sandwiches' },
           },
+        }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController deleteMenuCategory', () => {
+  beforeEach(() => {
+    deleteMenuCategory.mock.resetCalls();
+  });
+
+  it('returns 200 with the deleted category', async () => {
+    deleteMenuCategory.mock.mockImplementation(async () => ({
+      categoryId: 1,
+      menuId: 4,
+      title: 'Drinks',
+      isActive: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+    }));
+
+    const sut = restaurantController.deleteMenuCategory;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7, menuId: 4, categoryId: 1 } },
+    });
+
+    assert.deepEqual(deleteMenuCategory.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      categoryId: 1,
+      userId: 42,
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Category deleted');
+    assert.equal(response.body.data.title, 'Drinks');
+  });
+
+  it('forwards a conflict when the category still has items', async () => {
+    const error = AppError.conflict(RESTAURANT_ERRORS.CATEGORY_HAS_ITEMS);
+    deleteMenuCategory.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.deleteMenuCategory;
+
+    await assert.rejects(
+      () =>
+        invokeHandler(sut, {
+          userId: 42,
+          validated: { params: { restaurantId: 7, menuId: 4, categoryId: 1 } },
         }),
       (caught: unknown) => {
         assert.equal(caught, error);

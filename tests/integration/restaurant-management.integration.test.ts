@@ -21,6 +21,7 @@ const disableRestaurantMenu = mockFn();
 const getOwnedRestaurantMenu = mockFn();
 const getMenuCategories = mockFn();
 const updateMenuCategory = mockFn();
+const deleteMenuCategory = mockFn();
 const createMenuCategory = mockFn();
 const login = mockFn();
 const refresh = mockFn();
@@ -49,6 +50,7 @@ mock.module('../../src/services/index.ts', {
       getOwnedRestaurantMenu,
       getMenuCategories,
       updateMenuCategory,
+      deleteMenuCategory,
       createMenuCategory,
     },
     restaurantOrderService: {
@@ -98,6 +100,8 @@ const get = (path: string, accessToken?: string) => send('GET', path, undefined,
 
 const patch = (path: string, body?: unknown, accessToken?: string) =>
   send('PATCH', path, body, accessToken);
+
+const remove = (path: string, accessToken?: string) => send('DELETE', path, undefined, accessToken);
 
 const registerPayload = () => ({
   owner: {
@@ -175,6 +179,7 @@ const resetAllMocks = () => {
     getOwnedRestaurantMenu,
     getMenuCategories,
     updateMenuCategory,
+    deleteMenuCategory,
     createMenuCategory,
     login,
     refresh,
@@ -788,6 +793,58 @@ describe('POST /restaurants/:restaurantId/menus/:menuId/categories (integration)
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_CATEGORY_TITLE);
     assert.equal(createMenuCategory.mock.calls.length, 0);
+  });
+});
+
+describe('DELETE /restaurants/:restaurantId/menus/:menuId/categories/:categoryId (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('deletes a category that has no items', async () => {
+    deleteMenuCategory.mock.mockImplementation(async () => ({
+      categoryId: 1,
+      menuId: 4,
+      title: 'Drinks',
+      isActive: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+    }));
+
+    const response = await remove('/restaurants/7/menus/4/categories/1', ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Category deleted');
+    assert.equal(response.body.data.title, 'Drinks');
+    assert.deepEqual(deleteMenuCategory.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      categoryId: 1,
+      userId: OWNER_USER_ID,
+    });
+  });
+
+  it('returns 409 when the category still has items', async () => {
+    deleteMenuCategory.mock.mockImplementation(async () => {
+      throw AppError.conflict(RESTAURANT_ERRORS.CATEGORY_HAS_ITEMS);
+    });
+
+    const response = await remove('/restaurants/7/menus/4/categories/1', ownerToken());
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.CATEGORY_HAS_ITEMS);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await remove('/restaurants/7/menus/4/categories/1');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(deleteMenuCategory.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric category id', async () => {
+    const response = await remove('/restaurants/7/menus/4/categories/abc', ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_CATEGORY_ID);
+    assert.equal(deleteMenuCategory.mock.calls.length, 0);
   });
 });
 
