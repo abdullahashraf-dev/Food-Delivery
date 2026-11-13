@@ -13,6 +13,17 @@ export class CategoryService {
     return categoryRepository.getCategoriesByMenuId(menuId);
   }
 
+  async getCategoriesOnMenu(menuId: number, categoryIds: number[]): Promise<Category[]> {
+    const uniqueIds = [...new Set(categoryIds)];
+    const categories = await categoryRepository.getCategoriesByIds(menuId, uniqueIds);
+
+    if (categories.length !== uniqueIds.length) {
+      throw AppError.notFound(RESTAURANT_ERRORS.CATEGORY_NOT_FOUND);
+    }
+
+    return categories;
+  }
+
   async updateCategory(input: UpdateCategoryInput): Promise<Category> {
     const category = await this.getCategoryOnMenu(input.menuId, input.categoryId);
 

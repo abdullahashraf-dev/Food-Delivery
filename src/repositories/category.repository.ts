@@ -1,4 +1,4 @@
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { Category } from '../models';
 import { UpdateCategoryChanges } from '../types/category';
@@ -12,6 +12,12 @@ export class CategoryRepository {
     return this.categories.find({
       where: { menuId },
       order: { createdAt: 'ASC', categoryId: 'ASC' },
+    });
+  }
+
+  async getCategoriesByIds(menuId: number, categoryIds: number[]): Promise<Category[]> {
+    return this.categories.find({
+      where: { menuId, categoryId: In(categoryIds) },
     });
   }
 

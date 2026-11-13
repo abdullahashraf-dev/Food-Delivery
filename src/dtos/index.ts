@@ -20,6 +20,11 @@ export {
 export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
 export { CreateMenuDto } from './restaurant/create-menu.dto';
 export { CreateCategoryDto } from './restaurant/create-category.dto';
+export { CreateMenuItemDto } from './restaurant/create-menu-item.dto';
+export {
+  CreatedMenuItemCategoryDto,
+  CreatedMenuItemResponseDto,
+} from './restaurant/created-menu-item.response.dto';
 export { CategoryParamsDto } from './restaurant/category.params.dto';
 export { UpdateCategoryDto } from './restaurant/update-category.dto';
 export { CategoryListResponseDto, CategoryResponseDto } from './restaurant/category.response.dto';

@@ -22,6 +22,7 @@ export {
 export { toCustomerPaymentMethodList } from './payment-method.mapper';
 export {
   toCategoryResponse,
+  toCreatedMenuItemResponse,
   toMenuDetailResponse,
   toMenuResponse,
   toRestaurantResponse,
