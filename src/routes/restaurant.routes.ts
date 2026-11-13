@@ -5,6 +5,7 @@ import {
   CancelOrderDto,
   CategoryListResponseDto,
   CategoryResponseDto,
+  CategoryParamsDto,
   CreateCategoryDto,
   CreateMenuDto,
   ErrorResponseDto,
@@ -17,6 +18,7 @@ import {
   OrderDetailsResponseDto,
   RefreshTokenDto,
   RegisterRestaurantDto,
+  UpdateCategoryDto,
   UpdateRestaurantDto,
   RestaurantAuthSessionResponseDto,
   RestaurantIdParamsDto,
@@ -341,7 +343,7 @@ restaurantRoutes.get(
   '/:restaurantId/menus',
   requireRestaurantAdminAuth,
   validateRequest({ params: RestaurantIdParamsDto }),
-  restaurantController.listMenus,
+  restaurantController.getRestaurantMenus,
 );
 
 registry.registerPath({
@@ -435,6 +437,40 @@ restaurantRoutes.post(
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuParamsDto, body: CreateCategoryDto }),
   restaurantController.createMenuCategory,
+);
+
+registry.registerPath({
+  method: 'patch',
+  path: '/restaurants/{restaurantId}/menus/{menuId}/categories/{categoryId}',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Update a menu category',
+  description:
+    'Updates the title or active flag of a category on a menu owned by the authenticated restaurant admin. At least one field is required. A blank title returns 400. A title another category on that menu already has returns 409. Keeping this category’s own title is allowed. A missing restaurant, a menu on another restaurant, a caller who does not own the restaurant, or a category that is not on this menu returns 404.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: CategoryParamsDto,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: UpdateCategoryDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Category updated',
+      content: { 'application/json': { schema: successResponse(CategoryResponseDto) } },
+    },
+    400: { description: 'Invalid id, blank title, or empty body', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    404: { description: 'Menu or category not found for this caller', content: errorContent },
+    409: { description: 'Category title already exists on this menu', content: errorContent },
+  },
+});
+
+restaurantRoutes.patch(
+  '/:restaurantId/menus/:menuId/categories/:categoryId',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: CategoryParamsDto, body: UpdateCategoryDto }),
+  restaurantController.updateMenuCategory,
 );
 
 registry.registerPath({

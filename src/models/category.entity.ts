@@ -28,8 +28,8 @@ export class Category {
   @JoinColumn({ name: 'menu_id' })
   menu: Menu;
 
-  @Column({ type: 'varchar', length: 100, nullable: true })
-  title: string | null;
+  @Column({ type: 'varchar', length: 100 })
+  title: string;
 
   @Column({ name: 'is_active', type: 'boolean' })
   isActive: boolean;

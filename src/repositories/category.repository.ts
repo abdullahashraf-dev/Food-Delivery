@@ -1,6 +1,7 @@
 import { Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { Category } from '../models';
+import { UpdateCategoryChanges } from '../types/category';
 
 export class CategoryRepository {
   private get categories(): Repository<Category> {
@@ -14,8 +15,31 @@ export class CategoryRepository {
     });
   }
 
+  async getCategoryByMenuId(menuId: number, categoryId: number): Promise<Category | null> {
+    return this.categories.findOne({ where: { menuId, categoryId } });
+  }
+
   async findCategoryByTitle(menuId: number, title: string): Promise<Category | null> {
     return this.categories.findOne({ where: { menuId, title } });
+  }
+
+  async updateCategory(
+    categoryId: number,
+    changes: UpdateCategoryChanges,
+  ): Promise<Category | null> {
+    await this.categories.update({ categoryId }, this.categoryChanges(changes));
+
+    return this.categories.findOneBy({ categoryId });
+  }
+
+  private categoryChanges(
+    changes: UpdateCategoryChanges,
+  ): UpdateCategoryChanges & { updatedAt: Date } {
+    return {
+      ...(changes.title !== undefined ? { title: changes.title } : {}),
+      ...(changes.isActive !== undefined ? { isActive: changes.isActive } : {}),
+      updatedAt: new Date(),
+    };
   }
 
   async insertCategory(menuId: number, title: string): Promise<Category> {

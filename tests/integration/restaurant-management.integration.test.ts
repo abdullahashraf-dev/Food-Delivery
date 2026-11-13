@@ -15,11 +15,12 @@ const getUserOwnedRestaurant = mockFn();
 const updateRestaurant = mockFn();
 const enableRestaurant = mockFn();
 const disableRestaurant = mockFn();
-const listMenus = mockFn();
+const getRestaurantMenus = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
 const getOwnedRestaurantMenu = mockFn();
 const getMenuCategories = mockFn();
+const updateMenuCategory = mockFn();
 const createMenuCategory = mockFn();
 const login = mockFn();
 const refresh = mockFn();
@@ -42,11 +43,12 @@ mock.module('../../src/services/index.ts', {
       updateRestaurant,
       enableRestaurant,
       disableRestaurant,
-      listMenus,
+      getRestaurantMenus,
       enableRestaurantMenu,
       disableRestaurantMenu,
       getOwnedRestaurantMenu,
       getMenuCategories,
+      updateMenuCategory,
       createMenuCategory,
     },
     restaurantOrderService: {
@@ -167,11 +169,12 @@ const resetAllMocks = () => {
     updateRestaurant,
     enableRestaurant,
     disableRestaurant,
-    listMenus,
+    getRestaurantMenus,
     enableRestaurantMenu,
     disableRestaurantMenu,
     getOwnedRestaurantMenu,
     getMenuCategories,
+    updateMenuCategory,
     createMenuCategory,
     login,
     refresh,
@@ -484,7 +487,7 @@ describe('GET /restaurants/:restaurantId/menus (integration)', () => {
   beforeEach(resetAllMocks);
 
   it('returns the menus owned by the admin', async () => {
-    listMenus.mock.mockImplementation(async () => [
+    getRestaurantMenus.mock.mockImplementation(async () => [
       {
         menuId: 3,
         restaurantId: 7,
@@ -496,7 +499,7 @@ describe('GET /restaurants/:restaurantId/menus (integration)', () => {
     const response = await get('/restaurants/7/menus', ownerToken());
 
     assert.equal(response.statusCode, 200);
-    assert.deepEqual(listMenus.mock.calls[0].arguments, [7, OWNER_USER_ID]);
+    assert.deepEqual(getRestaurantMenus.mock.calls[0].arguments, [7, OWNER_USER_ID]);
     assert.deepEqual(response.body.data, [
       {
         menuId: 3,
@@ -511,7 +514,7 @@ describe('GET /restaurants/:restaurantId/menus (integration)', () => {
     const response = await get('/restaurants/7/menus');
 
     assert.equal(response.statusCode, 401);
-    assert.equal(listMenus.mock.calls.length, 0);
+    assert.equal(getRestaurantMenus.mock.calls.length, 0);
   });
 
   it('returns 400 for a non-numeric restaurant id', async () => {
@@ -519,7 +522,7 @@ describe('GET /restaurants/:restaurantId/menus (integration)', () => {
 
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ID);
-    assert.equal(listMenus.mock.calls.length, 0);
+    assert.equal(getRestaurantMenus.mock.calls.length, 0);
   });
 });
 

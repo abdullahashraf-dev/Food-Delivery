@@ -16,7 +16,7 @@ export const MenuItemResponseDto = z
 export const MenuCategoryResponseDto = z
   .object({
     categoryId: z.number().int().openapi({ example: 1 }),
-    title: z.string().nullable().openapi({ example: 'Sandwiches' }),
+    title: z.string().openapi({ example: 'Sandwiches' }),
     isActive: z.boolean().openapi({ example: true }),
     items: z.array(MenuItemResponseDto),
   })
