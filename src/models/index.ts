@@ -2,7 +2,7 @@ export { Address } from './address.entity';
 export { Auditing } from './auditing.entity';
 export { CartItem } from './cart/cart-item.entity';
 export { Cart } from './cart/cart.entity';
-export { Category } from './category.entity';
+export { CATEGORY_MENU_TITLE_UNIQUE, Category } from './category.entity';
 export { Customer } from './customer.entity';
 export { GeoJsonPoint } from './geo-json-point';
 export { Item } from './cart/item.entity';

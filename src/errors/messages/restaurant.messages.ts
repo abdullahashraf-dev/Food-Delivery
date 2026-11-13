@@ -4,6 +4,8 @@ export const RESTAURANT_ERRORS = {
   INVALID_ID: 'Restaurant id must be a positive integer',
   INVALID_MENU_ID: 'Menu id must be a positive integer',
   MENU_NOT_FOUND: 'Menu not found',
+  INVALID_CATEGORY_TITLE: 'Category title is required',
+  CATEGORY_TITLE_TAKEN: 'A category with this title already exists on the menu',
   INVALID_NAME: 'Restaurant name is required',
   INVALID_LOGO_URL: 'Logo url is required',
   INVALID_BANNER_URL: 'Banner url is required',

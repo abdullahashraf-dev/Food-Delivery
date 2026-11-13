@@ -1,13 +1,15 @@
 import { RestaurantStatus } from '../enums';
 import { AppError, RESTAURANT_ERRORS } from '../errors';
-import { Menu, Restaurant } from '../models';
+import { Category, Menu, Restaurant } from '../models';
 import { restaurantRepository } from '../repositories/restaurant.repository';
+import { CreateMenuCategoryInput } from '../types/category';
 import { CreateMenuInput, CreateMenuResult } from '../types/menu';
 import {
   RegisterRestaurantInput,
   UpdateRestaurantData,
   UpdateRestaurantInput,
 } from '../types/restaurant';
+import { categoryService } from './category.service';
 import { menuService } from './menu.service';
 import { userService } from './user.service';
 
@@ -64,6 +66,15 @@ export class RestaurantService {
     await this.checkRestaurantIsOwnedByUser(restaurantId, userId);
 
     return menuService.disableRestaurantMenu(restaurantId, menuId);
+  }
+
+  async createMenuCategory(input: CreateMenuCategoryInput): Promise<Category> {
+    await this.getRestaurantMenu(input.restaurantId, input.menuId, input.userId);
+
+    return categoryService.createCategory({
+      menuId: input.menuId,
+      title: input.title,
+    });
   }
 
   async getOwnedRestaurantMenu(restaurantId: number, menuId: number, userId: number): Promise<Menu> {
@@ -132,6 +143,18 @@ export class RestaurantService {
     });
 
     return restaurant;
+  }
+
+  private async getRestaurantMenu(
+    restaurantId: number,
+    menuId: number,
+    userId: number,
+  ): Promise<void> {
+    const menu = await restaurantRepository.getRestaurantMenu(restaurantId, menuId, userId);
+
+    if (!menu) {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    }
   }
 
   private async checkRestaurantIsOwnedByUser(restaurantId: number, userId: number): Promise<Restaurant> {

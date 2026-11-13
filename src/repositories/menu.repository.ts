@@ -8,7 +8,7 @@ export class MenuRepository {
     return AppDataSource.getRepository(Menu);
   }
 
-  async findById(menuId: number): Promise<Menu | null> {
+  async findMenuById(menuId: number): Promise<Menu | null> {
     return this.menus.findOne({ where: { menuId } });
   }
 

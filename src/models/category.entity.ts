@@ -7,12 +7,16 @@ import {
   ManyToMany,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Unique,
   UpdateDateColumn,
 } from 'typeorm';
 import { Item } from './cart/item.entity';
 import { Menu } from './menu.entity';
 
+export const CATEGORY_MENU_TITLE_UNIQUE = 'UQ_category_menu_id_title';
+
 @Entity({ name: 'category' })
+@Unique(CATEGORY_MENU_TITLE_UNIQUE, ['menuId', 'title'])
 export class Category {
   @PrimaryGeneratedColumn({ name: 'category_id', type: 'int' })
   categoryId: number;

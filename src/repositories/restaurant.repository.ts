@@ -1,11 +1,26 @@
 import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
-import { Restaurant } from '../models';
+import { Menu, Restaurant } from '../models';
 import { InsertRestaurantData, UpdateRestaurantData } from '../types/restaurant';
 
 export class RestaurantRepository {
   private get restaurants(): Repository<Restaurant> {
     return AppDataSource.getRepository(Restaurant);
+  }
+
+  async getRestaurantMenu(
+    restaurantId: number,
+    menuId: number,
+    userId: number,
+  ): Promise<Menu | null> {
+    const restaurant = await this.restaurants
+      .createQueryBuilder('restaurant')
+      .innerJoinAndSelect('restaurant.menus', 'menu', 'menu.menuId = :menuId', { menuId })
+      .where('restaurant.restaurantId = :restaurantId', { restaurantId })
+      .andWhere('restaurant.userId = :userId', { userId })
+      .getOne();
+
+    return restaurant?.menus?.[0] ?? null;
   }
 
   async findById(restaurantId: number): Promise<Restaurant | null> {

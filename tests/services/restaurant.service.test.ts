@@ -5,6 +5,7 @@ import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
 import type { RestaurantService } from '../../src/services/restaurant.service';
 import { mockFn } from '../helpers/mock-fn';
 
+const getRestaurantMenu = mockFn();
 const findById = mockFn();
 const getActiveRestaurantById = mockFn();
 const runInTransaction = mockFn();
@@ -19,10 +20,12 @@ const listMenus = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
 const getRestaurantMenuDetail = mockFn();
+const createCategory = mockFn();
 
 mock.module('../../src/repositories/restaurant.repository.ts', {
   namedExports: {
     restaurantRepository: {
+      getRestaurantMenu,
       findById,
       getActiveRestaurantById,
       runInTransaction,
@@ -50,6 +53,14 @@ mock.module('../../src/services/menu.service.ts', {
       enableRestaurantMenu,
       disableRestaurantMenu,
       getRestaurantMenuDetail,
+    },
+  },
+});
+
+mock.module('../../src/services/category.service.ts', {
+  namedExports: {
+    categoryService: {
+      createCategory,
     },
   },
 });
@@ -97,6 +108,7 @@ before(async () => {
 });
 
 beforeEach(() => {
+  getRestaurantMenu.mock.resetCalls();
   findById.mock.resetCalls();
   getActiveRestaurantById.mock.resetCalls();
   runInTransaction.mock.resetCalls();
@@ -110,6 +122,7 @@ beforeEach(() => {
   enableRestaurantMenu.mock.resetCalls();
   disableRestaurantMenu.mock.resetCalls();
   getRestaurantMenuDetail.mock.resetCalls();
+  createCategory.mock.resetCalls();
 });
 
 describe('RestaurantService registerRestaurant', () => {
@@ -405,6 +418,43 @@ describe('RestaurantService getOwnedRestaurantMenu', () => {
     );
 
     assert.equal(getRestaurantMenuDetail.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantService createMenuCategory', () => {
+  const input = { restaurantId: 7, menuId: 4, userId: 42, title: 'Sandwiches' };
+
+  it('creates the category when the caller owns that menu', async () => {
+    const category = { categoryId: 1, menuId: 4, title: 'Sandwiches', isActive: true };
+    getRestaurantMenu.mock.mockImplementation(async () => ({ menuId: 4, restaurantId: 7 }));
+    createCategory.mock.mockImplementation(async () => category);
+    const sut = service;
+
+    const result = await sut.createMenuCategory(input);
+
+    assert.deepEqual(getRestaurantMenu.mock.calls[0].arguments, [7, 4, 42]);
+    assert.deepEqual(createCategory.mock.calls[0].arguments[0], {
+      menuId: 4,
+      title: 'Sandwiches',
+    });
+    assert.equal(result, category);
+  });
+
+  it('returns not found when the caller does not own that menu', async () => {
+    getRestaurantMenu.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.createMenuCategory(input),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.MENU_NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(createCategory.mock.calls.length, 0);
   });
 });
 

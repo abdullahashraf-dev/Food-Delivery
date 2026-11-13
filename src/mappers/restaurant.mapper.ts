@@ -1,4 +1,5 @@
 import {
+  CategoryResponseDto,
   MenuCategoryResponseDto,
   MenuDetailResponseDto,
   MenuItemResponseDto,
@@ -26,6 +27,14 @@ export const toRestaurantResponse = (restaurant: Restaurant): RestaurantResponse
   isActive: restaurant.isActive,
   averageRating: restaurant.averageRating,
   createdAt: restaurant.createdAt.toISOString(),
+});
+
+export const toCategoryResponse = (category: Category): CategoryResponseDto => ({
+  categoryId: category.categoryId,
+  menuId: category.menuId,
+  title: category.title,
+  isActive: category.isActive,
+  createdAt: category.createdAt.toISOString(),
 });
 
 export const toMenuResponse = (menu: CreateMenuResult): MenuResponseDto => ({

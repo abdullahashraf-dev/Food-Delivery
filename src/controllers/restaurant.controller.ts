@@ -1,6 +1,7 @@
 import { Request, Response, RequestHandler } from 'express';
 import { HttpStatus } from '../enums';
 import {
+  toCategoryResponse,
   toMenuDetailResponse,
   toMenuResponse,
   toOrderDetailsResponse,
@@ -121,6 +122,18 @@ export class RestaurantController {
     );
 
     res.status(HttpStatus.OK).json(ok(toMenuDetailResponse(menu)));
+  });
+
+  public createMenuCategory: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+    const category = await restaurantService.createMenuCategory({
+      restaurantId: params.restaurantId,
+      menuId: params.menuId,
+      userId: req.userId!,
+      title: body.title,
+    });
+
+    res.status(HttpStatus.CREATED).json(ok(toCategoryResponse(category), 'Category created'));
   });
 
   public enableRestaurantMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
