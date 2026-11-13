@@ -12,11 +12,12 @@ const getUserOwnedRestaurant = mockFn();
 const updateRestaurant = mockFn();
 const enableRestaurant = mockFn();
 const disableRestaurant = mockFn();
-const listMenus = mockFn();
+const getRestaurantMenus = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
 const getOwnedRestaurantMenu = mockFn();
 const getMenuCategories = mockFn();
+const updateMenuCategory = mockFn();
 const createMenuCategory = mockFn();
 
 mock.module('../../src/services/index.ts', {
@@ -28,11 +29,12 @@ mock.module('../../src/services/index.ts', {
       updateRestaurant,
       enableRestaurant,
       disableRestaurant,
-      listMenus,
+      getRestaurantMenus,
       enableRestaurantMenu,
       disableRestaurantMenu,
       getOwnedRestaurantMenu,
       getMenuCategories,
+      updateMenuCategory,
       createMenuCategory,
     },
     restaurantOrderService: {
@@ -50,11 +52,12 @@ let restaurantController: {
   updateRestaurant: RequestHandler;
   enableRestaurant: RequestHandler;
   disableRestaurant: RequestHandler;
-  listMenus: RequestHandler;
+  getRestaurantMenus: RequestHandler;
   enableRestaurantMenu: RequestHandler;
   disableRestaurantMenu: RequestHandler;
   viewRestaurantMenu: RequestHandler;
   getMenuCategories: RequestHandler;
+  updateMenuCategory: RequestHandler;
   createMenuCategory: RequestHandler;
 };
 
@@ -334,13 +337,13 @@ describe('RestaurantController disableRestaurant', () => {
   });
 });
 
-describe('RestaurantController listMenus', () => {
+describe('RestaurantController getRestaurantMenus', () => {
   beforeEach(() => {
-    listMenus.mock.resetCalls();
+    getRestaurantMenus.mock.resetCalls();
   });
 
   it('returns 200 with the menus for the owned restaurant', async () => {
-    listMenus.mock.mockImplementation(async () => [
+    getRestaurantMenus.mock.mockImplementation(async () => [
       {
         menuId: 3,
         restaurantId: 7,
@@ -355,13 +358,13 @@ describe('RestaurantController listMenus', () => {
       },
     ]);
 
-    const sut = restaurantController.listMenus;
+    const sut = restaurantController.getRestaurantMenus;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7 } },
     });
 
-    assert.deepEqual(listMenus.mock.calls[0].arguments, [7, 42]);
+    assert.deepEqual(getRestaurantMenus.mock.calls[0].arguments, [7, 42]);
     assert.equal(response.statusCode, 200);
     assert.deepEqual(response.body.data, [
       {
@@ -381,11 +384,11 @@ describe('RestaurantController listMenus', () => {
 
   it('forwards a forbidden error when the caller does not own the restaurant', async () => {
     const error = AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
-    listMenus.mock.mockImplementation(async () => {
+    getRestaurantMenus.mock.mockImplementation(async () => {
       throw error;
     });
 
-    const sut = restaurantController.listMenus;
+    const sut = restaurantController.getRestaurantMenus;
 
     await assert.rejects(
       () => invokeHandler(sut, { userId: 99, validated: { params: { restaurantId: 7 } } }),
@@ -710,6 +713,68 @@ describe('RestaurantController getMenuCategories', () => {
         invokeHandler(sut, {
           userId: 99,
           validated: { params: { restaurantId: 7, menuId: 4 } },
+        }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController updateMenuCategory', () => {
+  beforeEach(() => {
+    updateMenuCategory.mock.resetCalls();
+  });
+
+  it('returns 200 with the updated category', async () => {
+    updateMenuCategory.mock.mockImplementation(async () => ({
+      categoryId: 1,
+      menuId: 4,
+      title: 'Sandwiches',
+      isActive: false,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+    }));
+
+    const sut = restaurantController.updateMenuCategory;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: {
+        params: { restaurantId: 7, menuId: 4, categoryId: 1 },
+        body: { title: 'Sandwiches', isActive: false },
+      },
+    });
+
+    assert.deepEqual(updateMenuCategory.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      categoryId: 1,
+      userId: 42,
+      title: 'Sandwiches',
+      isActive: false,
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Category updated');
+    assert.equal(response.body.data.title, 'Sandwiches');
+    assert.equal(response.body.data.isActive, false);
+  });
+
+  it('forwards not found when the category is not on the menu', async () => {
+    const error = AppError.notFound(RESTAURANT_ERRORS.CATEGORY_NOT_FOUND);
+    updateMenuCategory.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.updateMenuCategory;
+
+    await assert.rejects(
+      () =>
+        invokeHandler(sut, {
+          userId: 42,
+          validated: {
+            params: { restaurantId: 7, menuId: 4, categoryId: 9 },
+            body: { title: 'Sandwiches' },
+          },
         }),
       (caught: unknown) => {
         assert.equal(caught, error);

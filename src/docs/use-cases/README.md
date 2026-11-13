@@ -2055,6 +2055,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [View menu](#view-menu) | `GET /restaurants/:restaurantId/menus/:menuId` | [flowchart](./restaurant/view-menu/view-menu-flowchart.md) | [sequence](./restaurant/view-menu/view-menu-sequence-diagram.md) |
 | [Create category](#create-category) | `POST /restaurants/:restaurantId/menus/:menuId/categories` | [flowchart](./restaurant/create-category/create-category-flowchart.md) | [sequence](./restaurant/create-category/create-category-sequence-diagram.md) |
 | [List categories](#list-categories) | `GET /restaurants/:restaurantId/menus/:menuId/categories` | [flowchart](./restaurant/list-categories/list-categories-flowchart.md) | [sequence](./restaurant/list-categories/list-categories-sequence-diagram.md) |
+| [Update category](#update-category) | `PATCH /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` | [flowchart](./restaurant/update-category/update-category-flowchart.md) | [sequence](./restaurant/update-category/update-category-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2526,6 +2527,76 @@ sequenceDiagram
             Store-->>Categories: categories, including inactive
             Categories-->>API: categories
             API-->>Client: 200 OK { categories }
+        end
+    end
+```
+
+---
+
+### Update category
+
+`PATCH /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` — change the title or active flag of a category on a menu owned by the authenticated admin. At least one field is required. A blank title or an empty body is **400**. A title another category on that menu already has is **409**. Keeping this category’s own title is allowed. A missing or non-admin token is **401**. An invalid id is **400**. A missing restaurant, a menu on another restaurant, a caller who does not own the restaurant, or a category that is not on this menu is **404**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["PATCH /restaurants/:restaurantId/menus/:menuId/categories/:categoryId"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid ids and at least one field?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Owned{Menu belongs to a restaurant this caller owns?}
+    Owned -- No --> Res404[Return 404 Menu not found]
+    Owned -- Yes --> OnMenu{Category is on this menu?}
+    OnMenu -- No --> Res404b[Return 404 Category not found]
+    OnMenu -- Yes --> Taken{Title already used by another category?}
+    Taken -- Yes --> Res409[Return 409 Conflict]
+    Taken -- No --> Save[(Update the sent fields)]
+    Save --> Res200([Return 200 OK + Category])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant RestaurantStore as Restaurant Repository
+    participant Categories as Category Service
+    participant Store as Category Repository
+
+    Client->>API: PATCH /restaurants/:restaurantId/menus/:menuId/categories/:categoryId<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else an id is invalid, the title is blank, or the body is empty
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: updateMenuCategory(restaurantId, menuId, categoryId, userId, changes)
+        Restaurants->>RestaurantStore: getRestaurantMenu(restaurantId, menuId, userId)
+
+        alt menu is missing, or the caller does not own its restaurant
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else category is not on this menu
+            Restaurants->>Categories: updateCategory(menuId, categoryId, changes)
+            Categories->>Store: find the category on this menu
+            Categories-->>API: 404 Category not found
+            API-->>Client: 404 Category not found
+        else title is already used by another category
+            Categories->>Store: find the title on this menu
+            Categories-->>API: 409 Category title taken
+            API-->>Client: 409 Conflict
+        else changes are allowed
+            Categories->>Store: save the sent fields
+            Store-->>Categories: category
+            Categories-->>API: category
+            API-->>Client: 200 OK { category }
         end
     end
 ```

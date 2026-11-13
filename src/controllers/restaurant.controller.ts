@@ -106,9 +106,9 @@ export class RestaurantController {
     res.status(HttpStatus.CREATED).json(ok(toMenuResponse(menu), 'Menu created'));
   });
 
-  public listMenus: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+  public getRestaurantMenus: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params } = req.validated!;
-    const menus = await restaurantService.listMenus(params.restaurantId, req.userId!);
+    const menus = await restaurantService.getRestaurantMenus(params.restaurantId, req.userId!);
 
     res.status(HttpStatus.OK).json(ok(menus.map(toMenuResponse)));
   });
@@ -133,6 +133,20 @@ export class RestaurantController {
     );
 
     res.status(HttpStatus.OK).json(ok(categories.map(toCategoryResponse)));
+  });
+
+  public updateMenuCategory: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+    const category = await restaurantService.updateMenuCategory({
+      restaurantId: params.restaurantId,
+      menuId: params.menuId,
+      categoryId: params.categoryId,
+      userId: req.userId!,
+      title: body.title,
+      isActive: body.isActive,
+    });
+
+    res.status(HttpStatus.OK).json(ok(toCategoryResponse(category), 'Category updated'));
   });
 
   public createMenuCategory: RequestHandler = asyncHandler(async (req: Request, res: Response) => {

@@ -2,7 +2,7 @@ import { RestaurantStatus } from '../enums';
 import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Category, Menu, Restaurant } from '../models';
 import { restaurantRepository } from '../repositories/restaurant.repository';
-import { CreateMenuCategoryInput } from '../types/category';
+import { CreateMenuCategoryInput, UpdateMenuCategoryInput } from '../types/category';
 import { CreateMenuInput, CreateMenuResult } from '../types/menu';
 import {
   RegisterRestaurantInput,
@@ -50,7 +50,7 @@ export class RestaurantService {
     return menuService.createMenu(input.restaurantId);
   }
 
-  async listMenus(restaurantId: number, userId: number): Promise<Menu[]> {
+  async getRestaurantMenus(restaurantId: number, userId: number): Promise<Menu[]> {
     await this.checkRestaurantIsOwnedByUser(restaurantId, userId);
 
     return menuService.listMenus(restaurantId);
@@ -72,6 +72,17 @@ export class RestaurantService {
     await this.getRestaurantMenu(restaurantId, menuId, userId);
 
     return categoryService.getMenuCategories(menuId);
+  }
+
+  async updateMenuCategory(input: UpdateMenuCategoryInput): Promise<Category> {
+    await this.getRestaurantMenu(input.restaurantId, input.menuId, input.userId);
+
+    return categoryService.updateCategory({
+      menuId: input.menuId,
+      categoryId: input.categoryId,
+      title: input.title,
+      isActive: input.isActive,
+    });
   }
 
   async createMenuCategory(input: CreateMenuCategoryInput): Promise<Category> {
