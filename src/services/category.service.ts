@@ -4,6 +4,10 @@ import { categoryRepository } from '../repositories/category.repository';
 import { CreateCategoryInput } from '../types/category';
 
 export class CategoryService {
+  async getMenuCategories(menuId: number): Promise<Category[]> {
+    return categoryRepository.getCategoriesByMenuId(menuId);
+  }
+
   async createCategory(input: CreateCategoryInput): Promise<Category> {
     await this.checkCategoryTitleIsUnique(input.menuId, input.title);
 

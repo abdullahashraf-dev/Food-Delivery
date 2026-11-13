@@ -3,6 +3,7 @@ import { restaurantAuthController, restaurantController } from '../controllers';
 import { PUBLIC_ROUTE_SECURITY, RESTAURANT_BEARER_SECURITY, registry } from '../docs/registry';
 import {
   CancelOrderDto,
+  CategoryListResponseDto,
   CategoryResponseDto,
   CreateCategoryDto,
   CreateMenuDto,
@@ -399,6 +400,35 @@ registry.registerPath({
     409: { description: 'Category title already exists on this menu', content: errorContent },
   },
 });
+
+registry.registerPath({
+  method: 'get',
+  path: '/restaurants/{restaurantId}/menus/{menuId}/categories',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'List menu categories',
+  description:
+    'Returns every category on a menu owned by the authenticated restaurant admin, including inactive categories, oldest first. An empty list returns 200. A missing restaurant, a menu on another restaurant, or a caller who does not own the restaurant returns 404.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: MenuParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Categories for this menu',
+      content: { 'application/json': { schema: successResponse(CategoryListResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant id or menu id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    404: { description: 'Menu not found for this restaurant and caller', content: errorContent },
+  },
+});
+
+restaurantRoutes.get(
+  '/:restaurantId/menus/:menuId/categories',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: MenuParamsDto }),
+  restaurantController.getMenuCategories,
+);
 
 restaurantRoutes.post(
   '/:restaurantId/menus/:menuId/categories',

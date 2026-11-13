@@ -4,12 +4,14 @@ import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
 import type { CategoryService } from '../../src/services/category.service';
 import { mockFn } from '../helpers/mock-fn';
 
+const getCategoriesByMenuId = mockFn();
 const findCategoryByTitle = mockFn();
 const insertCategory = mockFn();
 
 mock.module('../../src/repositories/category.repository.ts', {
   namedExports: {
     categoryRepository: {
+      getCategoriesByMenuId,
       findCategoryByTitle,
       insertCategory,
     },
@@ -23,8 +25,34 @@ before(async () => {
 });
 
 beforeEach(() => {
+  getCategoriesByMenuId.mock.resetCalls();
   findCategoryByTitle.mock.resetCalls();
   insertCategory.mock.resetCalls();
+});
+
+describe('CategoryService listCategories', () => {
+  it('returns every category on the menu, including inactive ones', async () => {
+    const categories = [
+      { categoryId: 1, menuId: 4, title: 'Sandwiches', isActive: true },
+      { categoryId: 2, menuId: 4, title: 'Drinks', isActive: false },
+    ];
+    getCategoriesByMenuId.mock.mockImplementation(async () => categories);
+    const sut = service;
+
+    const result = await sut.getMenuCategories(4);
+
+    assert.equal(getCategoriesByMenuId.mock.calls[0].arguments[0], 4);
+    assert.equal(result, categories);
+  });
+
+  it('returns an empty list when the menu has no categories', async () => {
+    getCategoriesByMenuId.mock.mockImplementation(async () => []);
+    const sut = service;
+
+    const result = await sut.getMenuCategories(4);
+
+    assert.deepEqual(result, []);
+  });
 });
 
 describe('CategoryService createCategory', () => {
