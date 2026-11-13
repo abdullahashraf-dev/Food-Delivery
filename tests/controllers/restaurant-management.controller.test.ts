@@ -20,6 +20,7 @@ const getMenuCategories = mockFn();
 const updateMenuCategory = mockFn();
 const deleteMenuCategory = mockFn();
 const createMenuCategory = mockFn();
+const addMenuItem = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -38,6 +39,7 @@ mock.module('../../src/services/index.ts', {
       updateMenuCategory,
       deleteMenuCategory,
       createMenuCategory,
+      addMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -62,6 +64,7 @@ let restaurantController: {
   updateMenuCategory: RequestHandler;
   deleteMenuCategory: RequestHandler;
   createMenuCategory: RequestHandler;
+  addMenuItem: RequestHandler;
 };
 
 const registerBody = {
@@ -831,6 +834,80 @@ describe('RestaurantController deleteMenuCategory', () => {
         invokeHandler(sut, {
           userId: 42,
           validated: { params: { restaurantId: 7, menuId: 4, categoryId: 1 } },
+        }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController addMenuItem', () => {
+  beforeEach(() => {
+    addMenuItem.mock.resetCalls();
+  });
+
+  it('returns 201 with the added item', async () => {
+    addMenuItem.mock.mockImplementation(async () => ({
+      itemId: 10,
+      restaurantId: 7,
+      name: 'Falafel',
+      description: null,
+      price: '12.50',
+      imagePath: 'https://cdn.example.com/falafel.png',
+      notes: null,
+      isAvailable: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+      categories: [{ categoryId: 1, title: 'Sandwiches', isActive: true }],
+    }));
+
+    const sut = restaurantController.addMenuItem;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: {
+        params: { restaurantId: 7, menuId: 4 },
+        body: {
+          name: 'Falafel',
+          price: '12.50',
+          imagePath: 'https://cdn.example.com/falafel.png',
+          description: null,
+          notes: null,
+          categoryIds: [1],
+        },
+      },
+    });
+
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.body.message, 'Item added');
+    assert.equal(response.body.data.isAvailable, true);
+    assert.equal(response.body.data.categories[0].categoryId, 1);
+    assert.deepEqual(addMenuItem.mock.calls[0].arguments[0].categoryIds, [1]);
+  });
+
+  it('forwards not found when a category is not on the menu', async () => {
+    const error = AppError.notFound(RESTAURANT_ERRORS.CATEGORY_NOT_FOUND);
+    addMenuItem.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.addMenuItem;
+
+    await assert.rejects(
+      () =>
+        invokeHandler(sut, {
+          userId: 42,
+          validated: {
+            params: { restaurantId: 7, menuId: 4 },
+            body: {
+              name: 'Falafel',
+              price: '12.50',
+              imagePath: 'https://cdn.example.com/falafel.png',
+              description: null,
+              notes: null,
+              categoryIds: [9],
+            },
+          },
         }),
       (caught: unknown) => {
         assert.equal(caught, error);

@@ -1,5 +1,6 @@
 import {
   CategoryResponseDto,
+  CreatedMenuItemResponseDto,
   MenuCategoryResponseDto,
   MenuDetailResponseDto,
   MenuItemResponseDto,
@@ -35,6 +36,23 @@ export const toCategoryResponse = (category: Category): CategoryResponseDto => (
   title: category.title,
   isActive: category.isActive,
   createdAt: category.createdAt.toISOString(),
+});
+
+export const toCreatedMenuItemResponse = (item: Item): CreatedMenuItemResponseDto => ({
+  itemId: item.itemId,
+  restaurantId: item.restaurantId,
+  name: item.name,
+  description: item.description,
+  price: item.price,
+  imagePath: item.imagePath,
+  notes: item.notes,
+  isAvailable: item.isAvailable,
+  createdAt: item.createdAt.toISOString(),
+  categories: (item.categories ?? []).map((category) => ({
+    categoryId: category.categoryId,
+    title: category.title,
+    isActive: category.isActive,
+  })),
 });
 
 export const toMenuResponse = (menu: CreateMenuResult): MenuResponseDto => ({

@@ -23,6 +23,7 @@ const getMenuCategories = mockFn();
 const updateMenuCategory = mockFn();
 const deleteMenuCategory = mockFn();
 const createMenuCategory = mockFn();
+const addMenuItem = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -52,6 +53,7 @@ mock.module('../../src/services/index.ts', {
       updateMenuCategory,
       deleteMenuCategory,
       createMenuCategory,
+      addMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -181,6 +183,7 @@ const resetAllMocks = () => {
     updateMenuCategory,
     deleteMenuCategory,
     createMenuCategory,
+    addMenuItem,
     login,
     refresh,
     logout,
@@ -845,6 +848,58 @@ describe('DELETE /restaurants/:restaurantId/menus/:menuId/categories/:categoryId
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_CATEGORY_ID);
     assert.equal(deleteMenuCategory.mock.calls.length, 0);
+  });
+});
+
+describe('POST /restaurants/:restaurantId/menus/:menuId/items (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  const itemBody = {
+    name: 'Falafel',
+    price: '12.50',
+    imagePath: 'https://cdn.example.com/falafel.png',
+    categoryIds: [1],
+  };
+
+  it('adds an available item for the owning admin', async () => {
+    addMenuItem.mock.mockImplementation(async () => ({
+      itemId: 10,
+      restaurantId: 7,
+      name: 'Falafel',
+      description: null,
+      price: '12.50',
+      imagePath: 'https://cdn.example.com/falafel.png',
+      notes: null,
+      isAvailable: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+      categories: [{ categoryId: 1, title: 'Sandwiches', isActive: true }],
+    }));
+
+    const response = await post('/restaurants/7/menus/4/items', itemBody, ownerToken());
+
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.body.message, 'Item added');
+    assert.equal(response.body.data.isAvailable, true);
+    assert.deepEqual(addMenuItem.mock.calls[0].arguments[0].categoryIds, [1]);
+  });
+
+  it('returns 400 when no category is sent', async () => {
+    const response = await post(
+      '/restaurants/7/menus/4/items',
+      { ...itemBody, categoryIds: [] },
+      ownerToken(),
+    );
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.EMPTY_ITEM_CATEGORIES);
+    assert.equal(addMenuItem.mock.calls.length, 0);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await post('/restaurants/7/menus/4/items', itemBody);
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(addMenuItem.mock.calls.length, 0);
   });
 });
 

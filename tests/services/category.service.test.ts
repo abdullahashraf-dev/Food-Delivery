@@ -5,6 +5,7 @@ import type { CategoryService } from '../../src/services/category.service';
 import { mockFn } from '../helpers/mock-fn';
 
 const getCategoriesByMenuId = mockFn();
+const getCategoriesByIds = mockFn();
 const getCategoryByMenuId = mockFn();
 const findCategoryByTitle = mockFn();
 const updateCategory = mockFn();
@@ -16,6 +17,7 @@ mock.module('../../src/repositories/category.repository.ts', {
   namedExports: {
     categoryRepository: {
       getCategoriesByMenuId,
+      getCategoriesByIds,
       getCategoryByMenuId,
       findCategoryByTitle,
       updateCategory,
@@ -34,6 +36,7 @@ before(async () => {
 
 beforeEach(() => {
   getCategoriesByMenuId.mock.resetCalls();
+  getCategoriesByIds.mock.resetCalls();
   getCategoryByMenuId.mock.resetCalls();
   findCategoryByTitle.mock.resetCalls();
   updateCategory.mock.resetCalls();
@@ -254,5 +257,35 @@ describe('CategoryService deleteCategory', () => {
 
     assert.equal(checkCategoryHasItems.mock.calls.length, 0);
     assert.equal(deleteCategoryIfEmpty.mock.calls.length, 0);
+  });
+});
+
+describe('CategoryService getCategoriesOnMenu', () => {
+  const sandwiches = { categoryId: 1, menuId: 4, title: 'Sandwiches', isActive: true };
+  const drinks = { categoryId: 2, menuId: 4, title: 'Drinks', isActive: false };
+
+  it('returns the categories on the menu and asks for each id once', async () => {
+    getCategoriesByIds.mock.mockImplementation(async () => [sandwiches, drinks]);
+    const sut = service;
+
+    const result = await sut.getCategoriesOnMenu(4, [2, 1, 2]);
+
+    assert.deepEqual(getCategoriesByIds.mock.calls[0].arguments, [4, [2, 1]]);
+    assert.deepEqual(result, [sandwiches, drinks]);
+  });
+
+  it('returns not found when a category is not on the menu', async () => {
+    getCategoriesByIds.mock.mockImplementation(async () => [sandwiches]);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getCategoriesOnMenu(4, [1, 9]),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.CATEGORY_NOT_FOUND);
+        return true;
+      },
+    );
   });
 });

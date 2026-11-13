@@ -24,6 +24,7 @@ const getMenuCategories = mockFn();
 const updateCategory = mockFn();
 const deleteCategory = mockFn();
 const createCategory = mockFn();
+const addMenuItemToMenu = mockFn();
 
 mock.module('../../src/repositories/restaurant.repository.ts', {
   namedExports: {
@@ -67,6 +68,14 @@ mock.module('../../src/services/category.service.ts', {
       updateCategory,
       deleteCategory,
       createCategory,
+    },
+  },
+});
+
+mock.module('../../src/services/menu-item.service.ts', {
+  namedExports: {
+    menuItemService: {
+      addMenuItem: addMenuItemToMenu,
     },
   },
 });
@@ -132,6 +141,7 @@ beforeEach(() => {
   updateCategory.mock.resetCalls();
   deleteCategory.mock.resetCalls();
   createCategory.mock.resetCalls();
+  addMenuItemToMenu.mock.resetCalls();
 });
 
 describe('RestaurantService registerRestaurant', () => {
@@ -542,6 +552,59 @@ describe('RestaurantService deleteMenuCategory', () => {
     );
 
     assert.equal(deleteCategory.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantService addMenuItem', () => {
+  const input = {
+    restaurantId: 7,
+    menuId: 4,
+    userId: 42,
+    name: 'Falafel',
+    price: '12.50',
+    imagePath: 'https://cdn.example.com/falafel.png',
+    description: null,
+    notes: null,
+    categoryIds: [1],
+  };
+
+  it('adds the item after confirming the caller owns the menu', async () => {
+    const item = { itemId: 10, restaurantId: 7, name: 'Falafel', isAvailable: true };
+    getRestaurantMenu.mock.mockImplementation(async () => ({ menuId: 4, restaurantId: 7 }));
+    addMenuItemToMenu.mock.mockImplementation(async () => item);
+    const sut = service;
+
+    const result = await sut.addMenuItem(input);
+
+    assert.deepEqual(getRestaurantMenu.mock.calls[0].arguments, [7, 4, 42]);
+    assert.deepEqual(addMenuItemToMenu.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      name: 'Falafel',
+      price: '12.50',
+      imagePath: 'https://cdn.example.com/falafel.png',
+      description: null,
+      notes: null,
+      categoryIds: [1],
+    });
+    assert.equal(result, item);
+  });
+
+  it('returns not found when the caller does not own that menu', async () => {
+    getRestaurantMenu.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.addMenuItem(input),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.MENU_NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(addMenuItemToMenu.mock.calls.length, 0);
   });
 });
 

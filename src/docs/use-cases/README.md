@@ -2057,6 +2057,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [List categories](#list-categories) | `GET /restaurants/:restaurantId/menus/:menuId/categories` | [flowchart](./restaurant/list-categories/list-categories-flowchart.md) | [sequence](./restaurant/list-categories/list-categories-sequence-diagram.md) |
 | [Update category](#update-category) | `PATCH /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` | [flowchart](./restaurant/update-category/update-category-flowchart.md) | [sequence](./restaurant/update-category/update-category-sequence-diagram.md) |
 | [Delete category](#delete-category) | `DELETE /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` | [flowchart](./restaurant/delete-category/delete-category-flowchart.md) | [sequence](./restaurant/delete-category/delete-category-sequence-diagram.md) |
+| [Add item](#add-item) | `POST /restaurants/:restaurantId/menus/:menuId/items` | [flowchart](./restaurant/add-item/add-item-flowchart.md) | [sequence](./restaurant/add-item/add-item-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2668,6 +2669,71 @@ sequenceDiagram
             Store-->>Categories: category
             Categories-->>API: category
             API-->>Client: 200 OK { category }
+        end
+    end
+```
+
+---
+
+### Add item
+
+`POST /restaurants/:restaurantId/menus/:menuId/items` — add an available item to a menu owned by the authenticated admin and link it to existing categories on that menu. The body requires `name`, `price` (a decimal string with up to 2 decimal places), `imagePath` (a URL), and at least one `categoryIds` number. `description` and `notes` are optional. An `isAvailable` field is ignored, and the item is always created available. A missing or non-admin token is **401**. An invalid item or an empty category list is **400**. A missing restaurant, a menu on another restaurant, a caller who does not own the restaurant, or a category that is not on this menu is **404**. The item is not created when a category is missing.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["POST /restaurants/:restaurantId/menus/:menuId/items"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid item and at least one category id?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Owned{Menu belongs to a restaurant this caller owns?}
+    Owned -- No --> Res404[Return 404 Menu not found]
+    Owned -- Yes --> Categories{Every category id is on this menu?}
+    Categories -- No --> Res404b[Return 404 Category not found]
+    Categories -- Yes --> Save[(Create an available item and link the categories)]
+    Save --> Res201([Return 201 Created + Item])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant RestaurantStore as Restaurant Repository
+    participant MenuItems as Menu Item Service
+    participant Categories as Category Service
+    participant Store as Menu Item Repository
+
+    Client->>API: POST /restaurants/:restaurantId/menus/:menuId/items<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else the item or a category id is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: addMenuItem(restaurantId, menuId, userId, item)
+        Restaurants->>RestaurantStore: getRestaurantMenu(restaurantId, menuId, userId)
+
+        alt menu is missing, or the caller does not own its restaurant
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else a category is not on this menu
+            Restaurants->>MenuItems: addMenuItem(restaurantId, menuId, item)
+            MenuItems->>Categories: getCategoriesOnMenu(menuId, categoryIds)
+            Categories-->>API: 404 Category not found
+            API-->>Client: 404 Category not found
+        else every category is on this menu
+            MenuItems->>Store: insert the available menu item and link the categories
+            Store-->>MenuItems: menu item
+            MenuItems-->>API: menu item
+            API-->>Client: 201 Created { item }
         end
     end
 ```
