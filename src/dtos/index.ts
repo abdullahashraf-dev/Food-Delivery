@@ -19,6 +19,8 @@ export {
 } from './order/restaurant-order-history.response.dto';
 export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
 export { CreateMenuDto } from './restaurant/create-menu.dto';
+export { CreateCategoryDto } from './restaurant/create-category.dto';
+export { CategoryResponseDto } from './restaurant/category.response.dto';
 export { MenuListResponseDto, MenuResponseDto } from './restaurant/menu.response.dto';
 export {
   MenuCategoryResponseDto,

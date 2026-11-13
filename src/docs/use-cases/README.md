@@ -2053,6 +2053,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [Enable menu](#enable-menu) | `POST /restaurants/:restaurantId/menus/:menuId/enable` | [flowchart](./restaurant/enable-menu/enable-menu-flowchart.md) | [sequence](./restaurant/enable-menu/enable-menu-sequence-diagram.md) |
 | [Disable menu](#disable-menu) | `POST /restaurants/:restaurantId/menus/:menuId/disable` | [flowchart](./restaurant/disable-menu/disable-menu-flowchart.md) | [sequence](./restaurant/disable-menu/disable-menu-sequence-diagram.md) |
 | [View menu](#view-menu) | `GET /restaurants/:restaurantId/menus/:menuId` | [flowchart](./restaurant/view-menu/view-menu-flowchart.md) | [sequence](./restaurant/view-menu/view-menu-sequence-diagram.md) |
+| [Create category](#create-category) | `POST /restaurants/:restaurantId/menus/:menuId/categories` | [flowchart](./restaurant/create-category/create-category-flowchart.md) | [sequence](./restaurant/create-category/create-category-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2401,6 +2402,71 @@ sequenceDiagram
             Store-->>Menus: menu
             Menus-->>API: menu
             API-->>Client: 200 OK { menu grouped by category }
+        end
+    end
+```
+
+---
+
+### Create category
+
+`POST /restaurants/:restaurantId/menus/:menuId/categories` — add an active category to a menu owned by the authenticated admin. The body is a title. The title is trimmed and unique on that menu. A title that already exists on that menu is **409**. A missing or non-admin token is **401**. An invalid id or a blank title is **400**. A missing restaurant, a menu on another restaurant, or a caller who does not own the restaurant is **404**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["POST /restaurants/:restaurantId/menus/:menuId/categories"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid ids and title?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Owned{Menu belongs to a restaurant this caller owns?}
+    Owned -- No --> Res404[Return 404 Menu not found]
+    Owned -- Yes --> Taken{Title already on this menu?}
+    Taken -- Yes --> Res409[Return 409 Conflict]
+    Taken -- No --> Save[(Create an active category)]
+    Save --> Res201([Return 201 Created + Category])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant RestaurantStore as Restaurant Repository
+    participant Categories as Category Service
+    participant Store as Category Repository
+
+    Client->>API: POST /restaurants/:restaurantId/menus/:menuId/categories<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId, menuId, or title is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: createMenuCategory(restaurantId, menuId, userId, title)
+        Restaurants->>RestaurantStore: getRestaurantMenu(restaurantId, menuId, userId)
+
+        alt menu is missing, or the caller does not own its restaurant
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else title already exists on this menu
+            Restaurants->>Categories: createCategory(menuId, title)
+            Categories->>Store: find the title on this menu
+            Store-->>Categories: existing category
+            Categories-->>API: 409 Category title taken
+            API-->>Client: 409 Conflict
+        else title is new
+            Categories->>Store: insert an active category
+            Store-->>Categories: category
+            Categories-->>API: category
+            API-->>Client: 201 Created { category, isActive true }
         end
     end
 ```

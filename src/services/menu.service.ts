@@ -55,7 +55,7 @@ export class MenuService {
   }
 
   private async getRestaurantMenu(restaurantId: number, menuId: number): Promise<Menu> {
-    const menu = await menuRepository.findById(menuId);
+    const menu = await menuRepository.findMenuById(menuId);
 
     return this.checkMenuBelongsToRestaurant(menu, restaurantId);
   }

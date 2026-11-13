@@ -4,7 +4,7 @@ import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
 import type { MenuService } from '../../src/services/menu.service';
 import { mockFn } from '../helpers/mock-fn';
 
-const findById = mockFn();
+const findMenuById = mockFn();
 const getMenuWithCategoriesById = mockFn();
 const findByRestaurantId = mockFn();
 const enableRestaurantMenu = mockFn();
@@ -14,7 +14,7 @@ const insertMenu = mockFn();
 mock.module('../../src/repositories/menu.repository.ts', {
   namedExports: {
     menuRepository: {
-      findById,
+      findMenuById,
       getMenuWithCategoriesById,
       findByRestaurantId,
       enableRestaurantMenu,
@@ -31,7 +31,7 @@ before(async () => {
 });
 
 beforeEach(() => {
-  findById.mock.resetCalls();
+  findMenuById.mock.resetCalls();
   getMenuWithCategoriesById.mock.resetCalls();
   findByRestaurantId.mock.resetCalls();
   enableRestaurantMenu.mock.resetCalls();
@@ -67,7 +67,7 @@ describe('MenuService listMenus', () => {
 describe('MenuService enableRestaurantMenu', () => {
   it('makes an inactive menu the only active one', async () => {
     const menu = { menuId: 4, restaurantId: 7, isActive: false };
-    findById.mock.mockImplementation(async () => menu);
+    findMenuById.mock.mockImplementation(async () => menu);
     enableRestaurantMenu.mock.mockImplementation(async () => undefined);
     const sut = service;
 
@@ -79,7 +79,7 @@ describe('MenuService enableRestaurantMenu', () => {
 
   it('leaves an already active menu unchanged', async () => {
     const menu = { menuId: 4, restaurantId: 7, isActive: true };
-    findById.mock.mockImplementation(async () => menu);
+    findMenuById.mock.mockImplementation(async () => menu);
     const sut = service;
 
     const result = await sut.enableRestaurantMenu(7, 4);
@@ -89,7 +89,7 @@ describe('MenuService enableRestaurantMenu', () => {
   });
 
   it('returns not found when the menu belongs to another restaurant', async () => {
-    findById.mock.mockImplementation(async () => ({ menuId: 4, restaurantId: 8, isActive: false }));
+    findMenuById.mock.mockImplementation(async () => ({ menuId: 4, restaurantId: 8, isActive: false }));
     const sut = service;
 
     await assert.rejects(
@@ -106,7 +106,7 @@ describe('MenuService enableRestaurantMenu', () => {
   });
 
   it('returns not found when the menu does not exist', async () => {
-    findById.mock.mockImplementation(async () => null);
+    findMenuById.mock.mockImplementation(async () => null);
     const sut = service;
 
     await assert.rejects(
@@ -126,7 +126,7 @@ describe('MenuService enableRestaurantMenu', () => {
 describe('MenuService disableRestaurantMenu', () => {
   it('turns an active menu off and leaves the others unchanged', async () => {
     const menu = { menuId: 4, restaurantId: 7, isActive: true };
-    findById.mock.mockImplementation(async () => menu);
+    findMenuById.mock.mockImplementation(async () => menu);
     disableRestaurantMenu.mock.mockImplementation(async () => undefined);
     const sut = service;
 
@@ -138,7 +138,7 @@ describe('MenuService disableRestaurantMenu', () => {
 
   it('leaves an already inactive menu unchanged', async () => {
     const menu = { menuId: 4, restaurantId: 7, isActive: false };
-    findById.mock.mockImplementation(async () => menu);
+    findMenuById.mock.mockImplementation(async () => menu);
     const sut = service;
 
     const result = await sut.disableRestaurantMenu(7, 4);
@@ -148,7 +148,7 @@ describe('MenuService disableRestaurantMenu', () => {
   });
 
   it('returns not found when the menu belongs to another restaurant', async () => {
-    findById.mock.mockImplementation(async () => ({ menuId: 4, restaurantId: 8, isActive: true }));
+    findMenuById.mock.mockImplementation(async () => ({ menuId: 4, restaurantId: 8, isActive: true }));
     const sut = service;
 
     await assert.rejects(
@@ -165,7 +165,7 @@ describe('MenuService disableRestaurantMenu', () => {
   });
 
   it('returns not found when the menu does not exist', async () => {
-    findById.mock.mockImplementation(async () => null);
+    findMenuById.mock.mockImplementation(async () => null);
     const sut = service;
 
     await assert.rejects(

@@ -3,6 +3,8 @@ import { restaurantAuthController, restaurantController } from '../controllers';
 import { PUBLIC_ROUTE_SECURITY, RESTAURANT_BEARER_SECURITY, registry } from '../docs/registry';
 import {
   CancelOrderDto,
+  CategoryResponseDto,
+  CreateCategoryDto,
   CreateMenuDto,
   ErrorResponseDto,
   MenuDetailResponseDto,
@@ -369,6 +371,40 @@ restaurantRoutes.get(
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuParamsDto }),
   restaurantController.viewRestaurantMenu,
+);
+
+registry.registerPath({
+  method: 'post',
+  path: '/restaurants/{restaurantId}/menus/{menuId}/categories',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Create a menu category',
+  description:
+    'Adds an active category to a menu owned by the authenticated restaurant admin. The title is trimmed and unique on that menu. A duplicate title returns 409. A missing restaurant, a menu on another restaurant, or a caller who does not own the restaurant returns 404.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: MenuParamsDto,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: CreateCategoryDto } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Category created',
+      content: { 'application/json': { schema: successResponse(CategoryResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant id, menu id, or title', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    404: { description: 'Menu not found for this restaurant and caller', content: errorContent },
+    409: { description: 'Category title already exists on this menu', content: errorContent },
+  },
+});
+
+restaurantRoutes.post(
+  '/:restaurantId/menus/:menuId/categories',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: MenuParamsDto, body: CreateCategoryDto }),
+  restaurantController.createMenuCategory,
 );
 
 registry.registerPath({

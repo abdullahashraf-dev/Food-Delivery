@@ -19,6 +19,7 @@ const listMenus = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
 const getOwnedRestaurantMenu = mockFn();
+const createMenuCategory = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -44,6 +45,7 @@ mock.module('../../src/services/index.ts', {
       enableRestaurantMenu,
       disableRestaurantMenu,
       getOwnedRestaurantMenu,
+      createMenuCategory,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -167,6 +169,7 @@ const resetAllMocks = () => {
     enableRestaurantMenu,
     disableRestaurantMenu,
     getOwnedRestaurantMenu,
+    createMenuCategory,
     login,
     refresh,
     logout,
@@ -662,6 +665,70 @@ describe('GET /restaurants/:restaurantId/menus/:menuId (integration)', () => {
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_MENU_ID);
     assert.equal(getOwnedRestaurantMenu.mock.calls.length, 0);
+  });
+});
+
+describe('POST /restaurants/:restaurantId/menus/:menuId/categories (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('creates an active category for the owning admin', async () => {
+    createMenuCategory.mock.mockImplementation(async () => ({
+      categoryId: 1,
+      menuId: 4,
+      title: 'Sandwiches',
+      isActive: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+    }));
+
+    const response = await post(
+      '/restaurants/7/menus/4/categories',
+      { title: '  Sandwiches  ', isActive: false },
+      ownerToken(),
+    );
+
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.body.message, 'Category created');
+    assert.equal(response.body.data.isActive, true);
+    assert.deepEqual(createMenuCategory.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      userId: OWNER_USER_ID,
+      title: 'Sandwiches',
+    });
+  });
+
+  it('returns 409 when the title already exists', async () => {
+    createMenuCategory.mock.mockImplementation(async () => {
+      throw AppError.conflict(RESTAURANT_ERRORS.CATEGORY_TITLE_TAKEN);
+    });
+
+    const response = await post(
+      '/restaurants/7/menus/4/categories',
+      { title: 'Sandwiches' },
+      ownerToken(),
+    );
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.CATEGORY_TITLE_TAKEN);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await post('/restaurants/7/menus/4/categories', { title: 'Sandwiches' });
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(createMenuCategory.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a blank title', async () => {
+    const response = await post(
+      '/restaurants/7/menus/4/categories',
+      { title: '   ' },
+      ownerToken(),
+    );
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_CATEGORY_TITLE);
+    assert.equal(createMenuCategory.mock.calls.length, 0);
   });
 });
 
