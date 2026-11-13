@@ -12,3 +12,5 @@ export const CategoryResponseDto = z
   .openapi('CategoryResponse');
 
 export type CategoryResponseDto = z.infer<typeof CategoryResponseDto>;
+
+export const CategoryListResponseDto = z.array(CategoryResponseDto).openapi('CategoryListResponse');

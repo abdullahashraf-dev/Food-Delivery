@@ -7,6 +7,13 @@ export class CategoryRepository {
     return AppDataSource.getRepository(Category);
   }
 
+  async getCategoriesByMenuId(menuId: number): Promise<Category[]> {
+    return this.categories.find({
+      where: { menuId },
+      order: { createdAt: 'ASC', categoryId: 'ASC' },
+    });
+  }
+
   async findCategoryByTitle(menuId: number, title: string): Promise<Category | null> {
     return this.categories.findOne({ where: { menuId, title } });
   }

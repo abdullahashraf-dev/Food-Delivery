@@ -124,6 +124,17 @@ export class RestaurantController {
     res.status(HttpStatus.OK).json(ok(toMenuDetailResponse(menu)));
   });
 
+  public getMenuCategories: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params } = req.validated!;
+    const categories = await restaurantService.getMenuCategories(
+      params.restaurantId,
+      params.menuId,
+      req.userId!,
+    );
+
+    res.status(HttpStatus.OK).json(ok(categories.map(toCategoryResponse)));
+  });
+
   public createMenuCategory: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, body } = req.validated!;
     const category = await restaurantService.createMenuCategory({

@@ -68,6 +68,12 @@ export class RestaurantService {
     return menuService.disableRestaurantMenu(restaurantId, menuId);
   }
 
+  async getMenuCategories(restaurantId: number, menuId: number, userId: number): Promise<Category[]> {
+    await this.getRestaurantMenu(restaurantId, menuId, userId);
+
+    return categoryService.getMenuCategories(menuId);
+  }
+
   async createMenuCategory(input: CreateMenuCategoryInput): Promise<Category> {
     await this.getRestaurantMenu(input.restaurantId, input.menuId, input.userId);
 

@@ -2054,6 +2054,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [Disable menu](#disable-menu) | `POST /restaurants/:restaurantId/menus/:menuId/disable` | [flowchart](./restaurant/disable-menu/disable-menu-flowchart.md) | [sequence](./restaurant/disable-menu/disable-menu-sequence-diagram.md) |
 | [View menu](#view-menu) | `GET /restaurants/:restaurantId/menus/:menuId` | [flowchart](./restaurant/view-menu/view-menu-flowchart.md) | [sequence](./restaurant/view-menu/view-menu-sequence-diagram.md) |
 | [Create category](#create-category) | `POST /restaurants/:restaurantId/menus/:menuId/categories` | [flowchart](./restaurant/create-category/create-category-flowchart.md) | [sequence](./restaurant/create-category/create-category-sequence-diagram.md) |
+| [List categories](#list-categories) | `GET /restaurants/:restaurantId/menus/:menuId/categories` | [flowchart](./restaurant/list-categories/list-categories-flowchart.md) | [sequence](./restaurant/list-categories/list-categories-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2467,6 +2468,64 @@ sequenceDiagram
             Store-->>Categories: category
             Categories-->>API: category
             API-->>Client: 201 Created { category, isActive true }
+        end
+    end
+```
+
+---
+
+### List categories
+
+`GET /restaurants/:restaurantId/menus/:menuId/categories` — return every category on a menu owned by the authenticated admin, including inactive categories, oldest first. An empty list is **200**. A missing or non-admin token is **401**. An invalid id is **400**. A missing restaurant, a menu on another restaurant, or a caller who does not own the restaurant is **404**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/menus/:menuId/categories"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid restaurant id and menu id?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Owned{Menu belongs to a restaurant this caller owns?}
+    Owned -- No --> Res404[Return 404 Menu not found]
+    Owned -- Yes --> Categories[(Load every category on this menu)]
+    Categories --> Res200([Return 200 OK + Categories])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant RestaurantStore as Restaurant Repository
+    participant Categories as Category Service
+    participant Store as Category Repository
+
+    Client->>API: GET /restaurants/:restaurantId/menus/:menuId/categories<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else restaurantId or menuId is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: getMenuCategories(restaurantId, menuId, userId)
+        Restaurants->>RestaurantStore: getRestaurantMenu(restaurantId, menuId, userId)
+
+        alt menu is missing, or the caller does not own its restaurant
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else menu belongs to this caller
+            Restaurants->>Categories: getMenuCategories(menuId)
+            Categories->>Store: load categories for this menu, oldest first
+            Store-->>Categories: categories, including inactive
+            Categories-->>API: categories
+            API-->>Client: 200 OK { categories }
         end
     end
 ```

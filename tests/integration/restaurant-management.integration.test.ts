@@ -19,6 +19,7 @@ const listMenus = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
 const getOwnedRestaurantMenu = mockFn();
+const getMenuCategories = mockFn();
 const createMenuCategory = mockFn();
 const login = mockFn();
 const refresh = mockFn();
@@ -45,6 +46,7 @@ mock.module('../../src/services/index.ts', {
       enableRestaurantMenu,
       disableRestaurantMenu,
       getOwnedRestaurantMenu,
+      getMenuCategories,
       createMenuCategory,
     },
     restaurantOrderService: {
@@ -169,6 +171,7 @@ const resetAllMocks = () => {
     enableRestaurantMenu,
     disableRestaurantMenu,
     getOwnedRestaurantMenu,
+    getMenuCategories,
     createMenuCategory,
     login,
     refresh,
@@ -665,6 +668,59 @@ describe('GET /restaurants/:restaurantId/menus/:menuId (integration)', () => {
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_MENU_ID);
     assert.equal(getOwnedRestaurantMenu.mock.calls.length, 0);
+  });
+});
+
+describe('GET /restaurants/:restaurantId/menus/:menuId/categories (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('returns every category on the owned menu, including an inactive one', async () => {
+    getMenuCategories.mock.mockImplementation(async () => [
+      {
+        categoryId: 1,
+        menuId: 4,
+        title: 'Sandwiches',
+        isActive: true,
+        createdAt: new Date('2026-10-27T10:00:00.000Z'),
+      },
+      {
+        categoryId: 2,
+        menuId: 4,
+        title: 'Drinks',
+        isActive: false,
+        createdAt: new Date('2026-10-27T11:00:00.000Z'),
+      },
+    ]);
+
+    const response = await get('/restaurants/7/menus/4/categories', ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(getMenuCategories.mock.calls[0].arguments, [7, 4, OWNER_USER_ID]);
+    assert.deepEqual(
+      response.body.data.map((category: { title: string; isActive: boolean }) => ({
+        title: category.title,
+        isActive: category.isActive,
+      })),
+      [
+        { title: 'Sandwiches', isActive: true },
+        { title: 'Drinks', isActive: false },
+      ],
+    );
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await get('/restaurants/7/menus/4/categories');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(getMenuCategories.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric menu id', async () => {
+    const response = await get('/restaurants/7/menus/abc/categories', ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_MENU_ID);
+    assert.equal(getMenuCategories.mock.calls.length, 0);
   });
 });
 
