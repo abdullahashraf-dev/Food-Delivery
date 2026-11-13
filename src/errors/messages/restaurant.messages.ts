@@ -8,6 +8,7 @@ export const RESTAURANT_ERRORS = {
   INVALID_CATEGORY_TITLE: 'Category title is required',
   CATEGORY_NOT_FOUND: 'Category not found',
   CATEGORY_TITLE_TAKEN: 'A category with this title already exists on the menu',
+  CATEGORY_HAS_ITEMS: 'This category still has items',
   EMPTY_CATEGORY_UPDATE: 'At least one category field is required',
   INVALID_NAME: 'Restaurant name is required',
   INVALID_LOGO_URL: 'Logo url is required',

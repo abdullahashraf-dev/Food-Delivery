@@ -8,6 +8,8 @@ const getCategoriesByMenuId = mockFn();
 const getCategoryByMenuId = mockFn();
 const findCategoryByTitle = mockFn();
 const updateCategory = mockFn();
+const checkCategoryHasItems = mockFn();
+const deleteCategoryIfEmpty = mockFn();
 const insertCategory = mockFn();
 
 mock.module('../../src/repositories/category.repository.ts', {
@@ -17,6 +19,8 @@ mock.module('../../src/repositories/category.repository.ts', {
       getCategoryByMenuId,
       findCategoryByTitle,
       updateCategory,
+      checkCategoryHasItems,
+      deleteCategoryIfEmpty,
       insertCategory,
     },
   },
@@ -33,6 +37,8 @@ beforeEach(() => {
   getCategoryByMenuId.mock.resetCalls();
   findCategoryByTitle.mock.resetCalls();
   updateCategory.mock.resetCalls();
+  checkCategoryHasItems.mock.resetCalls();
+  deleteCategoryIfEmpty.mock.resetCalls();
   insertCategory.mock.resetCalls();
 });
 
@@ -189,5 +195,64 @@ describe('CategoryService updateCategory', () => {
 
     assert.equal(findCategoryByTitle.mock.calls.length, 0);
     assert.equal(updateCategory.mock.calls.length, 0);
+  });
+});
+
+describe('CategoryService deleteCategory', () => {
+  const current = {
+    categoryId: 1,
+    menuId: 4,
+    title: 'Drinks',
+    isActive: true,
+    createdAt: new Date('2026-10-27T10:00:00.000Z'),
+  };
+
+  it('deletes a category that has no items', async () => {
+    getCategoryByMenuId.mock.mockImplementation(async () => current);
+    checkCategoryHasItems.mock.mockImplementation(async () => false);
+    deleteCategoryIfEmpty.mock.mockImplementation(async () => true);
+    const sut = service;
+
+    const result = await sut.deleteCategory({ menuId: 4, categoryId: 1 });
+
+    assert.deepEqual(checkCategoryHasItems.mock.calls[0].arguments, [1]);
+    assert.deepEqual(deleteCategoryIfEmpty.mock.calls[0].arguments, [1]);
+    assert.equal(result, current);
+  });
+
+  it('rejects a category that still has items', async () => {
+    getCategoryByMenuId.mock.mockImplementation(async () => current);
+    checkCategoryHasItems.mock.mockImplementation(async () => true);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.deleteCategory({ menuId: 4, categoryId: 1 }),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 409);
+        assert.equal(error.message, RESTAURANT_ERRORS.CATEGORY_HAS_ITEMS);
+        return true;
+      },
+    );
+
+    assert.equal(deleteCategoryIfEmpty.mock.calls.length, 0);
+  });
+
+  it('returns not found when the category is not on the menu', async () => {
+    getCategoryByMenuId.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.deleteCategory({ menuId: 4, categoryId: 9 }),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.CATEGORY_NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(checkCategoryHasItems.mock.calls.length, 0);
+    assert.equal(deleteCategoryIfEmpty.mock.calls.length, 0);
   });
 });

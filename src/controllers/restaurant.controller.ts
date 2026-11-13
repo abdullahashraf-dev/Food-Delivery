@@ -149,6 +149,18 @@ export class RestaurantController {
     res.status(HttpStatus.OK).json(ok(toCategoryResponse(category), 'Category updated'));
   });
 
+  public deleteMenuCategory: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params } = req.validated!;
+    const category = await restaurantService.deleteMenuCategory({
+      restaurantId: params.restaurantId,
+      menuId: params.menuId,
+      categoryId: params.categoryId,
+      userId: req.userId!,
+    });
+
+    res.status(HttpStatus.OK).json(ok(toCategoryResponse(category), 'Category deleted'));
+  });
+
   public createMenuCategory: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, body } = req.validated!;
     const category = await restaurantService.createMenuCategory({

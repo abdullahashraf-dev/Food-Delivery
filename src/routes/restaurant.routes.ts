@@ -474,6 +474,36 @@ restaurantRoutes.patch(
 );
 
 registry.registerPath({
+  method: 'delete',
+  path: '/restaurants/{restaurantId}/menus/{menuId}/categories/{categoryId}',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Delete a menu category',
+  description:
+    'Deletes a category on a menu owned by the authenticated restaurant admin when that category has no items linked to it. A category that still has items returns 409 and is not deleted. A missing restaurant, a menu on another restaurant, a caller who does not own the restaurant, or a category that is not on this menu returns 404.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: CategoryParamsDto,
+  },
+  responses: {
+    200: {
+      description: 'Category deleted',
+      content: { 'application/json': { schema: successResponse(CategoryResponseDto) } },
+    },
+    400: { description: 'Invalid restaurant, menu, or category id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    404: { description: 'Menu or category not found for this caller', content: errorContent },
+    409: { description: 'Category still has items', content: errorContent },
+  },
+});
+
+restaurantRoutes.delete(
+  '/:restaurantId/menus/:menuId/categories/:categoryId',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: CategoryParamsDto }),
+  restaurantController.deleteMenuCategory,
+);
+
+registry.registerPath({
   method: 'post',
   path: '/restaurants/{restaurantId}/menus/{menuId}/enable',
   tags: ['Restaurant & Menu Management'],

@@ -2,7 +2,11 @@ import { RestaurantStatus } from '../enums';
 import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Category, Menu, Restaurant } from '../models';
 import { restaurantRepository } from '../repositories/restaurant.repository';
-import { CreateMenuCategoryInput, UpdateMenuCategoryInput } from '../types/category';
+import {
+  CreateMenuCategoryInput,
+  DeleteMenuCategoryInput,
+  UpdateMenuCategoryInput,
+} from '../types/category';
 import { CreateMenuInput, CreateMenuResult } from '../types/menu';
 import {
   RegisterRestaurantInput,
@@ -82,6 +86,15 @@ export class RestaurantService {
       categoryId: input.categoryId,
       title: input.title,
       isActive: input.isActive,
+    });
+  }
+
+  async deleteMenuCategory(input: DeleteMenuCategoryInput): Promise<Category> {
+    await this.getRestaurantMenu(input.restaurantId, input.menuId, input.userId);
+
+    return categoryService.deleteCategory({
+      menuId: input.menuId,
+      categoryId: input.categoryId,
     });
   }
 

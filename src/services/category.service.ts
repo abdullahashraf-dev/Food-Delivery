@@ -1,7 +1,12 @@
 import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Category } from '../models';
 import { categoryRepository } from '../repositories/category.repository';
-import { CreateCategoryInput, UpdateCategoryChanges, UpdateCategoryInput } from '../types/category';
+import {
+  CreateCategoryInput,
+  DeleteCategoryInput,
+  UpdateCategoryChanges,
+  UpdateCategoryInput,
+} from '../types/category';
 
 export class CategoryService {
   async getMenuCategories(menuId: number): Promise<Category[]> {
@@ -17,6 +22,15 @@ export class CategoryService {
       title: input.title,
       isActive: input.isActive,
     });
+  }
+
+  async deleteCategory(input: DeleteCategoryInput): Promise<Category> {
+    const category = await this.getCategoryOnMenu(input.menuId, input.categoryId);
+
+    await this.checkCategoryHasItems(category.categoryId);
+    await this.removeEmptyCategory(category.categoryId);
+
+    return category;
   }
 
   async createCategory(input: CreateCategoryInput): Promise<Category> {
@@ -36,6 +50,22 @@ export class CategoryService {
     }
 
     return updated;
+  }
+
+  private async checkCategoryHasItems(categoryId: number): Promise<void> {
+    const hasItems = await categoryRepository.checkCategoryHasItems(categoryId);
+
+    if (hasItems) {
+      throw AppError.conflict(RESTAURANT_ERRORS.CATEGORY_HAS_ITEMS);
+    }
+  }
+
+  private async removeEmptyCategory(categoryId: number): Promise<void> {
+    const removed = await categoryRepository.deleteCategoryIfEmpty(categoryId);
+
+    if (!removed) {
+      throw AppError.conflict(RESTAURANT_ERRORS.CATEGORY_HAS_ITEMS);
+    }
   }
 
   private async getCategoryOnMenu(menuId: number, categoryId: number): Promise<Category> {
