@@ -33,14 +33,32 @@ export class MenuItemRepository {
     input: { restaurantId: number; menuId: number; itemId: number },
     manager: EntityManager = AppDataSource.manager,
   ): Promise<MenuItem | null> {
+    return this.getRestaurantMenuItem(input, manager).getOne();
+  }
+
+  async getMenuItemWithCategories(
+    input: { restaurantId: number; menuId: number; itemId: number },
+    manager: EntityManager = AppDataSource.manager,
+  ): Promise<MenuItem | null> {
+    return this.getRestaurantMenuItem(input, manager)
+      .leftJoinAndSelect('menuItem.categories', 'category')
+      .getOne();
+  }
+
+  private getRestaurantMenuItem(
+    input: { restaurantId: number; menuId: number; itemId: number },
+    manager: EntityManager,
+  ) {
     return manager
       .getRepository(MenuItem)
       .createQueryBuilder('menuItem')
-      .leftJoinAndSelect('menuItem.categories', 'category')
       .where('menuItem.itemId = :itemId', { itemId: input.itemId })
       .andWhere('menuItem.menuId = :menuId', { menuId: input.menuId })
-      .andWhere('menuItem.restaurantId = :restaurantId', { restaurantId: input.restaurantId })
-      .getOne();
+      .andWhere('menuItem.restaurantId = :restaurantId', { restaurantId: input.restaurantId });
+  }
+
+  async softDeleteMenuItem(itemId: number): Promise<void> {
+    await AppDataSource.getRepository(MenuItem).softDelete({ itemId });
   }
 
   async updateMenuItem(input: EditMenuItemInput): Promise<MenuItem | null> {
@@ -53,7 +71,7 @@ export class MenuItemRepository {
           categoryIds: input.categoryIds,
         });
       }
-      return this.getMenuItem(input, manager);
+      return this.getMenuItemWithCategories(input, manager);
     });
   }
 

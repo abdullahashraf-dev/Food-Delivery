@@ -9,6 +9,7 @@ const getCategoriesOnMenu = mockFn();
 const insertMenuItem = mockFn();
 const getMenuItem = mockFn();
 const updateMenuItem = mockFn();
+const softDeleteMenuItem = mockFn();
 const getRestaurantMenu = mockFn();
 
 mock.module('../../src/services/restaurant/restaurant.service.ts', {
@@ -33,6 +34,7 @@ mock.module('../../src/repositories/menu-item.repository.ts', {
       insertMenuItem,
       getMenuItem,
       updateMenuItem,
+      softDeleteMenuItem,
     },
   },
 });
@@ -52,6 +54,7 @@ beforeEach(() => {
   insertMenuItem.mock.resetCalls();
   getMenuItem.mock.resetCalls();
   updateMenuItem.mock.resetCalls();
+  softDeleteMenuItem.mock.resetCalls();
   getRestaurantMenu.mock.resetCalls();
 });
 
@@ -196,6 +199,38 @@ describe('MenuItemService editMenuItem', () => {
   });
 });
 
+describe('MenuItemService removeMenuItem', () => {
+  const item = { restaurantId: 7, menuId: 4, itemId: 10 };
+
+  it('soft-deletes the item that is on the menu', async () => {
+    const stored = { itemId: 10, name: 'Falafel', categories: [{ categoryId: 1 }] };
+    getMenuItem.mock.mockImplementation(async () => stored);
+    softDeleteMenuItem.mock.mockImplementation(async () => stored);
+    const sut = service;
+
+    await sut.removeMenuItem(item);
+
+    assert.equal(softDeleteMenuItem.mock.calls[0].arguments[0], 10);
+  });
+
+  it('does not delete an item that is not on the menu', async () => {
+    getMenuItem.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.removeMenuItem(item),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.ITEM_NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(softDeleteMenuItem.mock.calls.length, 0);
+  });
+});
+
 describe('RestaurantMenuItemService addOwnedMenuItem', () => {
   it('adds the item after confirming the caller owns the menu', async () => {
     getRestaurantMenu.mock.mockImplementation(async () => undefined);
@@ -222,5 +257,37 @@ describe('RestaurantMenuItemService addOwnedMenuItem', () => {
     });
 
     assert.equal(insertMenuItem.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantMenuItemService removeOwnedMenuItem', () => {
+  const item = { restaurantId: 7, menuId: 4, itemId: 10, userId: 42 };
+
+  it('removes the item after confirming the caller owns the menu', async () => {
+    const stored = { itemId: 10, name: 'Falafel' };
+    getRestaurantMenu.mock.mockImplementation(async () => undefined);
+    getMenuItem.mock.mockImplementation(async () => stored);
+    softDeleteMenuItem.mock.mockImplementation(async () => stored);
+    const sut = restaurantMenuItem;
+
+    await sut.removeOwnedMenuItem(item);
+
+    assert.deepEqual(getRestaurantMenu.mock.calls[0].arguments, [7, 4, 42]);
+    assert.equal(softDeleteMenuItem.mock.calls.length, 1);
+  });
+
+  it('does not remove an item when the menu is not owned', async () => {
+    getRestaurantMenu.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    });
+    const sut = restaurantMenuItem;
+
+    await assert.rejects(() => sut.removeOwnedMenuItem(item), (error: unknown) => {
+      assert.ok(error instanceof AppError);
+      assert.equal(error.statusCode, 404);
+      return true;
+    });
+
+    assert.equal(softDeleteMenuItem.mock.calls.length, 0);
   });
 });

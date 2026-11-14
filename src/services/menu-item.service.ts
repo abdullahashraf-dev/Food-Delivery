@@ -1,7 +1,7 @@
 import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { MenuItem } from '../models';
 import { menuItemRepository } from '../repositories/menu-item.repository';
-import { AddMenuItemInput, EditMenuItemInput } from '../types/menu-item';
+import { AddMenuItemInput, EditMenuItemInput, RemoveMenuItemInput } from '../types/menu-item';
 import { categoryService } from './category.service';
 
 export class MenuItemService {
@@ -23,16 +23,22 @@ export class MenuItemService {
   }
 
   async editMenuItem(input: EditMenuItemInput): Promise<MenuItem> {
-    await this.getMenuItem(input.restaurantId, input.menuId, input.itemId);
+    await this.getMenuItem(input);
     const categoryIds = await this.categoriesForEdit(input.menuId, input.categoryIds);
     return this.saveMenuItemEdit(input, categoryIds);
   }
 
-  private async getMenuItem(restaurantId: number, menuId: number, itemId: number): Promise<void> {
-    const menuItem = await menuItemRepository.getMenuItem({ restaurantId, menuId, itemId });
+  async removeMenuItem(input: RemoveMenuItemInput): Promise<void> {
+    await this.getMenuItem(input);
+    await menuItemRepository.softDeleteMenuItem(input.itemId);
+  }
+
+  private async getMenuItem(input: RemoveMenuItemInput): Promise<MenuItem> {
+    const menuItem = await menuItemRepository.getMenuItem(input);
     if (!menuItem) {
       throw AppError.notFound(RESTAURANT_ERRORS.ITEM_NOT_FOUND);
     }
+    return menuItem;
   }
 
   private async categoriesForEdit(

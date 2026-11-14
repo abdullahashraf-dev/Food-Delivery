@@ -13,7 +13,7 @@ import {
 } from '../../dtos';
 import { requireRestaurantAdminAuth, validateRequest } from '../../middlewares';
 
-const categoryRoutes = Router();
+const restaurantCategoryRoutes = Router();
 
 const errorContent = { 'application/json': { schema: ErrorResponseDto } };
 
@@ -66,14 +66,14 @@ registry.registerPath({
   },
 });
 
-categoryRoutes.get(
+restaurantCategoryRoutes.get(
   '/:restaurantId/menus/:menuId/categories',
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuParamsDto }),
   restaurantCategoryController.getMenuCategories,
 );
 
-categoryRoutes.post(
+restaurantCategoryRoutes.post(
   '/:restaurantId/menus/:menuId/categories',
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuParamsDto, body: CreateCategoryDto }),
@@ -107,7 +107,7 @@ registry.registerPath({
   },
 });
 
-categoryRoutes.patch(
+restaurantCategoryRoutes.patch(
   '/:restaurantId/menus/:menuId/categories/:categoryId',
   requireRestaurantAdminAuth,
   validateRequest({ params: CategoryParamsDto, body: UpdateCategoryDto }),
@@ -137,11 +137,11 @@ registry.registerPath({
   },
 });
 
-categoryRoutes.delete(
+restaurantCategoryRoutes.delete(
   '/:restaurantId/menus/:menuId/categories/:categoryId',
   requireRestaurantAdminAuth,
   validateRequest({ params: CategoryParamsDto }),
   restaurantCategoryController.deleteMenuCategory,
 );
 
-export { categoryRoutes };
+export { restaurantCategoryRoutes };
