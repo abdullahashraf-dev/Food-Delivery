@@ -10,13 +10,14 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { CartItem } from './cart-item.entity';
-import { Category } from '../category.entity';
-import { OrderItem } from '../order-item.entity';
-import { Restaurant } from '../restaurant.entity';
+import { CartItem } from './cart/cart-item.entity';
+import { Category } from './category.entity';
+import { Menu } from './menu.entity';
+import { OrderItem } from './order-item.entity';
+import { Restaurant } from './restaurant.entity';
 
-@Entity({ name: 'item' })
-export class Item {
+@Entity({ name: 'menu_item' })
+export class MenuItem {
   @PrimaryGeneratedColumn({ name: 'item_id', type: 'int' })
   itemId: number;
 
@@ -28,6 +29,13 @@ export class Item {
   })
   @JoinColumn({ name: 'restaurant_id' })
   restaurant: Restaurant;
+
+  @Column({ name: 'menu_id', type: 'int' })
+  menuId: number;
+
+  @ManyToOne(() => Menu, (menu) => menu.menuItems, { onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'menu_id' })
+  menu: Menu;
 
   @Column({ name: 'image_path', type: 'varchar', length: 512 })
   imagePath: string;

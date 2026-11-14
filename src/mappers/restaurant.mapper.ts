@@ -7,7 +7,7 @@ import {
   MenuResponseDto,
   RestaurantResponseDto,
 } from '../dtos';
-import { Category, Item, Menu, Restaurant } from '../models';
+import { Category, Menu, MenuItem, Restaurant } from '../models';
 import { CreateMenuResult } from '../types/menu';
 
 const toCoordinates = (restaurant: Restaurant): Pick<RestaurantResponseDto, 'latitude' | 'longitude'> => {
@@ -38,7 +38,7 @@ export const toCategoryResponse = (category: Category): CategoryResponseDto => (
   createdAt: category.createdAt.toISOString(),
 });
 
-export const toCreatedMenuItemResponse = (item: Item): CreatedMenuItemResponseDto => ({
+export const toCreatedMenuItemResponse = (item: MenuItem): CreatedMenuItemResponseDto => ({
   itemId: item.itemId,
   restaurantId: item.restaurantId,
   name: item.name,
@@ -76,7 +76,7 @@ const byCreatedAtThenId = <T extends { createdAt: Date }>(
     return idOf(left) - idOf(right);
   });
 
-const toMenuItemResponse = (item: Item): MenuItemResponseDto => ({
+const toMenuItemResponse = (item: MenuItem): MenuItemResponseDto => ({
   itemId: item.itemId,
   name: item.name,
   description: item.description,

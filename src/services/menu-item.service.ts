@@ -1,13 +1,15 @@
-import { Item } from '../models';
+import { AppError, RESTAURANT_ERRORS } from '../errors';
+import { MenuItem } from '../models';
 import { menuItemRepository } from '../repositories/menu-item.repository';
-import { AddMenuItemInput } from '../types/menu-item';
+import { AddMenuItemInput, EditMenuItemInput } from '../types/menu-item';
 import { categoryService } from './category.service';
 
 export class MenuItemService {
-  async addMenuItem(input: AddMenuItemInput): Promise<Item> {
+  async addMenuItem(input: AddMenuItemInput): Promise<MenuItem> {
     const categories = await categoryService.getCategoriesOnMenu(input.menuId, input.categoryIds);
     const menuItem = await menuItemRepository.insertMenuItem({
       restaurantId: input.restaurantId,
+      menuId: input.menuId,
       name: input.name,
       price: input.price,
       imagePath: input.imagePath,
@@ -17,6 +19,46 @@ export class MenuItemService {
     });
 
     menuItem.categories = categories;
+    return menuItem;
+  }
+
+  async editMenuItem(input: EditMenuItemInput): Promise<MenuItem> {
+    await this.getMenuItem(input.restaurantId, input.menuId, input.itemId);
+    const categoryIds = await this.categoriesForEdit(input.menuId, input.categoryIds);
+    return this.saveMenuItemEdit(input, categoryIds);
+  }
+
+  private async getMenuItem(
+    restaurantId: number,
+    menuId: number,
+    itemId: number,
+  ): Promise<void> {
+    const menuItem = await menuItemRepository.getMenuItem({ restaurantId, menuId, itemId });
+    if (!menuItem) {
+      throw AppError.notFound(RESTAURANT_ERRORS.ITEM_NOT_FOUND);
+    }
+  }
+
+  private async categoriesForEdit(
+    menuId: number,
+    categoryIds: number[] | undefined,
+  ): Promise<number[] | undefined> {
+    if (categoryIds === undefined) {
+      return undefined;
+    }
+
+    const categories = await categoryService.getCategoriesOnMenu(menuId, categoryIds);
+    return categories.map((category) => category.categoryId);
+  }
+
+  private async saveMenuItemEdit(
+    input: EditMenuItemInput,
+    categoryIds: number[] | undefined,
+  ): Promise<MenuItem> {
+    const menuItem = await menuItemRepository.updateMenuItem({ ...input, categoryIds });
+    if (!menuItem) {
+      throw AppError.notFound(RESTAURANT_ERRORS.ITEM_NOT_FOUND);
+    }
     return menuItem;
   }
 }

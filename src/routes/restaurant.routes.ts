@@ -10,6 +10,8 @@ import {
   CreateMenuDto,
   CreateMenuItemDto,
   CreatedMenuItemResponseDto,
+  MenuItemParamsDto,
+  UpdateMenuItemDto,
   ErrorResponseDto,
   MenuDetailResponseDto,
   MenuListResponseDto,
@@ -536,6 +538,39 @@ restaurantRoutes.post(
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuParamsDto, body: CreateMenuItemDto }),
   restaurantController.addMenuItem,
+);
+
+registry.registerPath({
+  method: 'patch',
+  path: '/restaurants/{restaurantId}/menus/{menuId}/items/{itemId}',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Edit a menu item',
+  description:
+    'Updates the fields sent for a menu item on a menu owned by the authenticated restaurant admin. Omitted fields stay as they are. An empty body returns 400. Sending categoryIds replaces the categories of that menu item on this menu. A missing category, or a category on another menu, returns 404 and nothing is saved. An isAvailable field in the body is ignored. A missing restaurant, a menu on another restaurant, a caller who does not own the restaurant, or an item that is not on this menu returns 404.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: {
+    params: MenuItemParamsDto,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: UpdateMenuItemDto } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Item updated',
+      content: { 'application/json': { schema: successResponse(CreatedMenuItemResponseDto) } },
+    },
+    400: { description: 'Invalid item or an empty update', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    404: { description: 'Menu, item, or category not found for this caller', content: errorContent },
+  },
+});
+
+restaurantRoutes.patch(
+  '/:restaurantId/menus/:menuId/items/:itemId',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: MenuItemParamsDto, body: UpdateMenuItemDto }),
+  restaurantController.editMenuItem,
 );
 
 registry.registerPath({

@@ -1,10 +1,10 @@
 import { EntityManager } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
-import { Item } from '../models';
-import { AddMenuItemData } from '../types/menu-item';
+import { MenuItem } from '../models';
+import { AddMenuItemData, EditMenuItemInput } from '../types/menu-item';
 
 export class MenuItemRepository {
-  async insertMenuItem(data: AddMenuItemData): Promise<Item> {
+  async insertMenuItem(data: AddMenuItemData): Promise<MenuItem> {
     return AppDataSource.transaction(async (manager) => {
       const menuItem = await this.saveMenuItem(manager, data);
       await this.linkMenuItemToCategories(manager, menuItem.itemId, data.categoryIds);
@@ -12,12 +12,13 @@ export class MenuItemRepository {
     });
   }
 
-  private async saveMenuItem(manager: EntityManager, data: AddMenuItemData): Promise<Item> {
-    const menuItems = manager.getRepository(Item);
+  private async saveMenuItem(manager: EntityManager, data: AddMenuItemData): Promise<MenuItem> {
+    const menuItems = manager.getRepository(MenuItem);
 
     return menuItems.save(
       menuItems.create({
         restaurantId: data.restaurantId,
+        menuId: data.menuId,
         name: data.name,
         price: data.price,
         imagePath: data.imagePath,
@@ -25,6 +26,79 @@ export class MenuItemRepository {
         notes: data.notes,
         isAvailable: true,
       }),
+    );
+  }
+
+  async getMenuItem(
+    input: { restaurantId: number; menuId: number; itemId: number },
+    manager: EntityManager = AppDataSource.manager,
+  ): Promise<MenuItem | null> {
+    return manager
+      .getRepository(MenuItem)
+      .createQueryBuilder('menuItem')
+      .leftJoinAndSelect('menuItem.categories', 'category')
+      .where('menuItem.itemId = :itemId', { itemId: input.itemId })
+      .andWhere('menuItem.menuId = :menuId', { menuId: input.menuId })
+      .andWhere('menuItem.restaurantId = :restaurantId', { restaurantId: input.restaurantId })
+      .getOne();
+  }
+
+  async updateMenuItem(input: EditMenuItemInput): Promise<MenuItem | null> {
+    return AppDataSource.transaction(async (manager) => {
+      await this.writeMenuItemFields(manager, input);
+      if (input.categoryIds !== undefined) {
+        await this.replaceCategoriesOnMenu(manager, {
+          itemId: input.itemId,
+          menuId: input.menuId,
+          categoryIds: input.categoryIds,
+        });
+      }
+      return this.getMenuItem(input, manager);
+    });
+  }
+
+  private async writeMenuItemFields(manager: EntityManager, input: EditMenuItemInput): Promise<void> {
+    await manager.getRepository(MenuItem).update({ itemId: input.itemId }, this.menuItemChanges(input));
+  }
+
+  private menuItemChanges(input: EditMenuItemInput): {
+    name?: string;
+    price?: string;
+    imagePath?: string;
+    description?: string | null;
+    notes?: string | null;
+    updatedAt: Date;
+  } {
+    return {
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.price !== undefined ? { price: input.price } : {}),
+      ...(input.imagePath !== undefined ? { imagePath: input.imagePath } : {}),
+      ...(input.description !== undefined ? { description: input.description } : {}),
+      ...(input.notes !== undefined ? { notes: input.notes } : {}),
+      updatedAt: new Date(),
+    };
+  }
+
+  private async replaceCategoriesOnMenu(
+    manager: EntityManager,
+    input: { itemId: number; menuId: number; categoryIds: number[] },
+  ): Promise<void> {
+    await this.unlinkCategoriesOnMenu(manager, input.itemId, input.menuId);
+    await this.linkMenuItemToCategories(manager, input.itemId, input.categoryIds);
+  }
+
+  private async unlinkCategoriesOnMenu(
+    manager: EntityManager,
+    itemId: number,
+    menuId: number,
+  ): Promise<void> {
+    await manager.query(
+      `DELETE FROM "category_items"
+       WHERE "item_id" = $1
+         AND "category_id" IN (
+           SELECT "category_id" FROM "category" WHERE "menu_id" = $2
+         )`,
+      [itemId, menuId],
     );
   }
 

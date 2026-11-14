@@ -10,6 +10,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Category } from './category.entity';
+import { MenuItem } from './menu-item.entity';
 import { Restaurant } from './restaurant.entity';
 
 @Entity({ name: 'menu' })
@@ -41,4 +42,7 @@ export class Menu {
 
   @OneToMany(() => Category, (category) => category.menu)
   categories: Category[];
+
+  @OneToMany(() => MenuItem, (menuItem) => menuItem.menu)
+  menuItems: MenuItem[];
 }

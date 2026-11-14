@@ -1,6 +1,6 @@
 import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
-import { Cart, CartItem, Item } from '../models';
+import { Cart, CartItem, MenuItem } from '../models';
 import { CartItemResponse, CheckoutCartItem, InsertCartLineData } from '../types/cart';
 
 export class CartRepository {
@@ -12,8 +12,8 @@ export class CartRepository {
     return AppDataSource.getRepository(CartItem);
   }
 
-  private get items(): Repository<Item> {
-    return AppDataSource.getRepository(Item);
+  private get items(): Repository<MenuItem> {
+    return AppDataSource.getRepository(MenuItem);
   }
 
   async findByCustomerId(customerId: number): Promise<Cart | null> {
@@ -24,7 +24,7 @@ export class CartRepository {
     return this.carts.save(this.carts.create({ customerId }));
   }
 
-  async findItemById(itemId: number): Promise<Item | null> {
+  async findItemById(itemId: number): Promise<MenuItem | null> {
     return this.items.findOne({ where: { itemId } });
   }
 

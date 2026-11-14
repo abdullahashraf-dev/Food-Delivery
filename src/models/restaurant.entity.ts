@@ -12,7 +12,7 @@ import {
 import { RestaurantStatus } from '../enums';
 import { CartItem } from './cart/cart-item.entity';
 import { GeoJsonPoint } from './geo-json-point';
-import { Item } from './cart/item.entity';
+import { MenuItem } from './menu-item.entity';
 import { Menu } from './menu.entity';
 import { Order } from './order.entity';
 import { Rating } from './rating.entity';
@@ -86,8 +86,8 @@ export class Restaurant {
   @OneToMany(() => Menu, (menu) => menu.restaurant)
   menus: Menu[];
 
-  @OneToMany(() => Item, (item) => item.restaurant)
-  items: Item[];
+  @OneToMany(() => MenuItem, (menuItem) => menuItem.restaurant)
+  items: MenuItem[];
 
   @OneToMany(() => CartItem, (cartItem) => cartItem.restaurant)
   cartItems: CartItem[];

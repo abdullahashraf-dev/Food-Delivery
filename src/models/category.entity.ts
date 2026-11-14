@@ -10,7 +10,7 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import { Item } from './cart/item.entity';
+import { MenuItem } from './menu-item.entity';
 import { Menu } from './menu.entity';
 
 export const CATEGORY_MENU_TITLE_UNIQUE = 'UQ_category_menu_id_title';
@@ -40,7 +40,7 @@ export class Category {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
   updatedAt: Date | null;
 
-  @ManyToMany(() => Item, (item) => item.categories)
+  @ManyToMany(() => MenuItem, (menuItem) => menuItem.categories)
   @JoinTable({
     name: 'category_items',
     joinColumn: {
@@ -52,5 +52,5 @@ export class Category {
       referencedColumnName: 'itemId',
     },
   })
-  items: Item[];
+  items: MenuItem[];
 }

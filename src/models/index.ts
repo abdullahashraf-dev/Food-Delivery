@@ -5,7 +5,7 @@ export { Cart } from './cart/cart.entity';
 export { CATEGORY_MENU_TITLE_UNIQUE, Category } from './category.entity';
 export { Customer } from './customer.entity';
 export { GeoJsonPoint } from './geo-json-point';
-export { Item } from './cart/item.entity';
+export { MenuItem } from './menu-item.entity';
 export { Menu } from './menu.entity';
 export { OrderItem } from './order-item.entity';
 export { OrderTracking } from './order-tracking.entity';

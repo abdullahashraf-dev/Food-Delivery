@@ -1,6 +1,6 @@
 import type { EntityManager } from 'typeorm';
 import { AppError, CART_ERRORS } from '../errors';
-import { Cart, CartItem, Item } from '../models';
+import { Cart, CartItem, MenuItem } from '../models';
 import { cartRepository } from '../repositories/cart.repository';
 import { CartItemResponse, CheckoutCartItem } from '../types/cart';
 
@@ -111,7 +111,7 @@ export class CartService {
     return this.addOrIncrementItem(cartId, targetItem, existingCartItems, quantity);
   }
 
-  private async getItem(itemId: number): Promise<Item> {
+  private async getItem(itemId: number): Promise<MenuItem> {
     const item = await cartRepository.findItemById(itemId);
 
     if (!item) {
@@ -139,7 +139,7 @@ export class CartService {
 
   private async addOrIncrementItem(
     cartId: number,
-    targetItem: Item,
+    targetItem: MenuItem,
     existingCartItems: CartItem[],
     quantity: number,
   ): Promise<CartItem> {

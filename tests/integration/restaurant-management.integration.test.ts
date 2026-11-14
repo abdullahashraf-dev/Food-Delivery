@@ -24,6 +24,7 @@ const updateMenuCategory = mockFn();
 const deleteMenuCategory = mockFn();
 const createMenuCategory = mockFn();
 const addMenuItem = mockFn();
+const editMenuItem = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -54,6 +55,7 @@ mock.module('../../src/services/index.ts', {
       deleteMenuCategory,
       createMenuCategory,
       addMenuItem,
+      editMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -184,6 +186,7 @@ const resetAllMocks = () => {
     deleteMenuCategory,
     createMenuCategory,
     addMenuItem,
+    editMenuItem,
     login,
     refresh,
     logout,
@@ -900,6 +903,59 @@ describe('POST /restaurants/:restaurantId/menus/:menuId/items (integration)', ()
 
     assert.equal(response.statusCode, 401);
     assert.equal(addMenuItem.mock.calls.length, 0);
+  });
+});
+
+describe('PATCH /restaurants/:restaurantId/menus/:menuId/items/:itemId (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('updates the item for the owning admin', async () => {
+    editMenuItem.mock.mockImplementation(async () => ({
+      itemId: 10,
+      restaurantId: 7,
+      name: 'Falafel plate',
+      description: null,
+      price: '12.50',
+      imagePath: 'https://cdn.example.com/falafel.png',
+      notes: null,
+      isAvailable: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+      categories: [{ categoryId: 2, title: 'Plates', isActive: true }],
+    }));
+
+    const response = await patch(
+      '/restaurants/7/menus/4/items/10',
+      { name: 'Falafel plate', categoryIds: [2] },
+      ownerToken(),
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Item updated');
+    assert.equal(editMenuItem.mock.calls[0].arguments[0].itemId, 10);
+    assert.deepEqual(editMenuItem.mock.calls[0].arguments[0].categoryIds, [2]);
+  });
+
+  it('returns 400 for an empty body', async () => {
+    const response = await patch('/restaurants/7/menus/4/items/10', {}, ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.EMPTY_ITEM_UPDATE);
+    assert.equal(editMenuItem.mock.calls.length, 0);
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await patch('/restaurants/7/menus/4/items/10', { name: 'Falafel plate' });
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(editMenuItem.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric item id', async () => {
+    const response = await patch('/restaurants/7/menus/4/items/abc', { name: 'Falafel plate' }, ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ITEM_ID);
+    assert.equal(editMenuItem.mock.calls.length, 0);
   });
 });
 
