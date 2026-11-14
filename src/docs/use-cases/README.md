@@ -2059,6 +2059,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [Delete category](#delete-category) | `DELETE /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` | [flowchart](./restaurant/delete-category/delete-category-flowchart.md) | [sequence](./restaurant/delete-category/delete-category-sequence-diagram.md) |
 | [Add item](#add-item) | `POST /restaurants/:restaurantId/menus/:menuId/items` | [flowchart](./restaurant/add-item/add-item-flowchart.md) | [sequence](./restaurant/add-item/add-item-sequence-diagram.md) |
 | [Edit menu item](#edit-menu-item) | `PATCH /restaurants/:restaurantId/menus/:menuId/items/:itemId` | [flowchart](./restaurant/edit-item/edit-item-flowchart.md) | [sequence](./restaurant/edit-item/edit-item-sequence-diagram.md) |
+| [Remove menu item](#remove-menu-item) | `DELETE /restaurants/:restaurantId/menus/:menuId/items/:itemId` | [flowchart](./restaurant/remove-item/remove-item-flowchart.md) | [sequence](./restaurant/remove-item/remove-item-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2806,6 +2807,65 @@ sequenceDiagram
             Store-->>MenuItems: menu item
             MenuItems-->>API: menu item
             API-->>Client: 200 OK { item }
+        end
+    end
+```
+
+---
+
+### Remove menu item
+
+`DELETE /restaurants/:restaurantId/menus/:menuId/items/:itemId` — soft-delete a menu item on a menu owned by the authenticated admin. Past orders can still reference the item, and its category links stay. A missing or non-admin token is **401**. An invalid id is **400**. A missing restaurant, a menu on another restaurant, or a caller who does not own the restaurant is **404** `Menu not found`. An item that is not on this menu, including one that is already removed, is **404** `Item not found` and nothing is written.
+
+```mermaid
+flowchart TD
+    Start(["DELETE /restaurants/:restaurantId/menus/:menuId/items/:itemId"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid ids?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Owned{Menu belongs to a restaurant this caller owns?}
+    Owned -- No --> Res404[Return 404 Menu not found]
+    Owned -- Yes --> Item{Item is on this menu?}
+    Item -- No --> Res404b[Return 404 Item not found]
+    Item -- Yes --> Save[(Soft-delete the item)]
+    Save --> Res200([Return 200 Item removed])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Menu Item Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant RestaurantItems as Restaurant Menu Item Service
+    participant Restaurants as Restaurant Service
+    participant MenuItems as Menu Item Service
+    participant Store as Menu Item Repository
+
+    Client->>API: DELETE /restaurants/:restaurantId/menus/:menuId/items/:itemId<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else an id is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>RestaurantItems: removeOwnedMenuItem(restaurantId, menuId, itemId, userId)
+        RestaurantItems->>Restaurants: getRestaurantMenu(restaurantId, menuId, userId)
+
+        alt menu is missing, or the caller does not own its restaurant
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else the item is not on this menu
+            RestaurantItems->>MenuItems: removeMenuItem(restaurantId, menuId, itemId)
+            MenuItems->>Store: getMenuItem(restaurantId, menuId, itemId)
+            Store-->>API: 404 Item not found
+            API-->>Client: 404 Item not found
+        else the item is on this menu
+            RestaurantItems->>MenuItems: removeMenuItem(restaurantId, menuId, itemId)
+            MenuItems->>Store: softDeleteMenuItem(itemId)
+            API-->>Client: 200 Item removed
         end
     end
 ```

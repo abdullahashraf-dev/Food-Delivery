@@ -25,6 +25,7 @@ const deleteMenuCategory = mockFn();
 const createMenuCategory = mockFn();
 const addMenuItem = mockFn();
 const editMenuItem = mockFn();
+const removeMenuItem = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -62,6 +63,7 @@ mock.module('../../src/services/index.ts', {
     restaurantMenuItemService: {
       addOwnedMenuItem: addMenuItem,
       editOwnedMenuItem: editMenuItem,
+      removeOwnedMenuItem: removeMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -193,6 +195,7 @@ const resetAllMocks = () => {
     createMenuCategory,
     addMenuItem,
     editMenuItem,
+    removeMenuItem,
     login,
     refresh,
     logout,
@@ -962,6 +965,41 @@ describe('PATCH /restaurants/:restaurantId/menus/:menuId/items/:itemId (integrat
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ITEM_ID);
     assert.equal(editMenuItem.mock.calls.length, 0);
+  });
+});
+
+describe('DELETE /restaurants/:restaurantId/menus/:menuId/items/:itemId (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('soft-deletes the item for the owning admin', async () => {
+    removeMenuItem.mock.mockImplementation(async () => undefined);
+
+    const response = await remove('/restaurants/7/menus/4/items/10', ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Item removed');
+    assert.deepEqual(response.body.data, {});
+    assert.deepEqual(removeMenuItem.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      itemId: 10,
+      userId: OWNER_USER_ID,
+    });
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await remove('/restaurants/7/menus/4/items/10');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(removeMenuItem.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric item id', async () => {
+    const response = await remove('/restaurants/7/menus/4/items/abc', ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ITEM_ID);
+    assert.equal(removeMenuItem.mock.calls.length, 0);
   });
 });
 

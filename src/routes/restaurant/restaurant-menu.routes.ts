@@ -13,7 +13,7 @@ import {
 } from '../../dtos';
 import { requireRestaurantAdminAuth, validateRequest } from '../../middlewares';
 
-const menuRoutes = Router();
+const restaurantMenuRoutes = Router();
 
 const errorContent = { 'application/json': { schema: ErrorResponseDto } };
 
@@ -50,7 +50,7 @@ registry.registerPath({
   },
 });
 
-menuRoutes.post(
+restaurantMenuRoutes.post(
   '/:restaurantId/menu',
   requireRestaurantAdminAuth,
   validateRequest({ params: RestaurantIdParamsDto, body: CreateMenuDto }),
@@ -80,7 +80,7 @@ registry.registerPath({
   },
 });
 
-menuRoutes.get(
+restaurantMenuRoutes.get(
   '/:restaurantId/menus',
   requireRestaurantAdminAuth,
   validateRequest({ params: RestaurantIdParamsDto }),
@@ -110,7 +110,7 @@ registry.registerPath({
   },
 });
 
-menuRoutes.get(
+restaurantMenuRoutes.get(
   '/:restaurantId/menus/:menuId',
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuParamsDto }),
@@ -139,7 +139,7 @@ registry.registerPath({
   },
 });
 
-menuRoutes.post(
+restaurantMenuRoutes.post(
   '/:restaurantId/menus/:menuId/enable',
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuParamsDto }),
@@ -169,11 +169,11 @@ registry.registerPath({
   },
 });
 
-menuRoutes.post(
+restaurantMenuRoutes.post(
   '/:restaurantId/menus/:menuId/disable',
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuParamsDto }),
   restaurantMenuController.disableRestaurantMenu,
 );
 
-export { menuRoutes };
+export { restaurantMenuRoutes };

@@ -22,6 +22,7 @@ const deleteMenuCategory = mockFn();
 const createMenuCategory = mockFn();
 const addMenuItem = mockFn();
 const editMenuItem = mockFn();
+const removeMenuItem = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -48,6 +49,7 @@ mock.module('../../src/services/index.ts', {
     restaurantMenuItemService: {
       addOwnedMenuItem: addMenuItem,
       editOwnedMenuItem: editMenuItem,
+      removeOwnedMenuItem: removeMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -83,6 +85,7 @@ let restaurantCategoryController: {
 let restaurantMenuItemController: {
   addMenuItem: RequestHandler;
   editMenuItem: RequestHandler;
+  removeMenuItem: RequestHandler;
 };
 
 const registerBody = {
@@ -988,6 +991,53 @@ describe('RestaurantMenuItemController editMenuItem', () => {
             params: { restaurantId: 7, menuId: 4, itemId: 10 },
             body: { name: 'Falafel plate' },
           },
+        }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantMenuItemController removeMenuItem', () => {
+  beforeEach(() => {
+    removeMenuItem.mock.resetCalls();
+  });
+
+  it('returns 200 with the removal message', async () => {
+    removeMenuItem.mock.mockImplementation(async () => undefined);
+
+    const sut = restaurantMenuItemController.removeMenuItem;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7, menuId: 4, itemId: 10 } },
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Item removed');
+    assert.deepEqual(response.body.data, {});
+    assert.deepEqual(removeMenuItem.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      itemId: 10,
+      userId: 42,
+    });
+  });
+
+  it('forwards not found when the item is not on the menu', async () => {
+    const error = AppError.notFound(RESTAURANT_ERRORS.ITEM_NOT_FOUND);
+    removeMenuItem.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantMenuItemController.removeMenuItem;
+
+    await assert.rejects(
+      () =>
+        invokeHandler(sut, {
+          userId: 42,
+          validated: { params: { restaurantId: 7, menuId: 4, itemId: 10 } },
         }),
       (caught: unknown) => {
         assert.equal(caught, error);

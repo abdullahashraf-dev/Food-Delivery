@@ -27,6 +27,7 @@ export {
   CreatedMenuItemCategoryDto,
   CreatedMenuItemResponseDto,
 } from './restaurant/created-menu-item.response.dto';
+export { RemovedMenuItemResponseDto } from './restaurant/removed-menu-item.response.dto';
 export { CategoryParamsDto } from './restaurant/category.params.dto';
 export { UpdateCategoryDto } from './restaurant/update-category.dto';
 export { CategoryListResponseDto, CategoryResponseDto } from './restaurant/category.response.dto';

@@ -40,6 +40,18 @@ export class RestaurantMenuItemController {
 
     res.status(HttpStatus.OK).json(ok(toCreatedMenuItemResponse(item), 'Item updated'));
   });
+
+  public removeMenuItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params } = req.validated!;
+    await restaurantMenuItemService.removeOwnedMenuItem({
+      restaurantId: params.restaurantId,
+      menuId: params.menuId,
+      itemId: params.itemId,
+      userId: req.userId!,
+    });
+
+    res.status(HttpStatus.OK).json(ok({}, 'Item removed'));
+  });
 }
 
 export const restaurantMenuItemController = new RestaurantMenuItemController();

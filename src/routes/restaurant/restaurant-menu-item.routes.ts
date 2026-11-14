@@ -5,6 +5,7 @@ import {
   CreateMenuItemDto,
   CreatedMenuItemResponseDto,
   ErrorResponseDto,
+  RemovedMenuItemResponseDto,
   MenuItemParamsDto,
   MenuParamsDto,
   UpdateMenuItemDto,
@@ -12,7 +13,7 @@ import {
 } from '../../dtos';
 import { requireRestaurantAdminAuth, validateRequest } from '../../middlewares';
 
-const menuItemRoutes = Router();
+const restaurantMenuItemRoutes = Router();
 
 const errorContent = { 'application/json': { schema: ErrorResponseDto } };
 
@@ -42,7 +43,7 @@ registry.registerPath({
   },
 });
 
-menuItemRoutes.post(
+restaurantMenuItemRoutes.post(
   '/:restaurantId/menus/:menuId/items',
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuParamsDto, body: CreateMenuItemDto }),
@@ -75,11 +76,38 @@ registry.registerPath({
   },
 });
 
-menuItemRoutes.patch(
+restaurantMenuItemRoutes.patch(
   '/:restaurantId/menus/:menuId/items/:itemId',
   requireRestaurantAdminAuth,
   validateRequest({ params: MenuItemParamsDto, body: UpdateMenuItemDto }),
   restaurantMenuItemController.editMenuItem,
 );
 
-export { menuItemRoutes };
+registry.registerPath({
+  method: 'delete',
+  path: '/restaurants/{restaurantId}/menus/{menuId}/items/{itemId}',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Remove a menu item',
+  description:
+    'Soft-deletes a menu item on a menu owned by the authenticated restaurant admin. Past orders can still reference the item. Category links stay. An item that is not on this menu, including one that is already removed, returns 404 and nothing is written. A missing restaurant, a menu on another restaurant, or a caller who does not own the restaurant returns 404.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: { params: MenuItemParamsDto },
+  responses: {
+    200: {
+      description: 'Item removed',
+      content: { 'application/json': { schema: successResponse(RemovedMenuItemResponseDto) } },
+    },
+    400: { description: 'Invalid item id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    404: { description: 'Menu or item not found for this caller', content: errorContent },
+  },
+});
+
+restaurantMenuItemRoutes.delete(
+  '/:restaurantId/menus/:menuId/items/:itemId',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: MenuItemParamsDto }),
+  restaurantMenuItemController.removeMenuItem,
+);
+
+export { restaurantMenuItemRoutes };
