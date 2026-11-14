@@ -2,12 +2,22 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
 import type { MenuItemService } from '../../src/services/menu-item.service';
+import type { RestaurantMenuItemService } from '../../src/services/restaurant/restaurant-menu-item.service';
 import { mockFn } from '../helpers/mock-fn';
 
 const getCategoriesOnMenu = mockFn();
 const insertMenuItem = mockFn();
 const getMenuItem = mockFn();
 const updateMenuItem = mockFn();
+const getRestaurantMenu = mockFn();
+
+mock.module('../../src/services/restaurant/restaurant.service.ts', {
+  namedExports: {
+    restaurantService: {
+      getRestaurantMenu,
+    },
+  },
+});
 
 mock.module('../../src/services/category.service.ts', {
   namedExports: {
@@ -28,9 +38,13 @@ mock.module('../../src/repositories/menu-item.repository.ts', {
 });
 
 let service: MenuItemService;
+let restaurantMenuItem: RestaurantMenuItemService;
 
 before(async () => {
   ({ menuItemService: service } = await import('../../src/services/menu-item.service.ts'));
+  ({ restaurantMenuItemService: restaurantMenuItem } = await import(
+    '../../src/services/restaurant/restaurant-menu-item.service.ts'
+  ));
 });
 
 beforeEach(() => {
@@ -38,6 +52,7 @@ beforeEach(() => {
   insertMenuItem.mock.resetCalls();
   getMenuItem.mock.resetCalls();
   updateMenuItem.mock.resetCalls();
+  getRestaurantMenu.mock.resetCalls();
 });
 
 const input = {
@@ -178,5 +193,34 @@ describe('MenuItemService editMenuItem', () => {
     );
 
     assert.equal(updateMenuItem.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantMenuItemService addOwnedMenuItem', () => {
+  it('adds the item after confirming the caller owns the menu', async () => {
+    getRestaurantMenu.mock.mockImplementation(async () => undefined);
+    getCategoriesOnMenu.mock.mockImplementation(async () => [{ categoryId: 1, menuId: 4 }]);
+    insertMenuItem.mock.mockImplementation(async () => ({ itemId: 10, isAvailable: true }));
+    const sut = restaurantMenuItem;
+
+    const result = await sut.addOwnedMenuItem({ ...input, userId: 42 });
+
+    assert.deepEqual(getRestaurantMenu.mock.calls[0].arguments, [7, 4, 42]);
+    assert.equal(result.itemId, 10);
+  });
+
+  it('does not add an item when the menu is not owned', async () => {
+    getRestaurantMenu.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    });
+    const sut = restaurantMenuItem;
+
+    await assert.rejects(() => sut.addOwnedMenuItem({ ...input, userId: 99 }), (error: unknown) => {
+      assert.ok(error instanceof AppError);
+      assert.equal(error.statusCode, 404);
+      return true;
+    });
+
+    assert.equal(insertMenuItem.mock.calls.length, 0);
   });
 });

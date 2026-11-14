@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
 import type { MenuService } from '../../src/services/menu.service';
+import type { RestaurantMenuService } from '../../src/services/restaurant/restaurant-menu.service';
 import { mockFn } from '../helpers/mock-fn';
 
 const findMenuById = mockFn();
@@ -10,6 +11,15 @@ const findByRestaurantId = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
 const insertMenu = mockFn();
+const getUserOwnedRestaurant = mockFn();
+
+mock.module('../../src/services/restaurant/restaurant.service.ts', {
+  namedExports: {
+    restaurantService: {
+      getUserOwnedRestaurant,
+    },
+  },
+});
 
 mock.module('../../src/repositories/menu.repository.ts', {
   namedExports: {
@@ -25,9 +35,11 @@ mock.module('../../src/repositories/menu.repository.ts', {
 });
 
 let service: MenuService;
+let restaurantMenu: RestaurantMenuService;
 
 before(async () => {
   ({ menuService: service } = await import('../../src/services/menu.service.ts'));
+  ({ restaurantMenuService: restaurantMenu } = await import('../../src/services/restaurant/restaurant-menu.service.ts'));
 });
 
 beforeEach(() => {
@@ -37,6 +49,7 @@ beforeEach(() => {
   enableRestaurantMenu.mock.resetCalls();
   disableRestaurantMenu.mock.resetCalls();
   insertMenu.mock.resetCalls();
+  getUserOwnedRestaurant.mock.resetCalls();
 });
 
 describe('MenuService listMenus', () => {
@@ -272,5 +285,39 @@ describe('MenuService createMenu', () => {
     assert.equal(result.restaurantId, 7);
     assert.equal(result.isActive, false);
     assert.ok(result.createdAt instanceof Date);
+  });
+});
+
+describe('RestaurantMenuService createRestaurantMenu', () => {
+  it('creates the menu after confirming the caller owns the restaurant', async () => {
+    getUserOwnedRestaurant.mock.mockImplementation(async () => ({ restaurantId: 7 }));
+    insertMenu.mock.mockImplementation(async () => ({
+      menuId: 4,
+      restaurantId: 7,
+      isActive: false,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+    }));
+    const sut = restaurantMenu;
+
+    const result = await sut.createRestaurantMenu({ restaurantId: 7, userId: 42 });
+
+    assert.deepEqual(getUserOwnedRestaurant.mock.calls[0].arguments, [7, 42]);
+    assert.equal(result.menuId, 4);
+    assert.equal(result.isActive, false);
+  });
+
+  it('does not create a menu when the caller does not own the restaurant', async () => {
+    getUserOwnedRestaurant.mock.mockImplementation(async () => {
+      throw AppError.forbidden(RESTAURANT_ERRORS.NOT_OWNER);
+    });
+    const sut = restaurantMenu;
+
+    await assert.rejects(() => sut.createRestaurantMenu({ restaurantId: 7, userId: 99 }), (error: unknown) => {
+      assert.ok(error instanceof AppError);
+      assert.equal(error.statusCode, 403);
+      return true;
+    });
+
+    assert.equal(insertMenu.mock.calls.length, 0);
   });
 });

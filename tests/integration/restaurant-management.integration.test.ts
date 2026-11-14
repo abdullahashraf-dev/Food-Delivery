@@ -41,21 +41,27 @@ mock.module('../../src/services/index.ts', {
   namedExports: {
     restaurantService: {
       registerRestaurant,
-      createMenu,
       getUserOwnedRestaurant,
       updateRestaurant,
       enableRestaurant,
       disableRestaurant,
+    },
+    restaurantMenuService: {
+      createRestaurantMenu: createMenu,
       getRestaurantMenus,
-      enableRestaurantMenu,
-      disableRestaurantMenu,
+      enableOwnedMenu: enableRestaurantMenu,
+      disableOwnedMenu: disableRestaurantMenu,
       getOwnedRestaurantMenu,
-      getMenuCategories,
+    },
+    restaurantCategoryService: {
+      getOwnedMenuCategories: getMenuCategories,
       updateMenuCategory,
       deleteMenuCategory,
       createMenuCategory,
-      addMenuItem,
-      editMenuItem,
+    },
+    restaurantMenuItemService: {
+      addOwnedMenuItem: addMenuItem,
+      editOwnedMenuItem: editMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),

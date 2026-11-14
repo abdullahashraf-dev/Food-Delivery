@@ -28,11 +28,7 @@ export class MenuItemService {
     return this.saveMenuItemEdit(input, categoryIds);
   }
 
-  private async getMenuItem(
-    restaurantId: number,
-    menuId: number,
-    itemId: number,
-  ): Promise<void> {
+  private async getMenuItem(restaurantId: number, menuId: number, itemId: number): Promise<void> {
     const menuItem = await menuItemRepository.getMenuItem({ restaurantId, menuId, itemId });
     if (!menuItem) {
       throw AppError.notFound(RESTAURANT_ERRORS.ITEM_NOT_FOUND);

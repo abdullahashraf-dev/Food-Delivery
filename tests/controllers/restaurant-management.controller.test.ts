@@ -27,21 +27,27 @@ mock.module('../../src/services/index.ts', {
   namedExports: {
     restaurantService: {
       registerRestaurant,
-      createMenu,
       getUserOwnedRestaurant,
       updateRestaurant,
       enableRestaurant,
       disableRestaurant,
+    },
+    restaurantMenuService: {
+      createRestaurantMenu: createMenu,
       getRestaurantMenus,
-      enableRestaurantMenu,
-      disableRestaurantMenu,
+      enableOwnedMenu: enableRestaurantMenu,
+      disableOwnedMenu: disableRestaurantMenu,
       getOwnedRestaurantMenu,
-      getMenuCategories,
+    },
+    restaurantCategoryService: {
+      getOwnedMenuCategories: getMenuCategories,
       updateMenuCategory,
       deleteMenuCategory,
       createMenuCategory,
-      addMenuItem,
-      editMenuItem,
+    },
+    restaurantMenuItemService: {
+      addOwnedMenuItem: addMenuItem,
+      editOwnedMenuItem: editMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -53,19 +59,28 @@ mock.module('../../src/services/index.ts', {
 
 let restaurantController: {
   registerRestaurant: RequestHandler;
-  createMenu: RequestHandler;
   viewRestaurant: RequestHandler;
   updateRestaurant: RequestHandler;
   enableRestaurant: RequestHandler;
   disableRestaurant: RequestHandler;
+};
+
+let restaurantMenuController: {
+  createMenu: RequestHandler;
   getRestaurantMenus: RequestHandler;
   enableRestaurantMenu: RequestHandler;
   disableRestaurantMenu: RequestHandler;
   viewRestaurantMenu: RequestHandler;
+};
+
+let restaurantCategoryController: {
   getMenuCategories: RequestHandler;
   updateMenuCategory: RequestHandler;
   deleteMenuCategory: RequestHandler;
   createMenuCategory: RequestHandler;
+};
+
+let restaurantMenuItemController: {
   addMenuItem: RequestHandler;
   editMenuItem: RequestHandler;
 };
@@ -103,7 +118,10 @@ const registeredRestaurant = {
 };
 
 before(async () => {
-  ({ restaurantController } = await import('../../src/controllers/restaurant.controller.ts'));
+  ({ restaurantController } = await import('../../src/controllers/restaurant/restaurant.controller.ts'));
+  ({ restaurantMenuController } = await import('../../src/controllers/restaurant/restaurant-menu.controller.ts'));
+  ({ restaurantCategoryController } = await import('../../src/controllers/restaurant/restaurant-category.controller.ts'));
+  ({ restaurantMenuItemController } = await import('../../src/controllers/restaurant/restaurant-menu-item.controller.ts'));
 });
 
 describe('RestaurantController registerRestaurant', () => {
@@ -346,7 +364,7 @@ describe('RestaurantController disableRestaurant', () => {
   });
 });
 
-describe('RestaurantController getRestaurantMenus', () => {
+describe('RestaurantMenuController getRestaurantMenus', () => {
   beforeEach(() => {
     getRestaurantMenus.mock.resetCalls();
   });
@@ -367,7 +385,7 @@ describe('RestaurantController getRestaurantMenus', () => {
       },
     ]);
 
-    const sut = restaurantController.getRestaurantMenus;
+    const sut = restaurantMenuController.getRestaurantMenus;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7 } },
@@ -397,7 +415,7 @@ describe('RestaurantController getRestaurantMenus', () => {
       throw error;
     });
 
-    const sut = restaurantController.getRestaurantMenus;
+    const sut = restaurantMenuController.getRestaurantMenus;
 
     await assert.rejects(
       () => invokeHandler(sut, { userId: 99, validated: { params: { restaurantId: 7 } } }),
@@ -409,7 +427,7 @@ describe('RestaurantController getRestaurantMenus', () => {
   });
 });
 
-describe('RestaurantController enableRestaurantMenu', () => {
+describe('RestaurantMenuController enableRestaurantMenu', () => {
   beforeEach(() => {
     enableRestaurantMenu.mock.resetCalls();
   });
@@ -422,7 +440,7 @@ describe('RestaurantController enableRestaurantMenu', () => {
       createdAt: new Date('2026-10-27T10:00:00.000Z'),
     }));
 
-    const sut = restaurantController.enableRestaurantMenu;
+    const sut = restaurantMenuController.enableRestaurantMenu;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7, menuId: 4 } },
@@ -441,7 +459,7 @@ describe('RestaurantController enableRestaurantMenu', () => {
       throw error;
     });
 
-    const sut = restaurantController.enableRestaurantMenu;
+    const sut = restaurantMenuController.enableRestaurantMenu;
 
     await assert.rejects(
       () =>
@@ -457,7 +475,7 @@ describe('RestaurantController enableRestaurantMenu', () => {
   });
 });
 
-describe('RestaurantController disableRestaurantMenu', () => {
+describe('RestaurantMenuController disableRestaurantMenu', () => {
   beforeEach(() => {
     disableRestaurantMenu.mock.resetCalls();
   });
@@ -470,7 +488,7 @@ describe('RestaurantController disableRestaurantMenu', () => {
       createdAt: new Date('2026-10-27T10:00:00.000Z'),
     }));
 
-    const sut = restaurantController.disableRestaurantMenu;
+    const sut = restaurantMenuController.disableRestaurantMenu;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7, menuId: 4 } },
@@ -489,7 +507,7 @@ describe('RestaurantController disableRestaurantMenu', () => {
       throw error;
     });
 
-    const sut = restaurantController.disableRestaurantMenu;
+    const sut = restaurantMenuController.disableRestaurantMenu;
 
     await assert.rejects(
       () =>
@@ -505,7 +523,7 @@ describe('RestaurantController disableRestaurantMenu', () => {
   });
 });
 
-describe('RestaurantController viewRestaurantMenu', () => {
+describe('RestaurantMenuController viewRestaurantMenu', () => {
   const falafel = {
     itemId: 10,
     name: 'Falafel',
@@ -548,7 +566,7 @@ describe('RestaurantController viewRestaurantMenu', () => {
       ],
     }));
 
-    const sut = restaurantController.viewRestaurantMenu;
+    const sut = restaurantMenuController.viewRestaurantMenu;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7, menuId: 4 } },
@@ -585,7 +603,7 @@ describe('RestaurantController viewRestaurantMenu', () => {
       ],
     }));
 
-    const sut = restaurantController.viewRestaurantMenu;
+    const sut = restaurantMenuController.viewRestaurantMenu;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7, menuId: 4 } },
@@ -622,7 +640,7 @@ describe('RestaurantController viewRestaurantMenu', () => {
       ],
     }));
 
-    const sut = restaurantController.viewRestaurantMenu;
+    const sut = restaurantMenuController.viewRestaurantMenu;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7, menuId: 4 } },
@@ -644,7 +662,7 @@ describe('RestaurantController viewRestaurantMenu', () => {
       throw error;
     });
 
-    const sut = restaurantController.viewRestaurantMenu;
+    const sut = restaurantMenuController.viewRestaurantMenu;
 
     await assert.rejects(
       () =>
@@ -660,7 +678,7 @@ describe('RestaurantController viewRestaurantMenu', () => {
   });
 });
 
-describe('RestaurantController getMenuCategories', () => {
+describe('RestaurantCategoryController getMenuCategories', () => {
   beforeEach(() => {
     getMenuCategories.mock.resetCalls();
   });
@@ -683,7 +701,7 @@ describe('RestaurantController getMenuCategories', () => {
       },
     ]);
 
-    const sut = restaurantController.getMenuCategories;
+    const sut = restaurantCategoryController.getMenuCategories;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7, menuId: 4 } },
@@ -715,7 +733,7 @@ describe('RestaurantController getMenuCategories', () => {
       throw error;
     });
 
-    const sut = restaurantController.getMenuCategories;
+    const sut = restaurantCategoryController.getMenuCategories;
 
     await assert.rejects(
       () =>
@@ -731,7 +749,7 @@ describe('RestaurantController getMenuCategories', () => {
   });
 });
 
-describe('RestaurantController updateMenuCategory', () => {
+describe('RestaurantCategoryController updateMenuCategory', () => {
   beforeEach(() => {
     updateMenuCategory.mock.resetCalls();
   });
@@ -745,7 +763,7 @@ describe('RestaurantController updateMenuCategory', () => {
       createdAt: new Date('2026-10-27T10:00:00.000Z'),
     }));
 
-    const sut = restaurantController.updateMenuCategory;
+    const sut = restaurantCategoryController.updateMenuCategory;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: {
@@ -774,7 +792,7 @@ describe('RestaurantController updateMenuCategory', () => {
       throw error;
     });
 
-    const sut = restaurantController.updateMenuCategory;
+    const sut = restaurantCategoryController.updateMenuCategory;
 
     await assert.rejects(
       () =>
@@ -793,7 +811,7 @@ describe('RestaurantController updateMenuCategory', () => {
   });
 });
 
-describe('RestaurantController deleteMenuCategory', () => {
+describe('RestaurantCategoryController deleteMenuCategory', () => {
   beforeEach(() => {
     deleteMenuCategory.mock.resetCalls();
   });
@@ -807,7 +825,7 @@ describe('RestaurantController deleteMenuCategory', () => {
       createdAt: new Date('2026-10-27T10:00:00.000Z'),
     }));
 
-    const sut = restaurantController.deleteMenuCategory;
+    const sut = restaurantCategoryController.deleteMenuCategory;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7, menuId: 4, categoryId: 1 } },
@@ -830,7 +848,7 @@ describe('RestaurantController deleteMenuCategory', () => {
       throw error;
     });
 
-    const sut = restaurantController.deleteMenuCategory;
+    const sut = restaurantCategoryController.deleteMenuCategory;
 
     await assert.rejects(
       () =>
@@ -846,7 +864,7 @@ describe('RestaurantController deleteMenuCategory', () => {
   });
 });
 
-describe('RestaurantController addMenuItem', () => {
+describe('RestaurantMenuItemController addMenuItem', () => {
   beforeEach(() => {
     addMenuItem.mock.resetCalls();
   });
@@ -865,7 +883,7 @@ describe('RestaurantController addMenuItem', () => {
       categories: [{ categoryId: 1, title: 'Sandwiches', isActive: true }],
     }));
 
-    const sut = restaurantController.addMenuItem;
+    const sut = restaurantMenuItemController.addMenuItem;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: {
@@ -894,7 +912,7 @@ describe('RestaurantController addMenuItem', () => {
       throw error;
     });
 
-    const sut = restaurantController.addMenuItem;
+    const sut = restaurantMenuItemController.addMenuItem;
 
     await assert.rejects(
       () =>
@@ -920,7 +938,7 @@ describe('RestaurantController addMenuItem', () => {
   });
 });
 
-describe('RestaurantController editMenuItem', () => {
+describe('RestaurantMenuItemController editMenuItem', () => {
   beforeEach(() => {
     editMenuItem.mock.resetCalls();
   });
@@ -939,7 +957,7 @@ describe('RestaurantController editMenuItem', () => {
       categories: [{ categoryId: 2, title: 'Plates', isActive: true }],
     }));
 
-    const sut = restaurantController.editMenuItem;
+    const sut = restaurantMenuItemController.editMenuItem;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: {
@@ -960,7 +978,7 @@ describe('RestaurantController editMenuItem', () => {
       throw error;
     });
 
-    const sut = restaurantController.editMenuItem;
+    const sut = restaurantMenuItemController.editMenuItem;
 
     await assert.rejects(
       () =>
@@ -979,7 +997,7 @@ describe('RestaurantController editMenuItem', () => {
   });
 });
 
-describe('RestaurantController createMenuCategory', () => {
+describe('RestaurantCategoryController createMenuCategory', () => {
   beforeEach(() => {
     createMenuCategory.mock.resetCalls();
   });
@@ -993,7 +1011,7 @@ describe('RestaurantController createMenuCategory', () => {
       createdAt: new Date('2026-10-27T10:00:00.000Z'),
     }));
 
-    const sut = restaurantController.createMenuCategory;
+    const sut = restaurantCategoryController.createMenuCategory;
     const response = await invokeHandler(sut, {
       userId: 42,
       validated: { params: { restaurantId: 7, menuId: 4 }, body: { title: 'Sandwiches' } },
@@ -1018,7 +1036,7 @@ describe('RestaurantController createMenuCategory', () => {
       throw error;
     });
 
-    const sut = restaurantController.createMenuCategory;
+    const sut = restaurantCategoryController.createMenuCategory;
 
     await assert.rejects(
       () =>
@@ -1034,7 +1052,7 @@ describe('RestaurantController createMenuCategory', () => {
   });
 });
 
-describe('RestaurantController createMenu', () => {
+describe('RestaurantMenuController createMenu', () => {
   beforeEach(() => {
     registerRestaurant.mock.resetCalls();
     createMenu.mock.resetCalls();
@@ -1048,7 +1066,7 @@ describe('RestaurantController createMenu', () => {
       createdAt: new Date('2026-10-27T10:00:00.000Z'),
     }));
 
-    const response = await invokeHandler(restaurantController.createMenu, {
+    const response = await invokeHandler(restaurantMenuController.createMenu, {
       userId: 42,
       validated: { params: { restaurantId: 7 }, body: {} },
     });
@@ -1077,7 +1095,7 @@ describe('RestaurantController createMenu', () => {
       createdAt: new Date('2026-10-27T10:00:00.000Z'),
     }));
 
-    const response = await invokeHandler(restaurantController.createMenu, {
+    const response = await invokeHandler(restaurantMenuController.createMenu, {
       userId: 42,
       validated: { params: { restaurantId: 7 } },
     });
@@ -1093,7 +1111,7 @@ describe('RestaurantController createMenu', () => {
     });
 
     await assert.rejects(
-      () => invokeHandler(restaurantController.createMenu, { validated: { params: { restaurantId: 999 } } }),
+      () => invokeHandler(restaurantMenuController.createMenu, { validated: { params: { restaurantId: 999 } } }),
       (caught: unknown) => {
         assert.equal(caught, error);
         return true;

@@ -10,7 +10,7 @@ const listForRestaurant = mockFn();
 const cancelByRestaurant = mockFn();
 const updateRestaurantOrderStatus = mockFn();
 
-mock.module('../../src/services/restaurant.service.ts', {
+mock.module('../../src/services/restaurant/restaurant.service.ts', {
   namedExports: {
     restaurantService: {
       getById,

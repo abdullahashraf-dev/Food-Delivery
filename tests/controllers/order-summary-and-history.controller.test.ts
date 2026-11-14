@@ -38,7 +38,7 @@ let customerController: {
 
 before(async () => {
   ({ orderController } = await import('../../src/controllers/order.controller.ts'));
-  ({ restaurantController } = await import('../../src/controllers/restaurant.controller.ts'));
+  ({ restaurantController } = await import('../../src/controllers/restaurant/restaurant.controller.ts'));
   ({ customerController } = await import('../../src/controllers/customer.controller.ts'));
 });
 

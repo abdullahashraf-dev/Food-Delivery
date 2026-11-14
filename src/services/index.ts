@@ -13,7 +13,16 @@ export { paymentMethodService, PaymentMethodService } from './payment-method.ser
 export { categoryService, CategoryService } from './category.service';
 export { menuItemService, MenuItemService } from './menu-item.service';
 export { menuService, MenuService } from './menu.service';
+export {
+  restaurantCategoryService,
+  RestaurantCategoryService,
+} from './restaurant/restaurant-category.service';
+export {
+  restaurantMenuItemService,
+  RestaurantMenuItemService,
+} from './restaurant/restaurant-menu-item.service';
+export { restaurantMenuService, RestaurantMenuService } from './restaurant/restaurant-menu.service';
 export { restaurantAuthService, RestaurantAuthService } from './restaurant-auth.service';
-export { restaurantService, RestaurantService } from './restaurant.service';
+export { restaurantService, RestaurantService } from './restaurant/restaurant.service';
 export { restaurantOrderService, RestaurantOrderService } from './restaurant-order.service';
 
