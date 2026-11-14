@@ -1,13 +1,13 @@
 import { RestaurantStatus } from '../enums';
 import { AppError, RESTAURANT_ERRORS } from '../errors';
-import { Category, Item, Menu, Restaurant } from '../models';
+import { Category, Menu, MenuItem, Restaurant } from '../models';
 import { restaurantRepository } from '../repositories/restaurant.repository';
 import {
   CreateMenuCategoryInput,
   DeleteMenuCategoryInput,
   UpdateMenuCategoryInput,
 } from '../types/category';
-import { AddOwnedMenuItemInput } from '../types/menu-item';
+import { AddOwnedMenuItemInput, EditOwnedMenuItemInput } from '../types/menu-item';
 import { CreateMenuInput, CreateMenuResult } from '../types/menu';
 import {
   RegisterRestaurantInput,
@@ -100,12 +100,28 @@ export class RestaurantService {
     });
   }
 
-  async addMenuItem(input: AddOwnedMenuItemInput): Promise<Item> {
+  async addMenuItem(input: AddOwnedMenuItemInput): Promise<MenuItem> {
     await this.getRestaurantMenu(input.restaurantId, input.menuId, input.userId);
 
     return menuItemService.addMenuItem({
       restaurantId: input.restaurantId,
       menuId: input.menuId,
+      name: input.name,
+      price: input.price,
+      imagePath: input.imagePath,
+      description: input.description,
+      notes: input.notes,
+      categoryIds: input.categoryIds,
+    });
+  }
+
+  async editMenuItem(input: EditOwnedMenuItemInput): Promise<MenuItem> {
+    await this.getRestaurantMenu(input.restaurantId, input.menuId, input.userId);
+
+    return menuItemService.editMenuItem({
+      restaurantId: input.restaurantId,
+      menuId: input.menuId,
+      itemId: input.itemId,
       name: input.name,
       price: input.price,
       imagePath: input.imagePath,

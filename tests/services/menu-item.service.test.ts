@@ -6,6 +6,8 @@ import { mockFn } from '../helpers/mock-fn';
 
 const getCategoriesOnMenu = mockFn();
 const insertMenuItem = mockFn();
+const getMenuItem = mockFn();
+const updateMenuItem = mockFn();
 
 mock.module('../../src/services/category.service.ts', {
   namedExports: {
@@ -19,6 +21,8 @@ mock.module('../../src/repositories/menu-item.repository.ts', {
   namedExports: {
     menuItemRepository: {
       insertMenuItem,
+      getMenuItem,
+      updateMenuItem,
     },
   },
 });
@@ -32,6 +36,8 @@ before(async () => {
 beforeEach(() => {
   getCategoriesOnMenu.mock.resetCalls();
   insertMenuItem.mock.resetCalls();
+  getMenuItem.mock.resetCalls();
+  updateMenuItem.mock.resetCalls();
 });
 
 const input = {
@@ -71,6 +77,7 @@ describe('MenuItemService addMenuItem', () => {
     assert.deepEqual(getCategoriesOnMenu.mock.calls[0].arguments, [4, [2, 1]]);
     assert.deepEqual(insertMenuItem.mock.calls[0].arguments[0], {
       restaurantId: 7,
+      menuId: 4,
       name: 'Falafel',
       price: '12.50',
       imagePath: 'https://cdn.example.com/falafel.png',
@@ -99,5 +106,77 @@ describe('MenuItemService addMenuItem', () => {
     );
 
     assert.equal(insertMenuItem.mock.calls.length, 0);
+  });
+});
+
+describe('MenuItemService editMenuItem', () => {
+  const edit = {
+    restaurantId: 7,
+    menuId: 4,
+    itemId: 10,
+    name: 'Falafel plate',
+  };
+
+  it('saves the fields that were sent and leaves categories unchanged', async () => {
+    const saved = { itemId: 10, name: 'Falafel plate', isAvailable: true, categories: [] };
+    getMenuItem.mock.mockImplementation(async () => ({ itemId: 10 }));
+    updateMenuItem.mock.mockImplementation(async () => saved);
+    const sut = service;
+
+    const result = await sut.editMenuItem(edit);
+
+    assert.equal(getCategoriesOnMenu.mock.calls.length, 0);
+    assert.equal(updateMenuItem.mock.calls[0].arguments[0].name, 'Falafel plate');
+    assert.equal(updateMenuItem.mock.calls[0].arguments[0].categoryIds, undefined);
+    assert.equal(result, saved);
+  });
+
+  it('replaces the categories on this menu when category ids are sent', async () => {
+    getMenuItem.mock.mockImplementation(async () => ({ itemId: 10 }));
+    getCategoriesOnMenu.mock.mockImplementation(async () => [{ categoryId: 3, menuId: 4 }]);
+    updateMenuItem.mock.mockImplementation(async () => ({ itemId: 10, categories: [{ categoryId: 3 }] }));
+    const sut = service;
+
+    await sut.editMenuItem({ ...edit, categoryIds: [3, 3] });
+
+    assert.deepEqual(getCategoriesOnMenu.mock.calls[0].arguments, [4, [3, 3]]);
+    assert.deepEqual(updateMenuItem.mock.calls[0].arguments[0].categoryIds, [3]);
+  });
+
+  it('does not save when the item is not on the menu', async () => {
+    getMenuItem.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.editMenuItem(edit),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.ITEM_NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(updateMenuItem.mock.calls.length, 0);
+    assert.equal(getCategoriesOnMenu.mock.calls.length, 0);
+  });
+
+  it('does not save when a category is not on the menu', async () => {
+    getMenuItem.mock.mockImplementation(async () => ({ itemId: 10 }));
+    getCategoriesOnMenu.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.CATEGORY_NOT_FOUND);
+    });
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.editMenuItem({ ...edit, categoryIds: [9] }),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.message, RESTAURANT_ERRORS.CATEGORY_NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(updateMenuItem.mock.calls.length, 0);
   });
 });

@@ -179,6 +179,24 @@ export class RestaurantController {
     res.status(HttpStatus.CREATED).json(ok(toCreatedMenuItemResponse(item), 'Item added'));
   });
 
+  public editMenuItem: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, body } = req.validated!;
+    const item = await restaurantService.editMenuItem({
+      restaurantId: params.restaurantId,
+      menuId: params.menuId,
+      itemId: params.itemId,
+      userId: req.userId!,
+      name: body.name,
+      price: body.price,
+      imagePath: body.imagePath,
+      description: body.description,
+      notes: body.notes,
+      categoryIds: body.categoryIds,
+    });
+
+    res.status(HttpStatus.OK).json(ok(toCreatedMenuItemResponse(item), 'Item updated'));
+  });
+
   public createMenuCategory: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, body } = req.validated!;
     const category = await restaurantService.createMenuCategory({

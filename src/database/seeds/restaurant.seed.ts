@@ -4,7 +4,7 @@ import { Cart } from '../../models/cart/cart.entity';
 import { CartItem } from '../../models/cart/cart-item.entity';
 import { Category } from '../../models/category.entity';
 import { Customer } from '../../models/customer.entity';
-import { Item } from '../../models/cart/item.entity';
+import { MenuItem } from '../../models/menu-item.entity';
 import { Menu } from '../../models/menu.entity';
 import { PaymentMethod } from '../../models/payment-method.entity';
 import { Restaurant } from '../../models/restaurant.entity';
@@ -347,7 +347,7 @@ async function ensureCheckoutCartItem(cart: Cart): Promise<void> {
     return;
   }
 
-  const item = await AppDataSource.getRepository(Item).findOneBy({ name: 'Classic Smash' });
+  const item = await AppDataSource.getRepository(MenuItem).findOneBy({ name: 'Classic Smash' });
 
   if (!item) {
     throw new Error('Classic Smash was not seeded; cannot fill the customer cart');
@@ -371,7 +371,7 @@ async function seedRestaurant(seed: SeedRestaurant): Promise<void> {
   const restaurants = AppDataSource.getRepository(Restaurant);
   const menus = AppDataSource.getRepository(Menu);
   const categories = AppDataSource.getRepository(Category);
-  const items = AppDataSource.getRepository(Item);
+  const items = AppDataSource.getRepository(MenuItem);
 
   const owner = await upsertUser({
     ...seed.owner,
@@ -462,6 +462,7 @@ async function seedRestaurant(seed: SeedRestaurant): Promise<void> {
     if (!item) {
       item = items.create({
         restaurantId: restaurant.restaurantId,
+        menuId: menu.menuId,
         name: itemSeed.name,
         description: itemSeed.description,
         price: itemSeed.price,
@@ -471,6 +472,7 @@ async function seedRestaurant(seed: SeedRestaurant): Promise<void> {
         categories: linkedCategories,
       });
     } else {
+      item.menuId = menu.menuId;
       item.categories = linkedCategories;
     }
 

@@ -21,6 +21,8 @@ export { RestaurantIdParamsDto } from './restaurant/restaurant-id.params.dto';
 export { CreateMenuDto } from './restaurant/create-menu.dto';
 export { CreateCategoryDto } from './restaurant/create-category.dto';
 export { CreateMenuItemDto } from './restaurant/create-menu-item.dto';
+export { UpdateMenuItemDto } from './restaurant/update-menu-item.dto';
+export { MenuItemParamsDto } from './restaurant/menu-item.params.dto';
 export {
   CreatedMenuItemCategoryDto,
   CreatedMenuItemResponseDto,

@@ -21,6 +21,7 @@ const updateMenuCategory = mockFn();
 const deleteMenuCategory = mockFn();
 const createMenuCategory = mockFn();
 const addMenuItem = mockFn();
+const editMenuItem = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -40,6 +41,7 @@ mock.module('../../src/services/index.ts', {
       deleteMenuCategory,
       createMenuCategory,
       addMenuItem,
+      editMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -65,6 +67,7 @@ let restaurantController: {
   deleteMenuCategory: RequestHandler;
   createMenuCategory: RequestHandler;
   addMenuItem: RequestHandler;
+  editMenuItem: RequestHandler;
 };
 
 const registerBody = {
@@ -907,6 +910,65 @@ describe('RestaurantController addMenuItem', () => {
               notes: null,
               categoryIds: [9],
             },
+          },
+        }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantController editMenuItem', () => {
+  beforeEach(() => {
+    editMenuItem.mock.resetCalls();
+  });
+
+  it('returns 200 with the updated item', async () => {
+    editMenuItem.mock.mockImplementation(async () => ({
+      itemId: 10,
+      restaurantId: 7,
+      name: 'Falafel plate',
+      description: null,
+      price: '12.50',
+      imagePath: 'https://cdn.example.com/falafel.png',
+      notes: null,
+      isAvailable: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+      categories: [{ categoryId: 2, title: 'Plates', isActive: true }],
+    }));
+
+    const sut = restaurantController.editMenuItem;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: {
+        params: { restaurantId: 7, menuId: 4, itemId: 10 },
+        body: { name: 'Falafel plate', categoryIds: [2] },
+      },
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Item updated');
+    assert.equal(response.body.data.categories[0].categoryId, 2);
+    assert.equal(editMenuItem.mock.calls[0].arguments[0].itemId, 10);
+  });
+
+  it('forwards not found when the item is not on the menu', async () => {
+    const error = AppError.notFound(RESTAURANT_ERRORS.ITEM_NOT_FOUND);
+    editMenuItem.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantController.editMenuItem;
+
+    await assert.rejects(
+      () =>
+        invokeHandler(sut, {
+          userId: 42,
+          validated: {
+            params: { restaurantId: 7, menuId: 4, itemId: 10 },
+            body: { name: 'Falafel plate' },
           },
         }),
       (caught: unknown) => {

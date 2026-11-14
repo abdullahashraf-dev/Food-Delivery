@@ -1,5 +1,6 @@
 export type AddMenuItemData = {
   restaurantId: number;
+  menuId: number;
   name: string;
   price: string;
   imagePath: string;

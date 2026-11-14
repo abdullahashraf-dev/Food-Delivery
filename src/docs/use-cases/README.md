@@ -2058,6 +2058,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [Update category](#update-category) | `PATCH /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` | [flowchart](./restaurant/update-category/update-category-flowchart.md) | [sequence](./restaurant/update-category/update-category-sequence-diagram.md) |
 | [Delete category](#delete-category) | `DELETE /restaurants/:restaurantId/menus/:menuId/categories/:categoryId` | [flowchart](./restaurant/delete-category/delete-category-flowchart.md) | [sequence](./restaurant/delete-category/delete-category-sequence-diagram.md) |
 | [Add item](#add-item) | `POST /restaurants/:restaurantId/menus/:menuId/items` | [flowchart](./restaurant/add-item/add-item-flowchart.md) | [sequence](./restaurant/add-item/add-item-sequence-diagram.md) |
+| [Edit menu item](#edit-menu-item) | `PATCH /restaurants/:restaurantId/menus/:menuId/items/:itemId` | [flowchart](./restaurant/edit-item/edit-item-flowchart.md) | [sequence](./restaurant/edit-item/edit-item-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2734,6 +2735,77 @@ sequenceDiagram
             Store-->>MenuItems: menu item
             MenuItems-->>API: menu item
             API-->>Client: 201 Created { item }
+        end
+    end
+```
+
+---
+
+### Edit menu item
+
+`PATCH /restaurants/:restaurantId/menus/:menuId/items/:itemId` — update the fields an admin sends for a menu item on a menu they own. The menu item belongs to that menu. Omitted fields stay as they are. An empty body is **400**. Sending `categoryIds` replaces the categories of that menu item on this menu; an empty list is **400**, and a category that is not on this menu is **404** with nothing saved. An `isAvailable` field is ignored. A missing or non-admin token is **401**. A missing restaurant, a menu on another restaurant, a caller who does not own the restaurant, or a menu item that is not on this menu is **404**.
+
+#### Flowchart
+
+```mermaid
+flowchart TD
+    Start(["PATCH /restaurants/:restaurantId/menus/:menuId/items/:itemId"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{At least one valid item field?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Owned{Menu belongs to a restaurant this caller owns?}
+    Owned -- No --> Res404[Return 404 Menu not found]
+    Owned -- Yes --> Item{Item is on this menu?}
+    Item -- No --> Res404b[Return 404 Item not found]
+    Item -- Yes --> Categories{Category ids, if sent, are all on this menu?}
+    Categories -- No --> Res404c[Return 404 Category not found]
+    Categories -- Yes --> Save[(Save the sent fields and replace categories on this menu)]
+    Save --> Res200([Return 200 OK + Item])
+```
+
+#### Sequence
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant Restaurants as Restaurant Service
+    participant RestaurantStore as Restaurant Repository
+    participant MenuItems as Menu Item Service
+    participant Categories as Category Service
+    participant Store as Menu Item Repository
+
+    Client->>API: PATCH /restaurants/:restaurantId/menus/:menuId/items/:itemId<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else the body is empty or a field is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>Restaurants: editMenuItem(restaurantId, menuId, itemId, userId, changes)
+        Restaurants->>RestaurantStore: getRestaurantMenu(restaurantId, menuId, userId)
+
+        alt menu is missing, or the caller does not own its restaurant
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else the item is not on this menu
+            Restaurants->>MenuItems: editMenuItem(restaurantId, menuId, itemId, changes)
+            MenuItems->>Store: getMenuItem(restaurantId, menuId, itemId)
+            Store-->>API: 404 Item not found
+            API-->>Client: 404 Item not found
+        else a sent category is not on this menu
+            MenuItems->>Categories: getCategoriesOnMenu(menuId, categoryIds)
+            Categories-->>API: 404 Category not found
+            API-->>Client: 404 Category not found
+        else the sent fields are valid
+            MenuItems->>Store: update the item and replace its categories on this menu
+            Store-->>MenuItems: menu item
+            MenuItems-->>API: menu item
+            API-->>Client: 200 OK { item }
         end
     end
 ```
