@@ -68,6 +68,13 @@ export class MenuItemRepository {
     );
   }
 
+  async disableMenuItem(itemId: number): Promise<void> {
+    await AppDataSource.getRepository(MenuItem).update(
+      { itemId },
+      { isAvailable: false, updatedAt: new Date() },
+    );
+  }
+
   async updateMenuItem(input: EditMenuItemInput): Promise<MenuItem | null> {
     return AppDataSource.transaction(async (manager) => {
       await this.writeMenuItemFields(manager, input);

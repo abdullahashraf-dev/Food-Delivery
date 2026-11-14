@@ -137,4 +137,31 @@ restaurantMenuItemRoutes.post(
   restaurantMenuItemController.enableMenuItem,
 );
 
+registry.registerPath({
+  method: 'post',
+  path: '/restaurants/{restaurantId}/menus/{menuId}/items/{itemId}/disable',
+  tags: ['Restaurant & Menu Management'],
+  summary: 'Disable a menu item',
+  description:
+    'Makes a menu item unavailable on a menu owned by the authenticated restaurant admin. An item that is already unavailable returns 200 and nothing is written. An item that is not on this menu, including one that is removed, returns 404 and nothing is written. A missing restaurant, a menu on another restaurant, or a caller who does not own the restaurant returns 404.',
+  security: RESTAURANT_BEARER_SECURITY,
+  request: { params: MenuItemParamsDto },
+  responses: {
+    200: {
+      description: 'Item disabled',
+      content: { 'application/json': { schema: successResponse(CreatedMenuItemResponseDto) } },
+    },
+    400: { description: 'Invalid item id', content: errorContent },
+    401: { description: 'Authentication required', content: errorContent },
+    404: { description: 'Menu or item not found for this caller', content: errorContent },
+  },
+});
+
+restaurantMenuItemRoutes.post(
+  '/:restaurantId/menus/:menuId/items/:itemId/disable',
+  requireRestaurantAdminAuth,
+  validateRequest({ params: MenuItemParamsDto }),
+  restaurantMenuItemController.disableMenuItem,
+);
+
 export { restaurantMenuItemRoutes };

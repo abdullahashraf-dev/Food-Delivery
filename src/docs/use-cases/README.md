@@ -2061,6 +2061,7 @@ A restaurant admin reads and changes the restaurant they own with a restaurant-a
 | [Edit menu item](#edit-menu-item) | `PATCH /restaurants/:restaurantId/menus/:menuId/items/:itemId` | [flowchart](./restaurant/edit-item/edit-item-flowchart.md) | [sequence](./restaurant/edit-item/edit-item-sequence-diagram.md) |
 | [Remove menu item](#remove-menu-item) | `DELETE /restaurants/:restaurantId/menus/:menuId/items/:itemId` | [flowchart](./restaurant/remove-item/remove-item-flowchart.md) | [sequence](./restaurant/remove-item/remove-item-sequence-diagram.md) |
 | [Enable menu item](#enable-menu-item) | `POST /restaurants/:restaurantId/menus/:menuId/items/:itemId/enable` | [flowchart](./restaurant/enable-item/enable-item-flowchart.md) | [sequence](./restaurant/enable-item/enable-item-sequence-diagram.md) |
+| [Disable menu item](#disable-menu-item) | `POST /restaurants/:restaurantId/menus/:menuId/items/:itemId/disable` | [flowchart](./restaurant/disable-item/disable-item-flowchart.md) | [sequence](./restaurant/disable-item/disable-item-sequence-diagram.md) |
 | [View restaurant](#view-restaurant) | `GET /restaurants/:restaurantId` | [flowchart](./restaurant/view/view-restaurant-flowchart.md) | [sequence](./restaurant/view/view-restaurant-sequence-diagram.md) |
 | [Update restaurant](#update-restaurant) | `PATCH /restaurants/:restaurantId` | [flowchart](./restaurant/update/update-restaurant-flowchart.md) | [sequence](./restaurant/update/update-restaurant-sequence-diagram.md) |
 | [Enable restaurant](#enable-restaurant) | `POST /restaurants/:restaurantId/enable` | [flowchart](./restaurant/enable/enable-restaurant-flowchart.md) | [sequence](./restaurant/enable/enable-restaurant-sequence-diagram.md) |
@@ -2930,6 +2931,72 @@ sequenceDiagram
         else the item is unavailable
             RestaurantItems->>MenuItems: enableMenuItem(restaurantId, menuId, itemId)
             MenuItems->>Store: enableMenuItem(itemId)
+            Store-->>MenuItems: menu item
+            MenuItems-->>API: menu item
+            API-->>Client: 200 OK + Item
+        end
+    end
+```
+
+---
+
+### Disable menu item
+
+`POST /restaurants/:restaurantId/menus/:menuId/items/:itemId/disable` — make a menu item unavailable on a menu owned by the authenticated admin. An item that is already unavailable returns **200** and nothing is written. A missing or non-admin token is **401**. An invalid id is **400**. A missing restaurant, a menu on another restaurant, or a caller who does not own the restaurant is **404** `Menu not found`. An item that is not on this menu, including one that is removed, is **404** `Item not found` and nothing is written.
+
+```mermaid
+flowchart TD
+    Start(["POST /restaurants/:restaurantId/menus/:menuId/items/:itemId/disable"]) --> Auth{Valid restaurant admin Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Validate{Valid ids?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Owned{Menu belongs to a restaurant this caller owns?}
+    Owned -- No --> Res404[Return 404 Menu not found]
+    Owned -- Yes --> Item{Item is on this menu?}
+    Item -- No --> Res404b[Return 404 Item not found]
+    Item -- Yes --> Available{Already unavailable?}
+    Available -- Yes --> Res200([Return 200 OK + Item])
+    Available -- No --> Save[(Set isAvailable false)]
+    Save --> Res200
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Restaurant Client
+    participant API as Restaurant Menu Item Controller
+    participant Auth as requireRestaurantAdminAuth
+    participant RestaurantItems as Restaurant Menu Item Service
+    participant Restaurants as Restaurant Service
+    participant MenuItems as Menu Item Service
+    participant Store as Menu Item Repository
+
+    Client->>API: POST /restaurants/:restaurantId/menus/:menuId/items/:itemId/disable<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify restaurant admin access token
+
+    alt access token missing, invalid, or not a restaurant admin
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else an id is invalid
+        API-->>Client: 400 Bad Request
+    else valid restaurant admin
+        API->>RestaurantItems: disableOwnedMenuItem(restaurantId, menuId, itemId, userId)
+        RestaurantItems->>Restaurants: getRestaurantMenu(restaurantId, menuId, userId)
+
+        alt menu is missing, or the caller does not own its restaurant
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else the item is not on this menu
+            RestaurantItems->>MenuItems: disableMenuItem(restaurantId, menuId, itemId)
+            MenuItems->>Store: getMenuItemWithCategories(restaurantId, menuId, itemId)
+            Store-->>API: 404 Item not found
+            API-->>Client: 404 Item not found
+        else the item is already unavailable
+            MenuItems-->>API: menu item
+            API-->>Client: 200 OK + Item
+        else the item is available
+            RestaurantItems->>MenuItems: disableMenuItem(restaurantId, menuId, itemId)
+            MenuItems->>Store: disableMenuItem(itemId)
             Store-->>MenuItems: menu item
             MenuItems-->>API: menu item
             API-->>Client: 200 OK + Item

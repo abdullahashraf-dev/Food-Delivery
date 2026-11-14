@@ -27,6 +27,7 @@ const addMenuItem = mockFn();
 const editMenuItem = mockFn();
 const removeMenuItem = mockFn();
 const enableMenuItem = mockFn();
+const disableMenuItem = mockFn();
 const login = mockFn();
 const refresh = mockFn();
 const logout = mockFn();
@@ -66,6 +67,7 @@ mock.module('../../src/services/index.ts', {
       editOwnedMenuItem: editMenuItem,
       removeOwnedMenuItem: removeMenuItem,
       enableOwnedMenuItem: enableMenuItem,
+      disableOwnedMenuItem: disableMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -199,6 +201,7 @@ const resetAllMocks = () => {
     editMenuItem,
     removeMenuItem,
     enableMenuItem,
+    disableMenuItem,
     login,
     refresh,
     logout,
@@ -1049,6 +1052,52 @@ describe('POST /restaurants/:restaurantId/menus/:menuId/items/:itemId/enable (in
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ITEM_ID);
     assert.equal(enableMenuItem.mock.calls.length, 0);
+  });
+});
+
+describe('POST /restaurants/:restaurantId/menus/:menuId/items/:itemId/disable (integration)', () => {
+  beforeEach(resetAllMocks);
+
+  it('disables the item for the owning admin', async () => {
+    disableMenuItem.mock.mockImplementation(async () => ({
+      itemId: 10,
+      restaurantId: 7,
+      name: 'Falafel',
+      description: null,
+      price: '12.50',
+      imagePath: 'https://cdn.example.com/falafel.png',
+      notes: null,
+      isAvailable: false,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+      categories: [{ categoryId: 1, title: 'Sandwiches', isActive: true }],
+    }));
+
+    const response = await post('/restaurants/7/menus/4/items/10/disable', undefined, ownerToken());
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Item disabled');
+    assert.equal(response.body.data.isAvailable, false);
+    assert.deepEqual(disableMenuItem.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      itemId: 10,
+      userId: OWNER_USER_ID,
+    });
+  });
+
+  it('returns 401 without a token', async () => {
+    const response = await post('/restaurants/7/menus/4/items/10/disable');
+
+    assert.equal(response.statusCode, 401);
+    assert.equal(disableMenuItem.mock.calls.length, 0);
+  });
+
+  it('returns 400 for a non-numeric item id', async () => {
+    const response = await post('/restaurants/7/menus/4/items/abc/disable', undefined, ownerToken());
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ITEM_ID);
+    assert.equal(disableMenuItem.mock.calls.length, 0);
   });
 });
 

@@ -1,7 +1,13 @@
 import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { MenuItem } from '../models';
 import { menuItemRepository } from '../repositories/menu-item.repository';
-import { AddMenuItemInput, EditMenuItemInput, EnableMenuItemInput, RemoveMenuItemInput } from '../types/menu-item';
+import {
+  AddMenuItemInput,
+  DisableMenuItemInput,
+  EditMenuItemInput,
+  EnableMenuItemInput,
+  RemoveMenuItemInput,
+} from '../types/menu-item';
 import { categoryService } from './category.service';
 
 export class MenuItemService {
@@ -39,6 +45,12 @@ export class MenuItemService {
     return menuItem;
   }
 
+  async disableMenuItem(input: DisableMenuItemInput): Promise<MenuItem> {
+    const menuItem = await this.getMenuItemWithCategories(input);
+    await this.markMenuItemUnavailable(menuItem);
+    return menuItem;
+  }
+
   private async getMenuItem(input: RemoveMenuItemInput): Promise<MenuItem> {
     const menuItem = await menuItemRepository.getMenuItem(input);
     if (!menuItem) {
@@ -47,7 +59,9 @@ export class MenuItemService {
     return menuItem;
   }
 
-  private async getMenuItemWithCategories(input: EnableMenuItemInput): Promise<MenuItem> {
+  private async getMenuItemWithCategories(
+    input: EnableMenuItemInput | DisableMenuItemInput,
+  ): Promise<MenuItem> {
     const menuItem = await menuItemRepository.getMenuItemWithCategories(input);
     if (!menuItem) {
       throw AppError.notFound(RESTAURANT_ERRORS.ITEM_NOT_FOUND);
@@ -62,6 +76,15 @@ export class MenuItemService {
 
     await menuItemRepository.enableMenuItem(menuItem.itemId);
     menuItem.isAvailable = true;
+  }
+
+  private async markMenuItemUnavailable(menuItem: MenuItem): Promise<void> {
+    if (!menuItem.isAvailable) {
+      return;
+    }
+
+    await menuItemRepository.disableMenuItem(menuItem.itemId);
+    menuItem.isAvailable = false;
   }
 
   private async categoriesForEdit(
