@@ -1,6 +1,7 @@
 import { MenuItem } from '../../models';
 import {
   AddOwnedMenuItemInput,
+  DisableOwnedMenuItemInput,
   EditOwnedMenuItemInput,
   EnableOwnedMenuItemInput,
   RemoveOwnedMenuItemInput,
@@ -31,6 +32,12 @@ export class RestaurantMenuItemService {
     await restaurantService.getRestaurantMenu(input.restaurantId, input.menuId, input.userId);
 
     return menuItemService.enableMenuItem(input);
+  }
+
+  async disableOwnedMenuItem(input: DisableOwnedMenuItemInput): Promise<MenuItem> {
+    await restaurantService.getRestaurantMenu(input.restaurantId, input.menuId, input.userId);
+
+    return menuItemService.disableMenuItem(input);
   }
 }
 

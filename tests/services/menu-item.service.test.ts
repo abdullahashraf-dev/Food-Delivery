@@ -12,6 +12,7 @@ const updateMenuItem = mockFn();
 const softDeleteMenuItem = mockFn();
 const getMenuItemWithCategories = mockFn();
 const enableMenuItem = mockFn();
+const disableMenuItem = mockFn();
 const getRestaurantMenu = mockFn();
 
 mock.module('../../src/services/restaurant/restaurant.service.ts', {
@@ -39,6 +40,7 @@ mock.module('../../src/repositories/menu-item.repository.ts', {
       softDeleteMenuItem,
       getMenuItemWithCategories,
       enableMenuItem,
+      disableMenuItem,
     },
   },
 });
@@ -61,6 +63,7 @@ beforeEach(() => {
   softDeleteMenuItem.mock.resetCalls();
   getMenuItemWithCategories.mock.resetCalls();
   enableMenuItem.mock.resetCalls();
+  disableMenuItem.mock.resetCalls();
   getRestaurantMenu.mock.resetCalls();
 });
 
@@ -371,5 +374,81 @@ describe('RestaurantMenuItemService enableOwnedMenuItem', () => {
     });
 
     assert.equal(enableMenuItem.mock.calls.length, 0);
+  });
+});
+
+describe('MenuItemService disableMenuItem', () => {
+  const item = { restaurantId: 7, menuId: 4, itemId: 10 };
+
+  it('makes an available item unavailable', async () => {
+    const stored = { itemId: 10, isAvailable: true, categories: [{ categoryId: 1 }] };
+    getMenuItemWithCategories.mock.mockImplementation(async () => stored);
+    disableMenuItem.mock.mockImplementation(async () => undefined);
+    const sut = service;
+
+    const result = await sut.disableMenuItem(item);
+
+    assert.equal(disableMenuItem.mock.calls[0].arguments[0], 10);
+    assert.equal(result.isAvailable, false);
+  });
+
+  it('does not write when the item is already unavailable', async () => {
+    const stored = { itemId: 10, isAvailable: false };
+    getMenuItemWithCategories.mock.mockImplementation(async () => stored);
+    const sut = service;
+
+    const result = await sut.disableMenuItem(item);
+
+    assert.equal(disableMenuItem.mock.calls.length, 0);
+    assert.equal(result, stored);
+  });
+
+  it('does not disable an item that is not on the menu', async () => {
+    getMenuItemWithCategories.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.disableMenuItem(item),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.ITEM_NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(disableMenuItem.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantMenuItemService disableOwnedMenuItem', () => {
+  const item = { restaurantId: 7, menuId: 4, itemId: 10, userId: 42 };
+
+  it('disables the item after confirming the caller owns the menu', async () => {
+    const stored = { itemId: 10, isAvailable: true };
+    getRestaurantMenu.mock.mockImplementation(async () => undefined);
+    getMenuItemWithCategories.mock.mockImplementation(async () => stored);
+    disableMenuItem.mock.mockImplementation(async () => undefined);
+    const sut = restaurantMenuItem;
+
+    const result = await sut.disableOwnedMenuItem(item);
+
+    assert.deepEqual(getRestaurantMenu.mock.calls[0].arguments, [7, 4, 42]);
+    assert.equal(result.isAvailable, false);
+  });
+
+  it('does not disable an item when the menu is not owned', async () => {
+    getRestaurantMenu.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    });
+    const sut = restaurantMenuItem;
+
+    await assert.rejects(() => sut.disableOwnedMenuItem(item), (error: unknown) => {
+      assert.ok(error instanceof AppError);
+      assert.equal(error.statusCode, 404);
+      return true;
+    });
+
+    assert.equal(disableMenuItem.mock.calls.length, 0);
   });
 });
