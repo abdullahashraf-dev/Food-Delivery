@@ -23,6 +23,7 @@ const createMenuCategory = mockFn();
 const addMenuItem = mockFn();
 const editMenuItem = mockFn();
 const removeMenuItem = mockFn();
+const enableMenuItem = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -50,6 +51,7 @@ mock.module('../../src/services/index.ts', {
       addOwnedMenuItem: addMenuItem,
       editOwnedMenuItem: editMenuItem,
       removeOwnedMenuItem: removeMenuItem,
+      enableOwnedMenuItem: enableMenuItem,
     },
     restaurantOrderService: {
       listOrders: mockFn(),
@@ -86,6 +88,7 @@ let restaurantMenuItemController: {
   addMenuItem: RequestHandler;
   editMenuItem: RequestHandler;
   removeMenuItem: RequestHandler;
+  enableMenuItem: RequestHandler;
 };
 
 const registerBody = {
@@ -1032,6 +1035,64 @@ describe('RestaurantMenuItemController removeMenuItem', () => {
     });
 
     const sut = restaurantMenuItemController.removeMenuItem;
+
+    await assert.rejects(
+      () =>
+        invokeHandler(sut, {
+          userId: 42,
+          validated: { params: { restaurantId: 7, menuId: 4, itemId: 10 } },
+        }),
+      (caught: unknown) => {
+        assert.equal(caught, error);
+        return true;
+      },
+    );
+  });
+});
+
+describe('RestaurantMenuItemController enableMenuItem', () => {
+  beforeEach(() => {
+    enableMenuItem.mock.resetCalls();
+  });
+
+  it('returns 200 with the available item', async () => {
+    enableMenuItem.mock.mockImplementation(async () => ({
+      itemId: 10,
+      restaurantId: 7,
+      name: 'Falafel',
+      description: null,
+      price: '12.50',
+      imagePath: 'https://cdn.example.com/falafel.png',
+      notes: null,
+      isAvailable: true,
+      createdAt: new Date('2026-10-27T10:00:00.000Z'),
+      categories: [{ categoryId: 1, title: 'Sandwiches', isActive: true }],
+    }));
+
+    const sut = restaurantMenuItemController.enableMenuItem;
+    const response = await invokeHandler(sut, {
+      userId: 42,
+      validated: { params: { restaurantId: 7, menuId: 4, itemId: 10 } },
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Item enabled');
+    assert.equal(response.body.data.isAvailable, true);
+    assert.deepEqual(enableMenuItem.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      itemId: 10,
+      userId: 42,
+    });
+  });
+
+  it('forwards not found when the item is not on the menu', async () => {
+    const error = AppError.notFound(RESTAURANT_ERRORS.ITEM_NOT_FOUND);
+    enableMenuItem.mock.mockImplementation(async () => {
+      throw error;
+    });
+
+    const sut = restaurantMenuItemController.enableMenuItem;
 
     await assert.rejects(
       () =>

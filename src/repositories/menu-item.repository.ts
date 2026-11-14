@@ -61,6 +61,13 @@ export class MenuItemRepository {
     await AppDataSource.getRepository(MenuItem).softDelete({ itemId });
   }
 
+  async enableMenuItem(itemId: number): Promise<void> {
+    await AppDataSource.getRepository(MenuItem).update(
+      { itemId },
+      { isAvailable: true, updatedAt: new Date() },
+    );
+  }
+
   async updateMenuItem(input: EditMenuItemInput): Promise<MenuItem | null> {
     return AppDataSource.transaction(async (manager) => {
       await this.writeMenuItemFields(manager, input);
