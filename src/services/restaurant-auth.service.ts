@@ -11,7 +11,7 @@ import {
 } from '../shared/jwt';
 import { LoginInput, RefreshInput, RestaurantAdminSession } from '../types/auth';
 import { refreshTokenService } from './refresh-token.service';
-import { restaurantService } from './restaurant.service';
+import { restaurantService } from './restaurant/restaurant.service';
 import { userService } from './user.service';
 
 export class RestaurantAuthService {

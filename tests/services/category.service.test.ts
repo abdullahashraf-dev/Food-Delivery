@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
 import type { CategoryService } from '../../src/services/category.service';
+import type { RestaurantCategoryService } from '../../src/services/restaurant/restaurant-category.service';
 import { mockFn } from '../helpers/mock-fn';
 
 const getCategoriesByMenuId = mockFn();
@@ -12,6 +13,15 @@ const updateCategory = mockFn();
 const checkCategoryHasItems = mockFn();
 const deleteCategoryIfEmpty = mockFn();
 const insertCategory = mockFn();
+const getRestaurantMenu = mockFn();
+
+mock.module('../../src/services/restaurant/restaurant.service.ts', {
+  namedExports: {
+    restaurantService: {
+      getRestaurantMenu,
+    },
+  },
+});
 
 mock.module('../../src/repositories/category.repository.ts', {
   namedExports: {
@@ -29,9 +39,13 @@ mock.module('../../src/repositories/category.repository.ts', {
 });
 
 let service: CategoryService;
+let restaurantCategory: RestaurantCategoryService;
 
 before(async () => {
   ({ categoryService: service } = await import('../../src/services/category.service.ts'));
+  ({ restaurantCategoryService: restaurantCategory } = await import(
+    '../../src/services/restaurant/restaurant-category.service.ts'
+  ));
 });
 
 beforeEach(() => {
@@ -43,6 +57,7 @@ beforeEach(() => {
   checkCategoryHasItems.mock.resetCalls();
   deleteCategoryIfEmpty.mock.resetCalls();
   insertCategory.mock.resetCalls();
+  getRestaurantMenu.mock.resetCalls();
 });
 
 describe('CategoryService listCategories', () => {
@@ -287,5 +302,41 @@ describe('CategoryService getCategoriesOnMenu', () => {
         return true;
       },
     );
+  });
+});
+
+describe('RestaurantCategoryService createMenuCategory', () => {
+  const input = { restaurantId: 7, menuId: 4, userId: 42, title: 'Sandwiches' };
+
+  it('creates the category after confirming the caller owns the menu', async () => {
+    getRestaurantMenu.mock.mockImplementation(async () => undefined);
+    findCategoryByTitle.mock.mockImplementation(async () => null);
+    insertCategory.mock.mockImplementation(async () => ({
+      categoryId: 1,
+      menuId: 4,
+      title: 'Sandwiches',
+      isActive: true,
+    }));
+    const sut = restaurantCategory;
+
+    const result = await sut.createMenuCategory(input);
+
+    assert.deepEqual(getRestaurantMenu.mock.calls[0].arguments, [7, 4, 42]);
+    assert.equal(result.categoryId, 1);
+  });
+
+  it('does not create a category when the menu is not owned', async () => {
+    getRestaurantMenu.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    });
+    const sut = restaurantCategory;
+
+    await assert.rejects(() => sut.createMenuCategory(input), (error: unknown) => {
+      assert.ok(error instanceof AppError);
+      assert.equal(error.statusCode, 404);
+      return true;
+    });
+
+    assert.equal(insertCategory.mock.calls.length, 0);
   });
 });

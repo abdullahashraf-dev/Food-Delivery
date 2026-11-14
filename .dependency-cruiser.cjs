@@ -60,9 +60,20 @@ module.exports = {
     {
       name: 'services-own-repository-only',
       comment:
-        'A service uses only its own module repository file. Cross-module data goes through that module’s service. Do not import the repositories barrel. Shared shapes live in src/types/<module>.',
+        'A service uses only the repository file with the same name, in any folder. To read or change another module, call that module’s service, which calls its own repository. Do not import the repositories barrel.',
       severity: 'error',
       from: { path: '^src/services/([^/]+)\\.service\\.ts$' },
+      to: {
+        path: '^src/repositories',
+        pathNot: '^src/repositories/$1\\.repository\\.ts$',
+      },
+    },
+    {
+      name: 'nested-services-own-repository-only',
+      comment:
+        'The same boundary for a service grouped in a folder. The file name is the module name, and that is the only repository file the service may import.',
+      severity: 'error',
+      from: { path: '^src/services/[^/]+/([^/]+)\\.service\\.ts$' },
       to: {
         path: '^src/repositories',
         pathNot: '^src/repositories/$1\\.repository\\.ts$',

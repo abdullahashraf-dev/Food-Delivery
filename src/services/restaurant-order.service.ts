@@ -3,7 +3,7 @@ import { AppError, RESTAURANT_ERRORS } from '../errors';
 import { Order } from '../models';
 import { ListRestaurantOrdersQuery, ListRestaurantOrdersResult } from '../types/order';
 import { orderService } from './order.service';
-import { restaurantService } from './restaurant.service';
+import { restaurantService } from './restaurant/restaurant.service';
 
 export class RestaurantOrderService {
   async listOrders(

@@ -52,7 +52,7 @@ mock.module('../../src/services/refresh-token.service.ts', {
   },
 });
 
-mock.module('../../src/services/restaurant.service.ts', {
+mock.module('../../src/services/restaurant/restaurant.service.ts', {
   namedExports: {
     restaurantService: {
       getByUserId,
