@@ -56,6 +56,13 @@ const USER_TYPES = [
   { name: UserTypeName.RESTAURANT_USER, label: 'Restaurant User' },
 ] as const;
 
+const ADMIN = {
+  name: 'Platform Admin',
+  email: 'admin@food.local',
+  phone: '+970599000000',
+  role: RoleName.ADMIN,
+};
+
 const CUSTOMER = {
   name: 'Cart Customer',
   email: 'customer@food.local',
@@ -489,6 +496,8 @@ export async function seedRestaurantCatalog(): Promise<void> {
     await upsertRole(role.name, role.label);
   }
 
+  await upsertUser(ADMIN);
+
   const customerUser = await upsertUser(CUSTOMER);
   const customer = await ensureCustomer(customerUser);
   const cart = await ensureCustomerCart(customer);
@@ -511,5 +520,8 @@ export async function seedRestaurantCatalog(): Promise<void> {
 
   logger.info(
     `Place-order ready: POST /api/v1/customers/login with { "phoneNumber": "${CUSTOMER.phone}", "password": "${SEED_PASSWORD}" }, then POST /api/v1/orders with Authorization: Bearer <accessToken> and body { "addressId": ${address.addressId}, "paymentMethodId": ${paymentMethod.paymentMethodId} } (${cartItemCount} cart item(s); other address ${otherAddress.addressId} is not owned by this customer)`,
+  );
+  logger.info(
+    `Admin dashboard ready: POST /api/v1/admin/login with { "phoneNumber": "${ADMIN.phone}", "password": "${SEED_PASSWORD}" }, then GET /api/v1/dashboard/system with Authorization: Bearer <accessToken>`,
   );
 }

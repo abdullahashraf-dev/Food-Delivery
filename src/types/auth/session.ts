@@ -51,7 +51,15 @@ export type RestaurantAdminSession = {
   tokenType: 'Bearer';
   expiresIn: number;
   restaurantId: number;
-}
+};
+
+export type AdminSession = {
+  accessToken: string;
+  refreshToken: string;
+  tokenType: 'Bearer';
+  expiresIn: number;
+  role: 'admin' | 'super_admin';
+};
 export type SendLoginOtpInput = {
   phoneNumber: string;
 };

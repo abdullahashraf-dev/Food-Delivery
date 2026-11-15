@@ -34,14 +34,14 @@ export class UserRepository {
   async getUserByPhone(phone: string): Promise<User | null> {
     return this.users().findOne({
       where: { phone },
-      relations: { customer: true, userType: true },
+      relations: { customer: true, userType: true, roles: true },
     });
   }
 
   async findById(userId: number): Promise<User | null> {
     return this.users().findOne({
       where: { userId },
-      relations: { userType: true },
+      relations: { userType: true, roles: true },
     });
   }
 

@@ -1,8 +1,10 @@
 export { addressController, AddressController } from './address.controller';
+export { adminAuthController, AdminAuthController } from './admin-auth.controller';
 export { healthController, HealthController } from './health.controller';
 export { cartController, CartController } from './cart.controller';
 export { customerAuthController, CustomerAuthController } from './customer-auth.controller';
 export { customerController, CustomerController } from './customer.controller';
+export { dashboardController, DashboardController } from './dashboard.controller';
 export { orderController, OrderController } from './order.controller';
 export {
   restaurantCategoryController,
