@@ -1,3 +1,4 @@
+export { AdminAuthSessionResponseDto } from './admin-auth-session.response.dto';
 export { AuthSessionResponseDto } from './auth-session.response.dto';
 export { ForgotPasswordDto } from './forgot-password.dto';
 export { LoginDto } from './login.dto';

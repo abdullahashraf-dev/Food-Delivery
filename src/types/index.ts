@@ -9,6 +9,7 @@ export type {
 export type { CartItemResponse, CheckoutCartItem, InsertCartLineData } from './cart';
 export type {
   AccessTokenPayload,
+  AdminSession,
   AuthSession,
   LoginInput,
   RefreshInput,
@@ -20,6 +21,17 @@ export type {
   SignAccessTokenInput,
   VerifyPhoneInput,
 } from './auth';
+export type {
+  DailyReportQuery,
+  DashboardMetricsQuery,
+  DashboardPeriod,
+  MonthlyReportQuery,
+  RestaurantDashboardMetrics,
+  SystemDashboardMetrics,
+  TransactionMetrics,
+  TransactionReportResult,
+  TransactionReportRow,
+} from './dashboard';
 export { JwtTokenType } from './auth';
 export type {
   CustomerProfile,

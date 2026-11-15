@@ -1,4 +1,10 @@
-export { toAuthSession, toRegisterCustomer, toRestaurantAuthSession } from './auth.mapper';
+export {
+  toAdminAuthSession,
+  toAuthSession,
+  toRegisterCustomer,
+  toRestaurantAuthSession,
+} from './auth.mapper';
+
 export { toAddress, toAddressList } from './address.mapper';
 export {
   toCartItemResponse,
