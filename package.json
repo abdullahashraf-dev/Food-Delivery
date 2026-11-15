@@ -18,6 +18,9 @@
     "lint:arch": "node scripts/check-arch-types.cjs && depcruise \"src/**/*.ts\" --config .dependency-cruiser.cjs",
     "typecheck": "tsc --noEmit",
     "test": "node tests/run.mjs",
+    "perf:fixture": "node scripts/perf/fixture.mjs",
+    "perf:capture": "tsx scripts/perf/capture-sql.ts",
+    "perf:explain": "node scripts/perf/explain-check.mjs",
     "prepare": "husky"
   },
   "packageManager": "pnpm@10.30.2",

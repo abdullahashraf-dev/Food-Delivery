@@ -130,6 +130,33 @@ Health checks:
 
 The process **exits on startup** if `.env` is missing or invalid. Customer routes authenticate with a Bearer access token.
 
+## Query performance tests
+
+Opt-in checks that run the risky repository queries against a **real Postgres** with production-like data volume and assert two things per query: the **plan shape** (no seq scan on guarded tables, required index present) and a **time budget** (median of 5 measured runs, after 2 discarded warmups). Not part of `pnpm test`/CI — CI has no Postgres.
+
+Prerequisites: Docker Postgres up, migrations applied to the perf database (a **separate** database, `food_delivery_perf`, so your dev data is never touched):
+
+```bash
+docker compose up -d postgres
+$env:DATABASE_NAME='food_delivery_perf'; pnpm migration:run   # PowerShell; use DATABASE_NAME=... pnpm migration:run on bash
+pnpm perf:fixture    # rebuild ~40s: 100k orders, 300k order items, 5k carts/15k cart items, ...
+pnpm perf:explain    # run the checks; exit 0 = green, 1 = failure, 2 = cannot run
+```
+
+**Why these queries (not all of them).** `scripts/perf/queries.mjs` holds ~9 of the ~25 query sites, chosen by risk: queries that scan user-scale tables (`order`, `cart_item`), sit on hot paths (order screens, checkout, dashboard), or whose plan shape silently degrades as data grows. Skipped on purpose: PK/foreign-key lookups, writes, `SELECT 1`, and the COUNT/itemCount follow-ups of paged lists (same index as the primary statement). Each entry documents its `why`.
+
+**Budget tiers:** 50 ms indexed lookups/history · 100 ms paged lists · 150 ms aggregates and period reports. Date-range aggregates over `COALESCE(...)` expressions are budget-only (`allowSeqScan: true`) because no plain index can serve that filter; row lookups forbid seq scan and name the required index.
+
+**Failure loop:** `detect` (the script prints the violated plan rule and time) → `diagnose` (read the plan detail / missing-index hint it prints) → `fix` (add the index: entity `@Index('IDX_...', [...])` **and** a TypeORM migration in the same change, explicit name so schema comparison matches) → `verify` (`pnpm perf:explain` again) → `guard` (the check now fails if the index disappears).
+
+**Re-capturing SQL.** The statements in `queries.mjs` are copied verbatim from what the repositories actually emit. After changing a repository query:
+
+```bash
+pnpm perf:fixture && pnpm perf:capture   # writes scripts/perf/captured-sql.json
+```
+
+then copy the new statement(s) into `queries.mjs` by hand (keep the budget/plan rules) and re-run `pnpm perf:explain`.
+
 ## Use cases
 
 Guest cart, order, checkout quote, and restaurant order history flows. Diagrams are Mermaid and render on GitHub.
