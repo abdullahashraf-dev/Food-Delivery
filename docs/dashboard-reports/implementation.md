@@ -2,7 +2,7 @@
 
 Companion docs: [sprints.md](./sprints.md) · [test.md](./test.md) · [handover.md](./handover.md)
 
-Issues: [#108](https://github.com/abdullahashraf-dev/Food-Delivery/issues/108) · [#109](https://github.com/abdullahashraf-dev/Food-Delivery/issues/109) · [#110](https://github.com/abdullahashraf-dev/Food-Delivery/issues/110)
+**Issue:** [#112](https://github.com/abdullahashraf-dev/Food-Delivery/issues/112) · **Branch:** `feat/112-dashboard-reports`
 
 ## Goals
 

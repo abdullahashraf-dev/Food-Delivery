@@ -2,7 +2,11 @@
 
 Feature: **System + restaurant metrics APIs** and **daily/monthly CSV transaction reports**.
 
-Repo workflow: [CONTRIBUTING.md](../../CONTRIBUTING.md) (GitHub Flow; PRs target `develop` in current practice). Architecture gates: [AGENTS.md](../../AGENTS.md).
+**Tracking:** [#112](https://github.com/abdullahashraf-dev/Food-Delivery/issues/112) · branch `feat/112-dashboard-reports`
+
+Repo workflow: [CONTRIBUTING.md](../../CONTRIBUTING.md) (GitHub Flow). Architecture gates: [AGENTS.md](../../AGENTS.md).
+
+This pack supersedes the earlier split tickets [#107](https://github.com/abdullahashraf-dev/Food-Delivery/issues/107)–[#111](https://github.com/abdullahashraf-dev/Food-Delivery/issues/111).
 
 ## Locked product defaults
 
@@ -17,15 +21,15 @@ Repo workflow: [CONTRIBUTING.md](../../CONTRIBUTING.md) (GitHub Flow; PRs target
 | Auth | System endpoints: platform `admin` / `super_admin`. Restaurant endpoints: `requireRestaurantAdminAuth` + ownership |
 | Shape | Aggregated dashboard endpoints **plus** separate report endpoints |
 
-## Issue map
+## Workflow
 
-| Sprint | Issue | Branch (suggested) |
-|---|---|---|
-| Docs pack | [#107](https://github.com/abdullahashraf-dev/Food-Delivery/issues/107) | `docs/107-dashboard-reports-planning` |
-| Sprint 1 — Admin auth + system metrics | [#108](https://github.com/abdullahashraf-dev/Food-Delivery/issues/108) | `feat/108-admin-system-dashboard` (may land on shared `feat/108-dashboard-reports`) |
-| Sprint 2 — Restaurant metrics | [#109](https://github.com/abdullahashraf-dev/Food-Delivery/issues/109) | shared feat branch OK if atomic |
-| Sprint 3 — CSV reports | [#110](https://github.com/abdullahashraf-dev/Food-Delivery/issues/110) | shared feat branch OK if atomic |
-| Sprint 4 — Tests + polish | [#111](https://github.com/abdullahashraf-dev/Food-Delivery/issues/111) | `test/111-dashboard-reports-tests` |
+| Item | Value |
+|---|---|
+| Issue | [#112](https://github.com/abdullahashraf-dev/Food-Delivery/issues/112) |
+| Branch | `feat/112-dashboard-reports` (from `develop`) |
+| Docs | This directory (`docs/dashboard-reports/`) on the same branch |
+
+One issue → one branch → one PR. Implementation, docs, and tests land together.
 
 ---
 
@@ -45,17 +49,15 @@ Repo workflow: [CONTRIBUTING.md](../../CONTRIBUTING.md) (GitHub Flow; PRs target
 
 **Acceptance criteria**
 
-- [ ] Non-admin / missing token → `401` on system dashboard
-- [ ] Valid admin token returns restaurant/customer/active/order/cancel/transaction aggregates
-- [ ] `activeCustomerCount` uses `Customer.isActive === true`
-- [ ] Cancelled counts use status `canceled` and cancel-at window
-- [ ] `dailyTransactions` / `monthlyTransactions` = order count + sum `totalAmount` for UTC day/month
-- [ ] Seeded admin can log in after `pnpm seed`
-- [ ] Layering and `pnpm lint:arch` pass
+- [x] Non-admin / missing token → `401` on system dashboard
+- [x] Valid admin token returns restaurant/customer/active/order/cancel/transaction aggregates
+- [x] `activeCustomerCount` uses `Customer.isActive === true`
+- [x] Cancelled counts use status `canceled` and cancel-at window
+- [x] `dailyTransactions` / `monthlyTransactions` = order count + sum `totalAmount` for UTC day/month
+- [x] Seeded admin can log in after `pnpm seed`
+- [x] Layering and `pnpm lint:arch` pass
 
 **Depends on:** Existing JWT / refresh-token / user / order / customer models (already on `develop`).
-
-**Ordering:** First — unblocks manual verification of all later endpoints.
 
 ---
 
@@ -71,11 +73,11 @@ Repo workflow: [CONTRIBUTING.md](../../CONTRIBUTING.md) (GitHub Flow; PRs target
 
 **Acceptance criteria**
 
-- [ ] Owner → `200` with scoped aggregates
-- [ ] Other restaurant’s token → `403`
-- [ ] Unknown `restaurantId` → `404`
-- [ ] Not-delivered definition matches locked default (via `IN_PROGRESS_ORDER_STATUSES`)
-- [ ] Transactions still order-based (not payment rows)
+- [x] Owner → `200` with scoped aggregates
+- [x] Other restaurant’s token → `403`
+- [x] Unknown `restaurantId` → `404`
+- [x] Not-delivered definition matches locked default (via `IN_PROGRESS_ORDER_STATUSES`)
+- [x] Transactions still order-based (not payment rows)
 
 **Depends on:** Sprint 1 patterns (period parsing, repository aggregates) and existing restaurant auth.
 
@@ -99,10 +101,10 @@ Repo workflow: [CONTRIBUTING.md](../../CONTRIBUTING.md) (GitHub Flow; PRs target
 
 **Acceptance criteria**
 
-- [ ] Responses are CSV attachments (not JSON envelopes)
-- [ ] Empty period still returns header row
-- [ ] Ownership / admin rules enforced identically to metrics
-- [ ] OpenAPI documents CSV content type
+- [x] Responses are CSV attachments (not JSON envelopes)
+- [x] Empty period still returns header row
+- [x] Ownership / admin rules enforced identically to metrics
+- [x] OpenAPI documents CSV content type
 
 **Depends on:** Sprints 1–2 (auth + period helpers + order query builders).
 
@@ -122,23 +124,23 @@ Repo workflow: [CONTRIBUTING.md](../../CONTRIBUTING.md) (GitHub Flow; PRs target
 
 **Acceptance criteria**
 
-- [x] `pnpm lint && pnpm lint:arch && pnpm typecheck && pnpm test` green (on `feat/108-dashboard-reports`)
+- [x] `pnpm lint && pnpm lint:arch && pnpm typecheck && pnpm test` green (on `feat/112-dashboard-reports`)
 - [x] Edge cases covered in unit tests: empty day, invalid `date`/`month`, ownership `403`, admin-only `401`
 - [ ] Manual API checklist still recommended once against seed/Docker
 - [x] Handover lists remaining gaps (no PAID payments, no platform admin UI)
 
-**Depends on:** Sprints 1–3 code on the feature branch. Landed together on `feat/108-dashboard-reports`.
+**Depends on:** Sprints 1–3 code on the same feature branch.
 
 ---
 
-## Suggested ordering & parallelization
+## Ordering
 
 ```text
 Sprint 1 (admin + system) ──► Sprint 2 (restaurant) ──► Sprint 3 (CSV)
                                                               │
                                                               ▼
                                                          Sprint 4 (tests)
-Docs pack (#107) can land in parallel with Sprint 1.
+Docs live on the same branch as implementation (#112).
 ```
 
-Implementation on disk may already combine Sprints 1–3 in one working tree; prefer **one feat branch with logical commits** referencing #108–#110 rather than rewriting history into three artificial branches mid-flight.
+All sprints are implemented on `feat/112-dashboard-reports` under issue [#112](https://github.com/abdullahashraf-dev/Food-Delivery/issues/112).

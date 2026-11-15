@@ -1,6 +1,6 @@
 # Dashboard & Reports — Test plan
 
-Issues: [#111](https://github.com/abdullahashraf-dev/Food-Delivery/issues/111) (Sprint 4) · depends on [#108](https://github.com/abdullahashraf-dev/Food-Delivery/issues/108)–[#110](https://github.com/abdullahashraf-dev/Food-Delivery/issues/110)
+**Issue:** [#112](https://github.com/abdullahashraf-dev/Food-Delivery/issues/112) · **Branch:** `feat/112-dashboard-reports`
 
 ## Gate commands (required before commit / PR)
 
@@ -13,7 +13,7 @@ pnpm typecheck   # tsc --noEmit
 pnpm test        # node tests/run.mjs
 ```
 
-Single-file pattern (example once tests exist):
+Single-file pattern:
 
 ```bash
 node --import ./tests/setup.mjs --import tsx --experimental-test-module-mocks \
@@ -25,13 +25,13 @@ node --import ./tests/setup.mjs --import tsx --experimental-test-module-mocks \
 
 | Area | Status |
 |---|---|
-| Admin auth + dashboard + CSV implementation under `src/` | On `feat/108-dashboard-reports` (Sprints 1–3) |
-| `tests/services/dashboard.service.test.ts` | On feat branch ([#111](https://github.com/abdullahashraf-dev/Food-Delivery/issues/111)) |
-| `tests/services/admin-auth.service.test.ts` | On feat branch |
-| `tests/middlewares/require-admin.middleware.test.ts` | On feat branch |
+| Admin auth + dashboard + CSV under `src/` | On `feat/112-dashboard-reports` ([#112](https://github.com/abdullahashraf-dev/Food-Delivery/issues/112)) |
+| `tests/services/dashboard.service.test.ts` | On feature branch |
+| `tests/services/admin-auth.service.test.ts` | On feature branch |
+| `tests/middlewares/require-admin.middleware.test.ts` | On feature branch |
 | Seeded platform admin | `+970599000000` / `password` in seed |
 
-## Unit tests (Sprint 4) — present on feat branch
+## Unit tests
 
 ### `tests/services/dashboard.service.test.ts`
 
@@ -52,7 +52,7 @@ Mock `../repositories/dashboard.repository` and `./restaurant/restaurant.service
 | Restaurant CSV columns | Omits `restaurantId` |
 | CSV escaping | Values with comma/quote wrapped and quotes doubled |
 
-### `tests/services/admin-auth.service.test.ts` (new)
+### `tests/services/admin-auth.service.test.ts`
 
 | Case | Expect |
 |---|---|
@@ -62,7 +62,7 @@ Mock `../repositories/dashboard.repository` and `./restaurant/restaurant.service
 | Refresh rotates token | Consumes old refresh, issues new pair |
 | `getAdminByUserId` non-admin | `401` |
 
-### `tests/middlewares/require-admin.middleware.test.ts` (new)
+### `tests/middlewares/require-admin.middleware.test.ts`
 
 Mirror `require-restaurant-admin.middleware.test.ts`:
 
@@ -99,7 +99,7 @@ pnpm seed
 pnpm dev
 ```
 
-Swagger: `http://localhost:3000/api/docs` (path may be `/docs` — use whatever the app mounts; OpenAPI is generated from registry).
+Swagger: `http://localhost:3000/api/docs` (or `/docs` if remounted — OpenAPI comes from the registry).
 
 ### Seed credentials
 
@@ -159,9 +159,9 @@ curl -sS "$BASE/dashboard/restaurants/$RID/reports/transactions/daily" \
 | Invalid month | `?month=2026-13` or `11-2026` | `400` |
 | Customer cannot use admin login | Customer phone on `/admin/login` | `401` |
 
-## Definition of done for Sprint 4
+## Definition of done
 
-- [x] Unit tests above committed and listed in `pnpm test` discovery
-- [x] All four gate commands green locally (on feat branch)
+- [x] Unit tests committed and listed in `pnpm test` discovery
+- [x] All four gate commands green locally (on `feat/112-dashboard-reports`)
 - [ ] Manual checklist run once against seed data
-- [x] OpenAPI registered with routes on the same feat branch
+- [x] OpenAPI registered with routes on the same feature branch

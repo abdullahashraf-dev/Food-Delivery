@@ -2,27 +2,29 @@
 
 For the next engineer picking up this feature. Planning pack: [sprints.md](./sprints.md) · [implementation.md](./implementation.md) · [test.md](./test.md).
 
-## What’s done (as of docs + feat branch)
+**Issue:** [#112](https://github.com/abdullahashraf-dev/Food-Delivery/issues/112) · **Branch:** `feat/112-dashboard-reports`
 
-Sprints **1–4** are on `feat/108-dashboard-reports`: admin auth, system/restaurant metrics, CSV reports, OpenAPI, seed platform admin, and unit tests. Manual API smoke against a live stack still worth doing once (see [test.md](./test.md)).
+Earlier split tickets [#107](https://github.com/abdullahashraf-dev/Food-Delivery/issues/107)–[#111](https://github.com/abdullahashraf-dev/Food-Delivery/issues/111) are superseded by #112.
 
-| Capability | Status | Issue |
-|---|---|---|
-| Planning docs (`docs/dashboard-reports/*`) | Done | [#107](https://github.com/abdullahashraf-dev/Food-Delivery/issues/107) |
-| Admin login/refresh/logout + `requireAdminAuth` | Implemented | [#108](https://github.com/abdullahashraf-dev/Food-Delivery/issues/108) |
-| `GET /dashboard/system` | Implemented | [#108](https://github.com/abdullahashraf-dev/Food-Delivery/issues/108) |
-| Seed admin `+970599000000` / `password` | Implemented | [#108](https://github.com/abdullahashraf-dev/Food-Delivery/issues/108) |
-| `GET /dashboard/restaurants/:id` + ownership | Implemented | [#109](https://github.com/abdullahashraf-dev/Food-Delivery/issues/109) |
-| System + restaurant daily/monthly CSV | Implemented | [#110](https://github.com/abdullahashraf-dev/Food-Delivery/issues/110) |
-| Unit tests (admin auth, middleware, dashboard service) | Implemented on feat branch | [#111](https://github.com/abdullahashraf-dev/Food-Delivery/issues/111) |
+## What’s done
+
+Sprints **1–4** are on `feat/112-dashboard-reports`: admin auth, system/restaurant metrics, CSV reports, OpenAPI, seed platform admin, unit tests, and this docs pack. Manual API smoke against a live stack is still worth doing once (see [test.md](./test.md)).
+
+| Capability | Status |
+|---|---|
+| Planning docs (`docs/dashboard-reports/*`) | Done |
+| Admin login/refresh/logout + `requireAdminAuth` | Implemented |
+| `GET /dashboard/system` | Implemented |
+| Seed admin `+970599000000` / `password` | Implemented |
+| `GET /dashboard/restaurants/:id` + ownership | Implemented |
+| System + restaurant daily/monthly CSV | Implemented |
+| Unit tests (admin auth, middleware, dashboard service) | Implemented |
 
 Locked defaults match code comments/types in `src/types/dashboard` and `DashboardRepository` (active customers, canceled status, UTC windows, order-based transactions, `IN_PROGRESS_ORDER_STATUSES` for not-delivered).
 
 ## What’s left
 
-1. Open PRs into **`develop`** (team practice):
-   - `docs/107-dashboard-reports-planning` → `Closes #107`
-   - `feat/108-dashboard-reports` → `Closes #108` (and reference #109 #110 #111 in body / additional closes as the team prefers)
+1. Open a PR from `feat/112-dashboard-reports` into **`develop`** (team practice) with `Closes #112`.
 2. Manual curl checklist in [test.md](./test.md) against Docker/seed once before merge if not already run.
 3. Optional: use-case flowchart/sequence under `src/docs/use-cases/` (other features have them; dashboard does not yet).
 4. Optional: seed sample orders on “today” if you want non-empty CSV demos without placing orders manually.
@@ -110,18 +112,6 @@ Seed log line after `pnpm seed` also prints a place-order hint (addressId / paym
 | CONTRIBUTING vs practice | CONTRIBUTING says branch from `main`; recent PRs target **`develop`** (prefer `develop` until the team rebases Flow onto `main`) |
 | `.superpowers/` | Gitignored brainstorm/mockup throwaways — do not commit |
 
-## Sync note for parallel agents
+## Issue link
 
-Another agent may still be touching the same `src/` dashboard/admin-auth files. Before amending:
-
-1. `git status` / `git diff` — do not overwrite uncommitted work you did not author without integrating.
-2. Prefer additive fixes (tests, seed, OpenAPI) on top of the existing module layout.
-3. Brainstorm HTML under `.superpowers/brainstorm/` is intentionally ignored.
-
-## Issue links (quick)
-
-- [#107](https://github.com/abdullahashraf-dev/Food-Delivery/issues/107) — docs pack  
-- [#108](https://github.com/abdullahashraf-dev/Food-Delivery/issues/108) — admin + system metrics  
-- [#109](https://github.com/abdullahashraf-dev/Food-Delivery/issues/109) — restaurant metrics  
-- [#110](https://github.com/abdullahashraf-dev/Food-Delivery/issues/110) — CSV reports  
-- [#111](https://github.com/abdullahashraf-dev/Food-Delivery/issues/111) — tests / polish  
+- [#112](https://github.com/abdullahashraf-dev/Food-Delivery/issues/112) — Dashboard & Reports (admin auth, metrics, CSV, docs, tests)
