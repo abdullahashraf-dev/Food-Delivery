@@ -32,8 +32,7 @@ export class CustomerRestaurantService {
   }
 
   async searchMenuItems(query: SearchMenuItemsQuery): Promise<SearchMenuItemsResult> {
-    await restaurantService.getActiveRestaurantById(query.restaurantId);
-    const menu = await menuService.getEnabledMenuByRestaurant(query.restaurantId);
+    const menu = await restaurantService.getEnabledMenuOfActiveRestaurant(query.restaurantId);
     const page = await menuItemService.searchAvailableItems({
       restaurantId: query.restaurantId,
       menuId: menu.menuId,

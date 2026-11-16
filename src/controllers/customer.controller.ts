@@ -80,21 +80,21 @@ export class CustomerController {
   });
 
   public searchRestaurants: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
-    const page = await customerRestaurantService.searchRestaurants(req.validated!.query);
+    const result = await customerRestaurantService.searchRestaurants(req.validated!.query);
 
-    res.status(HttpStatus.OK).json(ok(toRestaurantSearchResponse(page)));
+    res.status(HttpStatus.OK).json(ok(toRestaurantSearchResponse(result)));
   });
 
   public searchMenuItems: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
     const { params, query } = req.validated!;
-    const page = await customerRestaurantService.searchMenuItems({
+    const result = await customerRestaurantService.searchMenuItems({
       restaurantId: params.restaurantId,
       name: query.name,
       page: query.page,
       limit: query.limit,
     });
 
-    res.status(HttpStatus.OK).json(ok(toMenuItemSearchResponse(page)));
+    res.status(HttpStatus.OK).json(ok(toMenuItemSearchResponse(result)));
   });
 
   public setCustomerPreferredPaymentMethod: RequestHandler = asyncHandler(
