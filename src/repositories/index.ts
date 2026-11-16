@@ -2,6 +2,7 @@ export { addressRepository, AddressRepository } from './address.repository';
 export { cartRepository, CartRepository } from './cart.repository';
 export { customerAuthRepository, CustomerAuthRepository } from './customer-auth.repository';
 export { customerRepository, CustomerRepository } from './customer.repository';
+export { dashboardRepository, DashboardRepository } from './dashboard.repository';
 export { otpRepository, OtpRepository } from './otp.repository';
 export { refreshTokenRepository, RefreshTokenRepository } from './refresh-token.repository';
 export { userRepository, UserRepository } from './user.repository';

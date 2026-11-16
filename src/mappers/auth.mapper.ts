@@ -1,9 +1,11 @@
 import {
+  AdminAuthSessionResponseDto,
   AuthSessionResponseDto,
   RegisterCustomerResponseDto,
   RestaurantAuthSessionResponseDto,
 } from '../dtos';
 import {
+  AdminSession,
   AuthSession,
   RegisterCustomerResult,
   RestaurantAdminSession,
@@ -29,4 +31,12 @@ export const toRestaurantAuthSession = (
   tokenType: input.tokenType,
   expiresIn: input.expiresIn,
   restaurantId: input.restaurantId,
+});
+
+export const toAdminAuthSession = (input: AdminSession): AdminAuthSessionResponseDto => ({
+  accessToken: input.accessToken,
+  refreshToken: input.refreshToken,
+  tokenType: input.tokenType,
+  expiresIn: input.expiresIn,
+  role: input.role,
 });

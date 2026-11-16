@@ -1,4 +1,5 @@
 export { addressService, AddressService } from './address.service';
+export { adminAuthService, AdminAuthService, isAdminJwtRole } from './admin-auth.service';
 export { customerAuthService, CustomerAuthService } from './customer-auth.service';
 export { cartService, CartService } from './cart.service';
 export { customerService, CustomerService } from './customer.service';
@@ -6,6 +7,7 @@ export {
   customerRestaurantService,
   CustomerRestaurantService,
 } from './customer/customer-restaurant.service';
+export { dashboardService, DashboardService } from './dashboard.service';
 export { otpService, OtpService } from './otp.service';
 export { refreshTokenService, RefreshTokenService } from './refresh-token.service';
 export { userService, UserService } from './user.service';

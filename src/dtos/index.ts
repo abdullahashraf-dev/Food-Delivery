@@ -54,6 +54,7 @@ export {
   OrderItemResponseDto,
 } from './order/order-details.response.dto';
 export {
+  AdminAuthSessionResponseDto,
   AuthSessionResponseDto,
   ForgotPasswordDto,
   LoginDto,
@@ -70,6 +71,14 @@ export {
   SendLoginOtpDto,
   VerifyPhoneDto,
 } from './auth';
+export {
+  DailyReportQueryDto,
+  DashboardPeriodQueryDto,
+  MonthlyReportQueryDto,
+  RestaurantDashboardResponseDto,
+  SystemDashboardResponseDto,
+  TransactionMetricsDto,
+} from './dashboard';
 export { PlaceOrderDto } from './order/place-order.dto';
 export {
   ActivateAccountResponseDto,
