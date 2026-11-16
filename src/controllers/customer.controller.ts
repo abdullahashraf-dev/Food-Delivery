@@ -5,6 +5,7 @@ import {
   toCustomerProfile,
   toDeactivateAccount,
   toMenuDetailResponse,
+  toMenuItemSearchResponse,
   toRestaurantSearchResponse,
   toOrderDetailsResponse,
   toOrderItemInputs,
@@ -82,6 +83,18 @@ export class CustomerController {
     const page = await customerRestaurantService.searchRestaurants(req.validated!.query);
 
     res.status(HttpStatus.OK).json(ok(toRestaurantSearchResponse(page)));
+  });
+
+  public searchMenuItems: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, query } = req.validated!;
+    const page = await customerRestaurantService.searchMenuItems({
+      restaurantId: params.restaurantId,
+      name: query.name,
+      page: query.page,
+      limit: query.limit,
+    });
+
+    res.status(HttpStatus.OK).json(ok(toMenuItemSearchResponse(page)));
   });
 
   public setCustomerPreferredPaymentMethod: RequestHandler = asyncHandler(

@@ -1,6 +1,12 @@
 import { Menu } from '../../models';
-import { SearchRestaurantsQuery, SearchRestaurantsResult } from '../../types/customer-restaurant';
+import {
+  SearchMenuItemsQuery,
+  SearchMenuItemsResult,
+  SearchRestaurantsQuery,
+  SearchRestaurantsResult,
+} from '../../types/customer-restaurant';
 import { toPaginationParams } from '../../types/shared';
+import { menuItemService } from '../menu-item.service';
 import { menuService } from '../menu.service';
 import { restaurantService } from '../restaurant/restaurant.service';
 
@@ -19,6 +25,24 @@ export class CustomerRestaurantService {
 
     return {
       restaurants: page.rows,
+      page: query.page,
+      limit: query.limit,
+      total: page.total,
+    };
+  }
+
+  async searchMenuItems(query: SearchMenuItemsQuery): Promise<SearchMenuItemsResult> {
+    await restaurantService.getActiveRestaurantById(query.restaurantId);
+    const menu = await menuService.getEnabledMenuByRestaurant(query.restaurantId);
+    const page = await menuItemService.searchAvailableItems({
+      restaurantId: query.restaurantId,
+      menuId: menu.menuId,
+      name: query.name,
+      ...toPaginationParams(query),
+    });
+
+    return {
+      items: page.rows,
       page: query.page,
       limit: query.limit,
       total: page.total,

@@ -43,6 +43,8 @@ export { UpdateRestaurantDto } from './restaurant/update-restaurant.dto';
 export { RestaurantResponseDto } from './restaurant/restaurant.response.dto';
 export { RestaurantSearchResponseDto } from './restaurant/restaurant-search.response.dto';
 export { SearchRestaurantsQueryDto } from './restaurant/search-restaurants.query.dto';
+export { MenuItemSearchResponseDto } from './restaurant/menu-item-search.response.dto';
+export { SearchMenuItemsQueryDto } from './restaurant/search-menu-items.query.dto';
 export { LivenessDataDto } from './health/liveness.response.dto';
 export { ReadinessDataDto } from './health/readiness.response.dto';
 export { OrderDetailsParamsDto } from './order/order-details-params.dto';

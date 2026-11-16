@@ -12,6 +12,10 @@ export class MenuRepository {
     return this.menus.findOne({ where: { menuId } });
   }
 
+  async findEnabledMenuByRestaurantId(restaurantId: number): Promise<Menu | null> {
+    return this.menus.findOne({ where: { restaurantId, isActive: true } });
+  }
+
   async getMenuWithCategoriesById(menuId: number): Promise<Menu | null> {
     return this.menus.findOne({
       where: { menuId },

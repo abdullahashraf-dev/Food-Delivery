@@ -30,6 +30,7 @@ export {
   toCategoryResponse,
   toCreatedMenuItemResponse,
   toMenuDetailResponse,
+  toMenuItemSearchResponse,
   toMenuResponse,
   toRestaurantResponse,
   toRestaurantSearchResponse,
