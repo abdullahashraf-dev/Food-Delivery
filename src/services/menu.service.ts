@@ -54,6 +54,16 @@ export class MenuService {
     return this.checkMenuBelongsToRestaurant(menu, restaurantId);
   }
 
+  async getEnabledMenu(restaurantId: number): Promise<Menu> {
+    const menu = await menuRepository.getEnabledMenuWithAvailableItems(restaurantId);
+
+    if (!menu) {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    }
+
+    return menu;
+  }
+
   private async getRestaurantMenu(restaurantId: number, menuId: number): Promise<Menu> {
     const menu = await menuRepository.findMenuById(menuId);
 

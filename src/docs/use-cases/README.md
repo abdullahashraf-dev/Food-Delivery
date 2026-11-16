@@ -3269,3 +3269,67 @@ sequenceDiagram
     end
 ```
 
+---
+
+## Browse
+
+A customer reads an active restaurant's enabled menu without a token. A missing or inactive restaurant is **404** `Restaurant not found`. An active restaurant with no enabled menu is **404** `Menu not found`.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [View enabled menu](#view-enabled-menu) | `GET /restaurants/:restaurantId/menu` | [flowchart](./customer/view-menu/view-menu-flowchart.md) | [sequence](./customer/view-menu/view-menu-sequence-diagram.md) |
+
+---
+
+### View enabled menu
+
+`GET /restaurants/:restaurantId/menu` — return the one enabled menu for an active restaurant, grouped by category. No token is required. Unavailable items, removed items, and inactive categories are omitted. An active category with no available items is included with an empty item list. An item in more than one category appears in each of those categories. Categories and items are oldest first. An invalid id is **400**. A missing or inactive restaurant is **404** `Restaurant not found` and the menu is not loaded. An active restaurant with no enabled menu is **404** `Menu not found`.
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/menu"]) --> Validate{Valid restaurant id?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Active{Restaurant exists and is active?}
+    Active -- No --> Res404[Return 404 Restaurant not found]
+    Active -- Yes --> Menu{Enabled menu exists?}
+    Menu -- No --> Res404b[Return 404 Menu not found]
+    Menu -- Yes --> Map[Group available items by active category]
+    Map --> Res200([Return 200 OK + Menu])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Browse as Customer Restaurant Service
+    participant Restaurants as Restaurant Service
+    participant Menus as Menu Service
+    participant Store as Menu Repository
+
+    Client->>API: GET /restaurants/:restaurantId/menu
+
+    alt restaurantId is invalid
+        API-->>Client: 400 Bad Request
+    else restaurant id is valid
+        API->>Browse: getEnabledMenu(restaurantId)
+        Browse->>Restaurants: getActiveRestaurantById(restaurantId)
+
+        alt restaurant is missing or inactive
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else restaurant is active and has no enabled menu
+            Browse->>Menus: getEnabledMenu(restaurantId)
+            Menus->>Store: getEnabledMenuWithAvailableItems(restaurantId)
+            Store-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else restaurant is active and a menu is enabled
+            Browse->>Menus: getEnabledMenu(restaurantId)
+            Menus->>Store: getEnabledMenuWithAvailableItems(restaurantId)
+            Store-->>Menus: menu with active categories and available items
+            Menus-->>API: menu
+            API-->>Client: 200 OK { menu grouped by category }
+        end
+    end
+```
+
