@@ -1,4 +1,5 @@
 export type { InsertRestaurantData } from './insert-restaurant';
+export type { SearchRestaurantsInput, SearchRestaurantsRows } from './search-restaurants';
 export type { UpdateRestaurantData, UpdateRestaurantInput } from './update-restaurant';
 export type {
   RegisterRestaurantInput,

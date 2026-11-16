@@ -3278,6 +3278,7 @@ A customer reads an active restaurant's enabled menu without a token. A missing 
 | Use case | Endpoint | Flowchart | Sequence |
 |---|---|---|---|
 | [View enabled menu](#view-enabled-menu) | `GET /restaurants/:restaurantId/menu` | [flowchart](./customer/view-menu/view-menu-flowchart.md) | [sequence](./customer/view-menu/view-menu-sequence-diagram.md) |
+| [Search restaurants](#search-restaurants) | `GET /restaurants/search?name=` | [flowchart](./customer/search-restaurants/search-restaurants-flowchart.md) | [sequence](./customer/search-restaurants/search-restaurants-sequence-diagram.md) |
 
 ---
 
@@ -3330,6 +3331,44 @@ sequenceDiagram
             Menus-->>API: menu
             API-->>Client: 200 OK { menu grouped by category }
         end
+    end
+```
+
+---
+
+### Search restaurants
+
+`GET /restaurants/search?name=` — return active restaurants whose name contains the text, case-insensitive, and that have an enabled menu. No token is required. Results are ordered by name, then restaurant id. `page` defaults to **1**. `limit` defaults to **15** and cannot be higher than **50**. The body is `restaurants`, `page`, `limit`, and `total`. An empty page is **200**. A missing or blank name is **400**. An invalid page or limit is **400**.
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/search?name&page&limit"]) --> Validate{Valid name, page, and limit?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Search[(Active restaurants with an enabled menu whose name contains the text)]
+    Search --> Res200([Return 200 OK + page])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Browse as Customer Restaurant Service
+    participant Restaurants as Restaurant Service
+    participant Store as Restaurant Repository
+
+    Client->>API: GET /restaurants/search?name&page&limit
+
+    alt name is missing or blank, or page or limit is invalid
+        API-->>Client: 400 Bad Request
+    else query is valid
+        API->>Browse: searchRestaurants(name, page, limit)
+        Browse->>Restaurants: findActiveRestaurantsWithEnabledMenu(name, skip, take)
+        Restaurants->>Store: findActiveRestaurantsWithEnabledMenu(name, skip, take)
+        Store-->>Restaurants: restaurants and total
+        Restaurants-->>Browse: restaurants and total
+        Browse-->>API: page
+        API-->>Client: 200 OK { restaurants, page, limit, total }
     end
 ```
 

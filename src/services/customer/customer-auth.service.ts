@@ -1,16 +1,16 @@
-import { env } from '../config';
-import { RoleName, UserTypeName } from '../enums';
-import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../errors';
-import { Customer, User } from '../models';
+import { env } from '../../config';
+import { RoleName, UserTypeName } from '../../enums';
+import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../errors';
+import { Customer, User } from '../../models';
 import {
   getAccessExpiresInSeconds,
   parseUserIdFromSub,
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
-} from '../shared/jwt';
-import { comparePassword, logger } from '../shared';
-import { OTP_DEV_BYPASS_CODE } from '../types/otp';
+} from '../../shared/jwt';
+import { comparePassword, logger } from '../../shared';
+import { OTP_DEV_BYPASS_CODE } from '../../types/otp';
 import {
   AuthSession,
   ForgotPasswordInput,
@@ -23,14 +23,14 @@ import {
   ResetPasswordInput,
   SendLoginOtpInput,
   VerifyPhoneInput,
-} from '../types/auth';
-import { ActivateAccountResult } from '../types/customer';
-import { customerAuthRepository } from '../repositories/customer-auth.repository';
-import { cartService } from './cart.service';
+} from '../../types/auth';
+import { ActivateAccountResult } from '../../types/customer';
+import { customerAuthRepository } from '../../repositories/customer-auth.repository';
+import { cartService } from '../cart.service';
 import { customerService } from './customer.service';
-import { otpService } from './otp.service';
-import { refreshTokenService } from './refresh-token.service';
-import { userService } from './user.service';
+import { otpService } from '../otp.service';
+import { refreshTokenService } from '../refresh-token.service';
+import { userService } from '../user.service';
 
 export class CustomerAuthService {
   async registerCustomer(input: RegisterCustomerInput): Promise<RegisterCustomerResult> {

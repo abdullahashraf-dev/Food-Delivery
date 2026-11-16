@@ -6,8 +6,10 @@ import {
   MenuItemResponseDto,
   MenuResponseDto,
   RestaurantResponseDto,
+  RestaurantSearchResponseDto,
 } from '../dtos';
 import { Category, Menu, MenuItem, Restaurant } from '../models';
+import { SearchRestaurantsResult } from '../types/customer-restaurant';
 import { CreateMenuResult } from '../types/menu';
 
 const toCoordinates = (restaurant: Restaurant): Pick<RestaurantResponseDto, 'latitude' | 'longitude'> => {
@@ -28,6 +30,13 @@ export const toRestaurantResponse = (restaurant: Restaurant): RestaurantResponse
   isActive: restaurant.isActive,
   averageRating: restaurant.averageRating,
   createdAt: restaurant.createdAt.toISOString(),
+});
+
+export const toRestaurantSearchResponse = (page: SearchRestaurantsResult): RestaurantSearchResponseDto => ({
+  restaurants: page.restaurants.map(toRestaurantResponse),
+  page: page.page,
+  limit: page.limit,
+  total: page.total,
 });
 
 export const toCategoryResponse = (category: Category): CategoryResponseDto => ({

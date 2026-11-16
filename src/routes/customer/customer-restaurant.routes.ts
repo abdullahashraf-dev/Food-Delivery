@@ -1,12 +1,45 @@
 import { Router } from 'express';
 import { customerController } from '../../controllers';
 import { PUBLIC_ROUTE_SECURITY, registry } from '../../docs/registry';
-import { ErrorResponseDto, MenuDetailResponseDto, RestaurantIdParamsDto, successResponse } from '../../dtos';
+import {
+  ErrorResponseDto,
+  MenuDetailResponseDto,
+  RestaurantIdParamsDto,
+  RestaurantSearchResponseDto,
+  SearchRestaurantsQueryDto,
+  successResponse,
+} from '../../dtos';
 import { validateRequest } from '../../middlewares';
 
 const customerRestaurantRoutes = Router();
 
 const errorContent = { 'application/json': { schema: ErrorResponseDto } };
+
+registry.registerPath({
+  method: 'get',
+  path: '/restaurants/search',
+  tags: ['Restaurants'],
+  summary: 'Search restaurants by name',
+  description:
+    'Returns active restaurants whose name contains the search text, case-insensitive, and that have an enabled menu. No token is required. Results are ordered by name, then restaurant id. page defaults to 1 and limit defaults to 15, with a maximum of 50. An empty page returns 200. A missing or blank name returns 400. An invalid page or limit returns 400.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    query: SearchRestaurantsQueryDto,
+  },
+  responses: {
+    200: {
+      description: 'Matching restaurants',
+      content: { 'application/json': { schema: successResponse(RestaurantSearchResponseDto) } },
+    },
+    400: { description: 'Invalid name, page, or limit', content: errorContent },
+  },
+});
+
+customerRestaurantRoutes.get(
+  '/search',
+  validateRequest({ query: SearchRestaurantsQueryDto }),
+  customerController.searchRestaurants,
+);
 
 registry.registerPath({
   method: 'get',

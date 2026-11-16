@@ -1,22 +1,26 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import type { RequestHandler } from 'express';
+import { RestaurantStatus } from '../../src/enums';
 import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
 import { invokeHandler } from '../helpers/invoke-handler';
 import { mockFn } from '../helpers/mock-fn';
 
 const getEnabledMenu = mockFn();
+const searchRestaurants = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
     customerRestaurantService: {
       getEnabledMenu,
+      searchRestaurants,
     },
   },
 });
 
 let customerController: {
   viewEnabledMenu: RequestHandler;
+  searchRestaurants: RequestHandler;
 };
 
 const falafel = {
@@ -137,5 +141,67 @@ describe('CustomerController viewEnabledMenu', () => {
         return true;
       },
     );
+  });
+});
+
+describe('CustomerController searchRestaurants', () => {
+  const falafelKing = {
+    restaurantId: 7,
+    name: 'Falafel King',
+    email: 'hello@falafel.local',
+    phone: null,
+    logoUrl: 'https://cdn.example.com/logo.png',
+    bannerUrl: 'https://cdn.example.com/banner.png',
+    geoLocation: { type: 'Point', coordinates: [35.2347, 31.9539] },
+    status: RestaurantStatus.OPEN,
+    isActive: true,
+    averageRating: '4.50',
+    createdAt: new Date('2026-10-27T10:00:00.000Z'),
+  };
+
+  beforeEach(() => {
+    searchRestaurants.mock.resetCalls();
+  });
+
+  it('returns the matching restaurants for the requested page', async () => {
+    searchRestaurants.mock.mockImplementation(async () => ({
+      restaurants: [falafelKing],
+      page: 1,
+      limit: 15,
+      total: 1,
+    }));
+
+    const sut = customerController.searchRestaurants;
+    const response = await invokeHandler(sut, {
+      validated: { query: { name: 'fala', page: 1, limit: 15 } },
+    });
+
+    assert.deepEqual(searchRestaurants.mock.calls[0].arguments[0], { name: 'fala', page: 1, limit: 15 });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.message, 'Success');
+    assert.equal(response.body.data.page, 1);
+    assert.equal(response.body.data.limit, 15);
+    assert.equal(response.body.data.total, 1);
+    assert.equal(response.body.data.restaurants[0].name, 'Falafel King');
+    assert.equal(response.body.data.restaurants[0].latitude, 31.9539);
+    assert.equal(response.body.data.restaurants[0].longitude, 35.2347);
+    assert.equal(response.body.data.restaurants[0].averageRating, '4.50');
+  });
+
+  it('returns an empty page when no restaurant matches', async () => {
+    searchRestaurants.mock.mockImplementation(async () => ({
+      restaurants: [],
+      page: 1,
+      limit: 15,
+      total: 0,
+    }));
+
+    const sut = customerController.searchRestaurants;
+    const response = await invokeHandler(sut, {
+      validated: { query: { name: 'missing', page: 1, limit: 15 } },
+    });
+
+    assert.deepEqual(response.body.data.restaurants, []);
+    assert.equal(response.body.data.total, 0);
   });
 });

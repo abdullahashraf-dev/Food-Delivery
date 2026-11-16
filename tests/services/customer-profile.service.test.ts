@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../src/errors';
-import type { CustomerService } from '../../src/services/customer.service';
+import type { CustomerService } from '../../src/services/customer/customer.service';
 import { mockFn } from '../helpers/mock-fn';
 
 const getCustomer = mockFn();
@@ -58,7 +58,7 @@ mock.module('../../src/services/refresh-token.service.ts', {
 let service: CustomerService;
 
 before(async () => {
-  const { CustomerService } = await import('../../src/services/customer.service.ts');
+  const { CustomerService } = await import('../../src/services/customer/customer.service.ts');
   service = new CustomerService();
 });
 

@@ -6,11 +6,13 @@ import { mockFn } from '../helpers/mock-fn';
 
 const getActiveRestaurantById = mockFn();
 const getEnabledMenu = mockFn();
+const findActiveRestaurantsWithEnabledMenu = mockFn();
 
 mock.module('../../src/services/restaurant/restaurant.service.ts', {
   namedExports: {
     restaurantService: {
       getActiveRestaurantById,
+      findActiveRestaurantsWithEnabledMenu,
     },
   },
 });
@@ -85,5 +87,42 @@ describe('CustomerRestaurantService getEnabledMenu', () => {
         return true;
       },
     );
+  });
+});
+
+describe('CustomerRestaurantService searchRestaurants', () => {
+  beforeEach(() => {
+    findActiveRestaurantsWithEnabledMenu.mock.resetCalls();
+  });
+
+  it('returns the matching restaurants for the requested page', async () => {
+    const restaurants = [{ restaurantId: 7, name: 'Falafel King' }];
+    findActiveRestaurantsWithEnabledMenu.mock.mockImplementation(async () => ({
+      rows: restaurants,
+      total: 16,
+    }));
+    const sut = service;
+
+    const result = await sut.searchRestaurants({ name: 'fala', page: 2, limit: 15 });
+
+    assert.deepEqual(findActiveRestaurantsWithEnabledMenu.mock.calls[0].arguments[0], {
+      name: 'fala',
+      skip: 15,
+      take: 15,
+    });
+    assert.equal(result.restaurants, restaurants);
+    assert.equal(result.page, 2);
+    assert.equal(result.limit, 15);
+    assert.equal(result.total, 16);
+  });
+
+  it('returns an empty page when no restaurant matches', async () => {
+    findActiveRestaurantsWithEnabledMenu.mock.mockImplementation(async () => ({ rows: [], total: 0 }));
+    const sut = service;
+
+    const result = await sut.searchRestaurants({ name: 'missing', page: 1, limit: 15 });
+
+    assert.deepEqual(result.restaurants, []);
+    assert.equal(result.total, 0);
   });
 });

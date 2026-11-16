@@ -4,6 +4,8 @@ import { Restaurant } from '../../models';
 import { restaurantRepository } from '../../repositories/restaurant.repository';
 import {
   RegisterRestaurantInput,
+  SearchRestaurantsInput,
+  SearchRestaurantsRows,
   UpdateRestaurantData,
   UpdateRestaurantInput,
 } from '../../types/restaurant';
@@ -18,6 +20,10 @@ export class RestaurantService {
     }
 
     return restaurant;
+  }
+
+  async findActiveRestaurantsWithEnabledMenu(input: SearchRestaurantsInput): Promise<SearchRestaurantsRows> {
+    return restaurantRepository.findActiveRestaurantsWithEnabledMenu(input);
   }
 
   async getActiveRestaurantById(restaurantId: number): Promise<Restaurant> {
