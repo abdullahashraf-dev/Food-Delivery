@@ -7,6 +7,7 @@ import { mockFn } from '../helpers/mock-fn';
 
 const findMenuById = mockFn();
 const getMenuWithCategoriesById = mockFn();
+const getEnabledMenuWithAvailableItems = mockFn();
 const findByRestaurantId = mockFn();
 const enableRestaurantMenu = mockFn();
 const disableRestaurantMenu = mockFn();
@@ -26,6 +27,7 @@ mock.module('../../src/repositories/menu.repository.ts', {
     menuRepository: {
       findMenuById,
       getMenuWithCategoriesById,
+      getEnabledMenuWithAvailableItems,
       findByRestaurantId,
       enableRestaurantMenu,
       disableRestaurantMenu,
@@ -45,6 +47,7 @@ before(async () => {
 beforeEach(() => {
   findMenuById.mock.resetCalls();
   getMenuWithCategoriesById.mock.resetCalls();
+  getEnabledMenuWithAvailableItems.mock.resetCalls();
   findByRestaurantId.mock.resetCalls();
   enableRestaurantMenu.mock.resetCalls();
   disableRestaurantMenu.mock.resetCalls();
@@ -255,6 +258,39 @@ describe('MenuService getRestaurantMenuDetail', () => {
 
     await assert.rejects(
       () => sut.getRestaurantMenuDetail(7, 99),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.MENU_NOT_FOUND);
+        return true;
+      },
+    );
+  });
+});
+
+describe('MenuService getEnabledMenu', () => {
+  it('returns the enabled menu loaded for the restaurant', async () => {
+    const menu = {
+      menuId: 4,
+      restaurantId: 7,
+      isActive: true,
+      categories: [{ categoryId: 1, title: 'Sandwiches', isActive: true, items: [] }],
+    };
+    getEnabledMenuWithAvailableItems.mock.mockImplementation(async () => menu);
+    const sut = service;
+
+    const result = await sut.getEnabledMenu(7);
+
+    assert.equal(getEnabledMenuWithAvailableItems.mock.calls[0].arguments[0], 7);
+    assert.equal(result, menu);
+  });
+
+  it('returns not found when the restaurant has no enabled menu', async () => {
+    getEnabledMenuWithAvailableItems.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getEnabledMenu(7),
       (error: unknown) => {
         assert.ok(error instanceof AppError);
         assert.equal(error.statusCode, 404);

@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { before, beforeEach, describe, it, mock } from 'node:test';
+import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
+import type { CustomerRestaurantService } from '../../src/services/customer/customer-restaurant.service';
+import { mockFn } from '../helpers/mock-fn';
+
+const getActiveRestaurantById = mockFn();
+const getEnabledMenu = mockFn();
+
+mock.module('../../src/services/restaurant/restaurant.service.ts', {
+  namedExports: {
+    restaurantService: {
+      getActiveRestaurantById,
+    },
+  },
+});
+
+mock.module('../../src/services/menu.service.ts', {
+  namedExports: {
+    menuService: {
+      getEnabledMenu,
+    },
+  },
+});
+
+let service: CustomerRestaurantService;
+
+before(async () => {
+  ({ customerRestaurantService: service } = await import(
+    '../../src/services/customer/customer-restaurant.service.ts'
+  ));
+});
+
+describe('CustomerRestaurantService getEnabledMenu', () => {
+  beforeEach(() => {
+    getActiveRestaurantById.mock.resetCalls();
+    getEnabledMenu.mock.resetCalls();
+  });
+
+  it('returns the enabled menu after the restaurant is confirmed active', async () => {
+    const menu = { menuId: 4, restaurantId: 7, isActive: true, categories: [] };
+    getActiveRestaurantById.mock.mockImplementation(async () => ({ restaurantId: 7, isActive: true }));
+    getEnabledMenu.mock.mockImplementation(async () => menu);
+    const sut = service;
+
+    const result = await sut.getEnabledMenu(7);
+
+    assert.deepEqual(getActiveRestaurantById.mock.calls[0].arguments, [7]);
+    assert.deepEqual(getEnabledMenu.mock.calls[0].arguments, [7]);
+    assert.equal(result, menu);
+  });
+
+  it('does not load a menu when the restaurant is missing or inactive', async () => {
+    getActiveRestaurantById.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
+    });
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getEnabledMenu(7),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(getEnabledMenu.mock.calls.length, 0);
+  });
+
+  it('returns not found when the active restaurant has no enabled menu', async () => {
+    getActiveRestaurantById.mock.mockImplementation(async () => ({ restaurantId: 7, isActive: true }));
+    getEnabledMenu.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    });
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getEnabledMenu(7),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.MENU_NOT_FOUND);
+        return true;
+      },
+    );
+  });
+});

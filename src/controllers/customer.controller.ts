@@ -4,6 +4,7 @@ import {
   toCustomerOrderHistory,
   toCustomerProfile,
   toDeactivateAccount,
+  toMenuDetailResponse,
   toOrderDetailsResponse,
   toOrderItemInputs,
   toOrderRating,
@@ -11,7 +12,7 @@ import {
   toTrackOrderStatus,
 } from '../mappers';
 import { asyncHandler } from '../middlewares';
-import { customerService } from '../services';
+import { customerRestaurantService, customerService } from '../services';
 import { ok } from '../shared';
 
 export class CustomerController {
@@ -68,6 +69,12 @@ export class CustomerController {
     const account = await customerService.deactivateAccount(req.customerId!, req.userId!);
 
     res.status(HttpStatus.OK).json(ok(toDeactivateAccount(account)));
+  });
+
+  public viewEnabledMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const menu = await customerRestaurantService.getEnabledMenu(req.validated!.params.restaurantId);
+
+    res.status(HttpStatus.OK).json(ok(toMenuDetailResponse(menu)));
   });
 
   public setCustomerPreferredPaymentMethod: RequestHandler = asyncHandler(
