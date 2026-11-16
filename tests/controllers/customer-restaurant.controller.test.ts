@@ -8,12 +8,14 @@ import { mockFn } from '../helpers/mock-fn';
 
 const getEnabledMenu = mockFn();
 const searchRestaurants = mockFn();
+const searchMenuItems = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
     customerRestaurantService: {
       getEnabledMenu,
       searchRestaurants,
+      searchMenuItems,
     },
   },
 });
@@ -21,6 +23,7 @@ mock.module('../../src/services/index.ts', {
 let customerController: {
   viewEnabledMenu: RequestHandler;
   searchRestaurants: RequestHandler;
+  searchMenuItems: RequestHandler;
 };
 
 const falafel = {
@@ -203,5 +206,46 @@ describe('CustomerController searchRestaurants', () => {
 
     assert.deepEqual(response.body.data.restaurants, []);
     assert.equal(response.body.data.total, 0);
+  });
+});
+
+describe('CustomerController searchMenuItems', () => {
+  beforeEach(() => {
+    searchMenuItems.mock.resetCalls();
+  });
+
+  it('returns the matching items for the restaurant', async () => {
+    searchMenuItems.mock.mockImplementation(async () => ({
+      items: [
+        {
+          itemId: 10,
+          name: 'Falafel',
+          description: null,
+          price: '12.50',
+          imagePath: 'https://cdn.example.com/falafel.png',
+          notes: null,
+          isAvailable: true,
+        },
+      ],
+      page: 1,
+      limit: 15,
+      total: 1,
+    }));
+
+    const sut = customerController.searchMenuItems;
+    const response = await invokeHandler(sut, {
+      validated: { params: { restaurantId: 7 }, query: { name: 'fala', page: 1, limit: 15 } },
+    });
+
+    assert.deepEqual(searchMenuItems.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      name: 'fala',
+      page: 1,
+      limit: 15,
+    });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.items[0].name, 'Falafel');
+    assert.equal(response.body.data.items[0].price, '12.50');
+    assert.equal(response.body.data.total, 1);
   });
 });

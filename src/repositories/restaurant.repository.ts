@@ -44,6 +44,15 @@ export class RestaurantRepository {
     });
   }
 
+  async findActiveRestaurantWithEnabledMenu(restaurantId: number): Promise<Restaurant | null> {
+    return this.restaurants
+      .createQueryBuilder('restaurant')
+      .leftJoinAndSelect('restaurant.menus', 'menu', 'menu.isActive = :menuIsActive', { menuIsActive: true })
+      .where('restaurant.restaurantId = :restaurantId', { restaurantId })
+      .andWhere('restaurant.isActive = :isActive', { isActive: true })
+      .getOne();
+  }
+
   async findActiveRestaurantsWithEnabledMenu(input: SearchRestaurantsInput): Promise<SearchRestaurantsRows> {
     const [rows, total] = await this.restaurants
       .createQueryBuilder('restaurant')

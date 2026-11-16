@@ -10,12 +10,14 @@ import { mockFn } from '../helpers/mock-fn';
 
 const getEnabledMenu = mockFn();
 const searchRestaurants = mockFn();
+const searchMenuItems = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
     customerRestaurantService: {
       getEnabledMenu,
       searchRestaurants,
+      searchMenuItems,
     },
     restaurantService: {},
     restaurantMenuService: {},
@@ -191,5 +193,61 @@ describe('GET /restaurants/search', () => {
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_LIMIT);
     assert.equal(searchRestaurants.mock.calls.length, 0);
+  });
+});
+
+describe('GET /restaurants/:restaurantId/menu/items/search', () => {
+  beforeEach(() => {
+    searchMenuItems.mock.resetCalls();
+  });
+
+  it('returns matching items without a token', async () => {
+    searchMenuItems.mock.mockImplementation(async () => ({
+      items: [
+        {
+          itemId: 10,
+          name: 'Falafel',
+          description: null,
+          price: '12.50',
+          imagePath: 'https://cdn.example.com/falafel.png',
+          notes: null,
+          isAvailable: true,
+        },
+      ],
+      page: 1,
+      limit: 15,
+      total: 1,
+    }));
+
+    const response = await send('/restaurants/7/menu/items/search?name=fala');
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.items[0].name, 'Falafel');
+    assert.equal(response.body.data.total, 1);
+    assert.deepEqual(searchMenuItems.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      name: 'fala',
+      page: 1,
+      limit: 15,
+    });
+  });
+
+  it('returns 400 when the item name is blank', async () => {
+    const response = await send('/restaurants/7/menu/items/search?name=%20%20');
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_ITEM_NAME);
+    assert.equal(searchMenuItems.mock.calls.length, 0);
+  });
+
+  it('returns 404 when the restaurant is missing or inactive', async () => {
+    searchMenuItems.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
+    });
+
+    const response = await send('/restaurants/7/menu/items/search?name=fala');
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.NOT_FOUND);
   });
 });

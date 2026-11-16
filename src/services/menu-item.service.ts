@@ -7,6 +7,8 @@ import {
   EditMenuItemInput,
   EnableMenuItemInput,
   RemoveMenuItemInput,
+  SearchAvailableMenuItemsInput,
+  SearchAvailableMenuItemsRows,
 } from '../types/menu-item';
 import { categoryService } from './category.service';
 
@@ -43,6 +45,10 @@ export class MenuItemService {
     const menuItem = await this.getMenuItemWithCategories(input);
     await this.markMenuItemAvailable(menuItem);
     return menuItem;
+  }
+
+  async searchAvailableItems(input: SearchAvailableMenuItemsInput): Promise<SearchAvailableMenuItemsRows> {
+    return menuItemRepository.searchAvailableItems(input);
   }
 
   async disableMenuItem(input: DisableMenuItemInput): Promise<MenuItem> {

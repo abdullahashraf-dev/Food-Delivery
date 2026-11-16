@@ -5,13 +5,16 @@ import type { CustomerRestaurantService } from '../../src/services/customer/cust
 import { mockFn } from '../helpers/mock-fn';
 
 const getActiveRestaurantById = mockFn();
+const getEnabledMenuOfActiveRestaurant = mockFn();
 const getEnabledMenu = mockFn();
 const findActiveRestaurantsWithEnabledMenu = mockFn();
+const searchAvailableItems = mockFn();
 
 mock.module('../../src/services/restaurant/restaurant.service.ts', {
   namedExports: {
     restaurantService: {
       getActiveRestaurantById,
+      getEnabledMenuOfActiveRestaurant,
       findActiveRestaurantsWithEnabledMenu,
     },
   },
@@ -21,6 +24,14 @@ mock.module('../../src/services/menu.service.ts', {
   namedExports: {
     menuService: {
       getEnabledMenu,
+    },
+  },
+});
+
+mock.module('../../src/services/menu-item.service.ts', {
+  namedExports: {
+    menuItemService: {
+      searchAvailableItems,
     },
   },
 });
@@ -124,5 +135,62 @@ describe('CustomerRestaurantService searchRestaurants', () => {
 
     assert.deepEqual(result.restaurants, []);
     assert.equal(result.total, 0);
+  });
+});
+
+describe('CustomerRestaurantService searchMenuItems', () => {
+  beforeEach(() => {
+    getEnabledMenuOfActiveRestaurant.mock.resetCalls();
+    searchAvailableItems.mock.resetCalls();
+  });
+
+  it('searches available items on the enabled menu', async () => {
+    const items = [{ itemId: 10, name: 'Falafel' }];
+    getEnabledMenuOfActiveRestaurant.mock.mockImplementation(async () => ({ menuId: 4, restaurantId: 7 }));
+    searchAvailableItems.mock.mockImplementation(async () => ({ rows: items, total: 1 }));
+    const sut = service;
+
+    const result = await sut.searchMenuItems({ restaurantId: 7, name: 'fala', page: 2, limit: 15 });
+
+    assert.deepEqual(getEnabledMenuOfActiveRestaurant.mock.calls[0].arguments, [7]);
+    assert.deepEqual(searchAvailableItems.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      name: 'fala',
+      skip: 15,
+      take: 15,
+    });
+    assert.equal(result.items, items);
+    assert.equal(result.page, 2);
+    assert.equal(result.total, 1);
+  });
+
+  it('does not search items when the restaurant is missing or inactive', async () => {
+    getEnabledMenuOfActiveRestaurant.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
+    });
+    const sut = service;
+
+    await assert.rejects(() => sut.searchMenuItems({ restaurantId: 7, name: 'fala', page: 1, limit: 15 }));
+
+    assert.equal(searchAvailableItems.mock.calls.length, 0);
+  });
+
+  it('does not search items when the restaurant has no enabled menu', async () => {
+    getEnabledMenuOfActiveRestaurant.mock.mockImplementation(async () => {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    });
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.searchMenuItems({ restaurantId: 7, name: 'fala', page: 1, limit: 15 }),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.message, RESTAURANT_ERRORS.MENU_NOT_FOUND);
+        return true;
+      },
+    );
+
+    assert.equal(searchAvailableItems.mock.calls.length, 0);
   });
 });

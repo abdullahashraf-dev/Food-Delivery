@@ -3279,6 +3279,7 @@ A customer reads an active restaurant's enabled menu without a token. A missing 
 |---|---|---|---|
 | [View enabled menu](#view-enabled-menu) | `GET /restaurants/:restaurantId/menu` | [flowchart](./customer/view-menu/view-menu-flowchart.md) | [sequence](./customer/view-menu/view-menu-sequence-diagram.md) |
 | [Search restaurants](#search-restaurants) | `GET /restaurants/search?name=` | [flowchart](./customer/search-restaurants/search-restaurants-flowchart.md) | [sequence](./customer/search-restaurants/search-restaurants-sequence-diagram.md) |
+| [Search menu items](#search-menu-items) | `GET /restaurants/:restaurantId/menu/items/search?name=` | [flowchart](./customer/search-items/search-items-flowchart.md) | [sequence](./customer/search-items/search-items-sequence-diagram.md) |
 
 ---
 
@@ -3369,6 +3370,61 @@ sequenceDiagram
         Restaurants-->>Browse: restaurants and total
         Browse-->>API: page
         API-->>Client: 200 OK { restaurants, page, limit, total }
+    end
+```
+
+---
+
+### Search menu items
+
+`GET /restaurants/:restaurantId/menu/items/search?name=` — return available items on the enabled menu whose name contains the text, case-insensitive. No token is required. Removed items are omitted. Results are ordered by name, then item id. `page` defaults to **1**. `limit` defaults to **15** and cannot be higher than **50**. The body is `items`, `page`, `limit`, and `total`. An empty page is **200**. A missing or blank name is **400**. An invalid restaurant id is **400**. A missing or inactive restaurant is **404** `Restaurant not found` and items are not searched. An active restaurant with no enabled menu is **404** `Menu not found`.
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/menu/items/search?name&page&limit"]) --> Validate{Valid restaurant id, name, page, and limit?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Active{Restaurant exists and is active?}
+    Active -- No --> Res404[Return 404 Restaurant not found]
+    Active -- Yes --> Menu{Enabled menu exists?}
+    Menu -- No --> Res404b[Return 404 Menu not found]
+    Menu -- Yes --> Search[(Available items whose name contains the text)]
+    Search --> Res200([Return 200 OK + page])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Browse as Customer Restaurant Service
+    participant Restaurants as Restaurant Service
+    participant RestaurantStore as Restaurant Repository
+    participant MenuItems as Menu Item Service
+    participant ItemStore as Menu Item Repository
+
+    Client->>API: GET /restaurants/:restaurantId/menu/items/search?name&page&limit
+
+    alt restaurantId, name, page, or limit is invalid
+        API-->>Client: 400 Bad Request
+    else query is valid
+        API->>Browse: searchMenuItems(restaurantId, name, page, limit)
+        Browse->>Restaurants: getEnabledMenuOfActiveRestaurant(restaurantId)
+        Restaurants->>RestaurantStore: findActiveRestaurantWithEnabledMenu(restaurantId)
+
+        alt restaurant is missing or inactive
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else restaurant is active and has no enabled menu
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else restaurant is active and a menu is enabled
+            Restaurants-->>Browse: enabled menu
+            Browse->>MenuItems: searchAvailableItems(restaurantId, menuId, name, skip, take)
+            MenuItems->>ItemStore: searchAvailableItems(restaurantId, menuId, name, skip, take)
+            ItemStore-->>MenuItems: items and total
+            MenuItems-->>API: page
+            API-->>Client: 200 OK { items, page, limit, total }
+        end
     end
 ```
 
