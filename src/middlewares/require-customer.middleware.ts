@@ -1,7 +1,7 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
 import { RoleName } from '../enums';
 import { AppError, AUTH_ERRORS } from '../errors';
-import { customerService } from '../services/customer.service';
+import { customerService } from '../services/customer/customer.service';
 import { parseBearerToken, parseUserIdFromSub, verifyAccessToken } from '../shared/jwt';
 import { asyncHandler } from './async-handler.middleware';
 

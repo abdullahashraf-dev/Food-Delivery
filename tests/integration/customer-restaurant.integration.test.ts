@@ -4,15 +4,18 @@ import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it, mock } from 'node:test';
 import type { Application } from 'express';
 import { env } from '../../src/config/env';
+import { RestaurantStatus } from '../../src/enums';
 import { AppError, RESTAURANT_ERRORS } from '../../src/errors';
 import { mockFn } from '../helpers/mock-fn';
 
 const getEnabledMenu = mockFn();
+const searchRestaurants = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
     customerRestaurantService: {
       getEnabledMenu,
+      searchRestaurants,
     },
     restaurantService: {},
     restaurantMenuService: {},
@@ -130,5 +133,63 @@ describe('GET /restaurants/:restaurantId/menu', () => {
       success: false,
       message: RESTAURANT_ERRORS.MENU_NOT_FOUND,
     });
+  });
+});
+
+describe('GET /restaurants/search', () => {
+  beforeEach(() => {
+    searchRestaurants.mock.resetCalls();
+  });
+
+  it('returns matching restaurants without a token', async () => {
+    searchRestaurants.mock.mockImplementation(async () => ({
+      restaurants: [
+        {
+          restaurantId: 7,
+          name: 'Falafel King',
+          email: 'hello@falafel.local',
+          phone: null,
+          logoUrl: 'https://cdn.example.com/logo.png',
+          bannerUrl: 'https://cdn.example.com/banner.png',
+          geoLocation: { type: 'Point', coordinates: [35.2347, 31.9539] },
+          status: RestaurantStatus.OPEN,
+          isActive: true,
+          averageRating: null,
+          createdAt: new Date('2026-10-27T10:00:00.000Z'),
+        },
+      ],
+      page: 1,
+      limit: 15,
+      total: 1,
+    }));
+
+    const response = await send('/restaurants/search?name=fala');
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.restaurants[0].name, 'Falafel King');
+    assert.equal(response.body.data.page, 1);
+    assert.equal(response.body.data.limit, 15);
+    assert.equal(response.body.data.total, 1);
+    assert.deepEqual(searchRestaurants.mock.calls[0].arguments[0], {
+      name: 'fala',
+      page: 1,
+      limit: 15,
+    });
+  });
+
+  it('returns 400 when the name is blank', async () => {
+    const response = await send('/restaurants/search?name=%20%20');
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_NAME);
+    assert.equal(searchRestaurants.mock.calls.length, 0);
+  });
+
+  it('returns 400 when the limit is above 50', async () => {
+    const response = await send('/restaurants/search?name=fala&limit=51');
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_LIMIT);
+    assert.equal(searchRestaurants.mock.calls.length, 0);
   });
 });

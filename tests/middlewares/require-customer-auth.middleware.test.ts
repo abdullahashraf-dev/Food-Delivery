@@ -8,7 +8,7 @@ import { mockFn } from '../helpers/mock-fn';
 
 const getActiveCustomer = mockFn();
 
-mock.module('../../src/services/customer.service.ts', {
+mock.module('../../src/services/customer/customer.service.ts', {
   namedExports: {
     customerService: {
       getActiveCustomer,
