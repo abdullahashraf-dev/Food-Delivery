@@ -7,11 +7,13 @@ import {
   MenuItemSearchResponseDto,
   MenuResponseDto,
   RestaurantResponseDto,
+  RecommendedRestaurantsResponseDto,
   RestaurantSearchResponseDto,
   TopRatedRestaurantsResponseDto,
 } from '../dtos';
 import { Category, Menu, MenuItem, Restaurant } from '../models';
 import {
+  RecommendedRestaurantsResult,
   SearchMenuItemsResult,
   SearchRestaurantsResult,
   TopRatedRestaurantsResult,
@@ -43,6 +45,13 @@ export const toMenuItemSearchResponse = (page: SearchMenuItemsResult): MenuItemS
   page: page.page,
   limit: page.limit,
   total: page.total,
+});
+
+export const toRecommendedRestaurantsResponse = (
+  result: RecommendedRestaurantsResult,
+): RecommendedRestaurantsResponseDto => ({
+  restaurants: result.restaurants.map(toRestaurantResponse),
+  limit: result.limit,
 });
 
 export const toTopRatedRestaurantsResponse = (

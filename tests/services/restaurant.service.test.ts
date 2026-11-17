@@ -14,7 +14,7 @@ const updateRestaurant = mockFn();
 const setActive = mockFn();
 const findActiveRestaurantsWithEnabledMenu = mockFn();
 const findActiveRestaurantWithEnabledMenu = mockFn();
-const findRestaurantsByRating = mockFn();
+const getTopRatedRestaurants = mockFn();
 
 const checkPhoneAndEmailAreAvailable = mockFn();
 const createUserWithTypeRestaurantAdmin = mockFn();
@@ -30,7 +30,7 @@ mock.module('../../src/repositories/restaurant.repository.ts', {
       setActive,
       findActiveRestaurantsWithEnabledMenu,
       findActiveRestaurantWithEnabledMenu,
-      findRestaurantsByRating,
+      getTopRatedRestaurants,
     },
   },
 });
@@ -96,7 +96,7 @@ beforeEach(() => {
   setActive.mock.resetCalls();
   findActiveRestaurantsWithEnabledMenu.mock.resetCalls();
   findActiveRestaurantWithEnabledMenu.mock.resetCalls();
-  findRestaurantsByRating.mock.resetCalls();
+  getTopRatedRestaurants.mock.resetCalls();
   checkPhoneAndEmailAreAvailable.mock.resetCalls();
   createUserWithTypeRestaurantAdmin.mock.resetCalls();
 });
@@ -433,12 +433,12 @@ describe('RestaurantService findActiveRestaurantsWithEnabledMenu', () => {
 describe('RestaurantService getTopRatedRestaurants', () => {
   it('asks the restaurant repository for the rated page', async () => {
     const page = { rows: [{ restaurantId: 7, averageRating: '4.50' }], total: 1 };
-    findRestaurantsByRating.mock.mockImplementation(async () => page);
+    getTopRatedRestaurants.mock.mockImplementation(async () => page);
     const sut = service;
 
     const result = await sut.getTopRatedRestaurants({ skip: 15, take: 15 });
 
-    assert.deepEqual(findRestaurantsByRating.mock.calls[0].arguments[0], { skip: 15, take: 15 });
+    assert.deepEqual(getTopRatedRestaurants.mock.calls[0].arguments[0], { skip: 15, take: 15 });
     assert.equal(result, page);
   });
 });

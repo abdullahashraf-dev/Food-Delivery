@@ -6,6 +6,7 @@ import {
   toDeactivateAccount,
   toMenuDetailResponse,
   toMenuItemSearchResponse,
+  toRecommendedRestaurantsResponse,
   toRestaurantSearchResponse,
   toTopRatedRestaurantsResponse,
   toOrderDetailsResponse,
@@ -78,6 +79,12 @@ export class CustomerController {
     const menu = await customerRestaurantService.getEnabledMenu(req.validated!.params.restaurantId);
 
     res.status(HttpStatus.OK).json(ok(toMenuDetailResponse(menu)));
+  });
+
+  public getRecommendedRestaurants: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const result = await customerRestaurantService.getRecommendedRestaurants(req.validated!.query);
+
+    res.status(HttpStatus.OK).json(ok(toRecommendedRestaurantsResponse(result)));
   });
 
   public getTopRatedRestaurants: RequestHandler = asyncHandler(async (req: Request, res: Response) => {

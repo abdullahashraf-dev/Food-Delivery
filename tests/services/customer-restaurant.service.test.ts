@@ -216,3 +216,21 @@ describe('CustomerRestaurantService getTopRatedRestaurants', () => {
     assert.equal(result.total, 16);
   });
 });
+
+describe('CustomerRestaurantService getRecommendedRestaurants', () => {
+  beforeEach(() => {
+    getTopRatedRestaurants.mock.resetCalls();
+  });
+
+  it('returns the first slice of the top-rated ranking', async () => {
+    const restaurants = [{ restaurantId: 7, name: 'Falafel King', averageRating: '4.80' }];
+    getTopRatedRestaurants.mock.mockImplementation(async () => ({ rows: restaurants, total: 16 }));
+    const sut = service;
+
+    const result = await sut.getRecommendedRestaurants({ limit: 10 });
+
+    assert.deepEqual(getTopRatedRestaurants.mock.calls[0].arguments[0], { skip: 0, take: 10 });
+    assert.equal(result.restaurants, restaurants);
+    assert.equal(result.limit, 10);
+  });
+});

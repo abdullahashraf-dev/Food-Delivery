@@ -14,7 +14,7 @@ sequenceDiagram
     else query is valid
         API->>Browse: getTopRatedRestaurants(page, limit)
         Browse->>Restaurants: getTopRatedRestaurants(skip, take)
-        Restaurants->>Store: findRestaurantsByRating(skip, take)
+        Restaurants->>Store: getTopRatedRestaurants(skip, take)
         Store-->>Restaurants: restaurants and total
         Restaurants-->>Browse: restaurants and total
         Browse-->>API: page

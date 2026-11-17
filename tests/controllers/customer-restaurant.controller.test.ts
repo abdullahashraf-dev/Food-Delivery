@@ -10,6 +10,7 @@ const getEnabledMenu = mockFn();
 const searchRestaurants = mockFn();
 const searchMenuItems = mockFn();
 const getTopRatedRestaurants = mockFn();
+const getRecommendedRestaurants = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -18,6 +19,7 @@ mock.module('../../src/services/index.ts', {
       searchRestaurants,
       searchMenuItems,
       getTopRatedRestaurants,
+      getRecommendedRestaurants,
     },
   },
 });
@@ -27,6 +29,7 @@ let customerController: {
   searchRestaurants: RequestHandler;
   searchMenuItems: RequestHandler;
   getTopRatedRestaurants: RequestHandler;
+  getRecommendedRestaurants: RequestHandler;
 };
 
 const falafel = {
@@ -288,5 +291,40 @@ describe('CustomerController getTopRatedRestaurants', () => {
     assert.equal(response.body.data.restaurants[0].status, RestaurantStatus.CLOSED);
     assert.equal(response.body.data.restaurants[0].averageRating, '4.80');
     assert.equal(response.body.data.total, 1);
+  });
+});
+
+describe('CustomerController getRecommendedRestaurants', () => {
+  beforeEach(() => {
+    getRecommendedRestaurants.mock.resetCalls();
+  });
+
+  it('returns the recommended restaurants', async () => {
+    getRecommendedRestaurants.mock.mockImplementation(async () => ({
+      restaurants: [
+        {
+          restaurantId: 7,
+          name: 'Falafel King',
+          email: 'hello@falafel.local',
+          phone: null,
+          logoUrl: 'https://cdn.example.com/logo.png',
+          bannerUrl: 'https://cdn.example.com/banner.png',
+          geoLocation: { type: 'Point', coordinates: [35.2347, 31.9539] },
+          status: RestaurantStatus.OPEN,
+          isActive: true,
+          averageRating: '4.80',
+          createdAt: new Date('2026-10-27T10:00:00.000Z'),
+        },
+      ],
+      limit: 10,
+    }));
+
+    const sut = customerController.getRecommendedRestaurants;
+    const response = await invokeHandler(sut, { validated: { query: { limit: 10 } } });
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.restaurants[0].name, 'Falafel King');
+    assert.equal(response.body.data.restaurants[0].averageRating, '4.80');
+    assert.equal(response.body.data.limit, 10);
   });
 });

@@ -1,5 +1,7 @@
 import { Menu } from '../../models';
 import {
+  RecommendedRestaurantsQuery,
+  RecommendedRestaurantsResult,
   SearchMenuItemsQuery,
   SearchMenuItemsResult,
   SearchRestaurantsQuery,
@@ -58,6 +60,15 @@ export class CustomerRestaurantService {
       page: query.page,
       limit: query.limit,
       total: page.total,
+    };
+  }
+
+  async getRecommendedRestaurants(query: RecommendedRestaurantsQuery): Promise<RecommendedRestaurantsResult> {
+    const page = await restaurantService.getTopRatedRestaurants({ skip: 0, take: query.limit });
+
+    return {
+      restaurants: page.rows,
+      limit: query.limit,
     };
   }
 }
