@@ -3281,6 +3281,7 @@ A customer reads an active restaurant's enabled menu without a token. A missing 
 | [Search restaurants](#search-restaurants) | `GET /restaurants/search?name=` | [flowchart](./customer/search-restaurants/search-restaurants-flowchart.md) | [sequence](./customer/search-restaurants/search-restaurants-sequence-diagram.md) |
 | [Search menu items](#search-menu-items) | `GET /restaurants/:restaurantId/menu/items/search?name=` | [flowchart](./customer/search-items/search-items-flowchart.md) | [sequence](./customer/search-items/search-items-sequence-diagram.md) |
 | [Top-rated restaurants](#top-rated-restaurants) | `GET /restaurants/top-rated` | [flowchart](./customer/top-rated-restaurants/top-rated-restaurants-flowchart.md) | [sequence](./customer/top-rated-restaurants/top-rated-restaurants-sequence-diagram.md) |
+| [Recommended restaurants](#recommended-restaurants) | `GET /restaurants/recommended?limit=` | [flowchart](./customer/recommended-restaurants/recommended-restaurants-flowchart.md) | [sequence](./customer/recommended-restaurants/recommended-restaurants-sequence-diagram.md) |
 
 ---
 
@@ -3459,11 +3460,49 @@ sequenceDiagram
     else query is valid
         API->>Browse: getTopRatedRestaurants(page, limit)
         Browse->>Restaurants: getTopRatedRestaurants(skip, take)
-        Restaurants->>Store: findRestaurantsByRating(skip, take)
+        Restaurants->>Store: getTopRatedRestaurants(skip, take)
         Store-->>Restaurants: restaurants and total
         Restaurants-->>Browse: restaurants and total
         Browse-->>API: page
         API-->>Client: 200 OK { restaurants, page, limit, total }
+    end
+```
+
+---
+
+### Recommended restaurants
+
+`GET /restaurants/recommended?limit=` — return the first slice of the top-rated ranking. Active restaurants that have an enabled menu come first, highest average rating first. Restaurants with no rating come last. No token is required. `status` is included and does not filter the list. `limit` defaults to **10** and cannot be higher than **20**. The body is `restaurants` and `limit`. An empty list is **200**. An invalid limit is **400**.
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/recommended?limit"]) --> Validate{Valid limit?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Rank[(First slice of active restaurants with an enabled menu, highest rating first)]
+    Rank --> Res200([Return 200 OK + restaurants])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Browse as Customer Restaurant Service
+    participant Restaurants as Restaurant Service
+    participant Store as Restaurant Repository
+
+    Client->>API: GET /restaurants/recommended?limit
+
+    alt limit is invalid
+        API-->>Client: 400 Bad Request
+    else query is valid
+        API->>Browse: getRecommendedRestaurants(limit)
+        Browse->>Restaurants: getTopRatedRestaurants(skip 0, take limit)
+        Restaurants->>Store: getTopRatedRestaurants(skip 0, take limit)
+        Store-->>Restaurants: restaurants
+        Restaurants-->>Browse: restaurants
+        Browse-->>API: restaurants
+        API-->>Client: 200 OK { restaurants, limit }
     end
 ```
 

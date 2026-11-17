@@ -70,7 +70,7 @@ export class RestaurantRepository {
     return { rows, total };
   }
 
-  async findRestaurantsByRating(input: RankedRestaurantsInput): Promise<RankedRestaurantsRows> {
+  async getTopRatedRestaurants(input: RankedRestaurantsInput): Promise<RankedRestaurantsRows> {
     const [rows, total] = await this.restaurants
       .createQueryBuilder('restaurant')
       .innerJoin('restaurant.menus', 'menu', 'menu.isActive = :menuIsActive', { menuIsActive: true })

@@ -43,6 +43,8 @@ export { UpdateRestaurantDto } from './restaurant/update-restaurant.dto';
 export { RestaurantResponseDto } from './restaurant/restaurant.response.dto';
 export { RestaurantSearchResponseDto } from './restaurant/restaurant-search.response.dto';
 export { SearchRestaurantsQueryDto } from './restaurant/search-restaurants.query.dto';
+export { RecommendedRestaurantsQueryDto } from './restaurant/recommended-restaurants.query.dto';
+export { RecommendedRestaurantsResponseDto } from './restaurant/recommended-restaurants.response.dto';
 export { TopRatedRestaurantsQueryDto } from './restaurant/top-rated-restaurants.query.dto';
 export { TopRatedRestaurantsResponseDto } from './restaurant/top-rated-restaurants.response.dto';
 export { MenuItemSearchResponseDto } from './restaurant/menu-item-search.response.dto';

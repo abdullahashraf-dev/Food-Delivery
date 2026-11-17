@@ -20,6 +20,7 @@ export const RESTAURANT_ERRORS = {
   INVALID_NAME: 'Restaurant name is required',
   INVALID_PAGE: 'Page must be a positive integer',
   INVALID_LIMIT: 'Limit must be an integer between 1 and 50',
+  INVALID_RECOMMENDED_LIMIT: 'Limit must be an integer between 1 and 20',
   INVALID_LOGO_URL: 'Logo url is required',
   INVALID_BANNER_URL: 'Banner url is required',
   INVALID_COORDINATES: 'Latitude must be between -90 and 90 and longitude between -180 and 180',

@@ -5,6 +5,8 @@ import {
   ErrorResponseDto,
   MenuDetailResponseDto,
   MenuItemSearchResponseDto,
+  RecommendedRestaurantsQueryDto,
+  RecommendedRestaurantsResponseDto,
   RestaurantIdParamsDto,
   RestaurantSearchResponseDto,
   SearchMenuItemsQueryDto,
@@ -69,6 +71,32 @@ customerRestaurantRoutes.get(
   '/top-rated',
   validateRequest({ query: TopRatedRestaurantsQueryDto }),
   customerController.getTopRatedRestaurants,
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/restaurants/recommended',
+  tags: ['Restaurants'],
+  summary: 'List recommended restaurants',
+  description:
+    'Returns the first slice of the top-rated ranking: active restaurants that have an enabled menu, highest average rating first. Restaurants with no rating come last. Status is included and does not filter the list. No token is required. limit defaults to 10 and cannot be higher than 20. An empty list returns 200. An invalid limit returns 400.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    query: RecommendedRestaurantsQueryDto,
+  },
+  responses: {
+    200: {
+      description: 'Recommended restaurants',
+      content: { 'application/json': { schema: successResponse(RecommendedRestaurantsResponseDto) } },
+    },
+    400: { description: 'Invalid limit', content: errorContent },
+  },
+});
+
+customerRestaurantRoutes.get(
+  '/recommended',
+  validateRequest({ query: RecommendedRestaurantsQueryDto }),
+  customerController.getRecommendedRestaurants,
 );
 
 registry.registerPath({

@@ -29,7 +29,7 @@ export class RestaurantService {
   }
 
   async getTopRatedRestaurants(input: RankedRestaurantsInput): Promise<RankedRestaurantsRows> {
-    return restaurantRepository.findRestaurantsByRating(input);
+    return restaurantRepository.getTopRatedRestaurants(input);
   }
 
   async getActiveRestaurantById(restaurantId: number): Promise<Restaurant> {
