@@ -2,15 +2,18 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { OrderStatus } from '../../src/enums';
 import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../src/errors';
-import type { CustomerService } from '../../src/services/customer.service';
+import type { CustomerService } from '../../src/services/customer/customer.service';
 import { orderListRow } from '../helpers/order-list-row';
+import { mockFn } from '../helpers/mock-fn';
 
-const requireActiveCustomer = mock.fn();
-const listCustomerOrders = mock.fn();
+const getCustomer = mockFn();
+const getCustomerOrders = mockFn();
 
 mock.module('../../src/repositories/customer.repository.ts', {
   namedExports: {
-    customerRepository: {},
+    customerRepository: {
+      getCustomer,
+    },
   },
 });
 
@@ -26,25 +29,38 @@ mock.module('../../src/services/payment-method.service.ts', {
   },
 });
 
+mock.module('../../src/services/rating.service.ts', {
+  namedExports: {
+    ratingService: {},
+  },
+});
+
 mock.module('../../src/services/order.service.ts', {
   namedExports: {
     orderService: {
-      listCustomerOrders,
+      getCustomerOrders,
     },
   },
 });
 
-mock.module('../../src/services/require-active-customer.ts', {
+mock.module('../../src/services/refresh-token.service.ts', {
   namedExports: {
-    requireActiveCustomer,
+    refreshTokenService: {},
   },
 });
 
 let service: CustomerService;
 
 before(async () => {
-  const { CustomerService } = await import('../../src/services/customer.service.ts');
+  const { CustomerService } = await import('../../src/services/customer/customer.service.ts');
   service = new CustomerService();
+});
+
+const activeCustomer = () => ({
+  customerId: 4,
+  userId: 9,
+  isActive: true,
+  user: { phoneVerified: true },
 });
 
 const assertAppError = (statusCode: number, message: string) => (error: unknown) => {
@@ -54,13 +70,59 @@ const assertAppError = (statusCode: number, message: string) => (error: unknown)
   return true;
 };
 
-describe('CustomerService.listCustomerOrders', () => {
+describe('CustomerService.getActiveCustomer', () => {
   beforeEach(() => {
-    requireActiveCustomer.mock.resetCalls();
-    listCustomerOrders.mock.resetCalls();
+    getCustomer.mock.resetCalls();
   });
 
-  it('returns the order history for an active customer', async () => {
+  it('returns the customer when they are active and verified', async () => {
+    const customer = activeCustomer();
+    getCustomer.mock.mockImplementation(async () => customer);
+
+    assert.equal(await service.getActiveCustomer({ userId: 9 }), customer);
+    assert.deepEqual(getCustomer.mock.calls[0].arguments, [{ userId: 9 }]);
+  });
+
+  it('returns 401 when the customer is missing', async () => {
+    getCustomer.mock.mockImplementation(async () => null);
+
+    await assert.rejects(
+      () => service.getActiveCustomer({ userId: 9 }),
+      assertAppError(401, AUTH_ERRORS.UNAUTHENTICATED),
+    );
+  });
+
+  it('returns 403 when the account is deactivated', async () => {
+    getCustomer.mock.mockImplementation(async () => ({
+      ...activeCustomer(),
+      isActive: false,
+    }));
+
+    await assert.rejects(
+      () => service.getActiveCustomer({ userId: 9 }),
+      assertAppError(403, CUSTOMER_ERRORS.ACCOUNT_DEACTIVATED),
+    );
+  });
+
+  it('returns 403 when the phone is not verified', async () => {
+    getCustomer.mock.mockImplementation(async () => ({
+      ...activeCustomer(),
+      user: { phoneVerified: false },
+    }));
+
+    await assert.rejects(
+      () => service.getActiveCustomer({ userId: 9 }),
+      assertAppError(403, AUTH_ERRORS.PHONE_NOT_VERIFIED),
+    );
+  });
+});
+
+describe('CustomerService.getCustomerOrders', () => {
+  beforeEach(() => {
+    getCustomerOrders.mock.resetCalls();
+  });
+
+  it('returns the order history for the customer', async () => {
     const history = {
       customerId: 4,
       orders: [orderListRow()],
@@ -69,35 +131,9 @@ describe('CustomerService.listCustomerOrders', () => {
       total: 1,
     };
     const query = { status: OrderStatus.DELIVERED, page: 1, limit: 10 };
-    requireActiveCustomer.mock.mockImplementation(async () => ({ customerId: 4 }));
-    listCustomerOrders.mock.mockImplementation(async () => history);
+    getCustomerOrders.mock.mockImplementation(async () => history);
 
-    assert.deepEqual(await service.listCustomerOrders(4, query), history);
-    assert.deepEqual(requireActiveCustomer.mock.calls[0].arguments, [4]);
-    assert.deepEqual(listCustomerOrders.mock.calls[0].arguments, [4, query]);
-  });
-
-  it('returns 401 and does not load orders when the customer is missing', async () => {
-    requireActiveCustomer.mock.mockImplementation(async () => {
-      throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
-    });
-
-    await assert.rejects(
-      () => service.listCustomerOrders(4, {}),
-      assertAppError(401, AUTH_ERRORS.UNAUTHENTICATED),
-    );
-    assert.equal(listCustomerOrders.mock.calls.length, 0);
-  });
-
-  it('returns 403 and does not load orders when the account is deactivated', async () => {
-    requireActiveCustomer.mock.mockImplementation(async () => {
-      throw AppError.forbidden(CUSTOMER_ERRORS.ACCOUNT_DEACTIVATED);
-    });
-
-    await assert.rejects(
-      () => service.listCustomerOrders(4, {}),
-      assertAppError(403, CUSTOMER_ERRORS.ACCOUNT_DEACTIVATED),
-    );
-    assert.equal(listCustomerOrders.mock.calls.length, 0);
+    assert.deepEqual(await service.getCustomerOrders(4, query), history);
+    assert.deepEqual(getCustomerOrders.mock.calls[0].arguments, [4, query]);
   });
 });

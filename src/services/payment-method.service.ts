@@ -5,7 +5,6 @@ import {
   ListPaymentMethodsForCustomerResult,
   SetPreferredPaymentMethodResult,
 } from '../types/payment-method';
-import { requireActiveCustomer } from './require-active-customer';
 
 export class PaymentMethodService {
   async getActivePaymentMethodById(paymentMethodId: number): Promise<PaymentMethod> {
@@ -22,11 +21,9 @@ export class PaymentMethodService {
     return paymentMethodRepository.getActivePaymentMethod();
   }
 
-  async listPaymentMethodsWithPreferredOneForCustomer(
+  async getPaymentMethodsWithPreferredOneForCustomer(
     customerId: number,
   ): Promise<ListPaymentMethodsForCustomerResult> {
-    await requireActiveCustomer(customerId);
-
     const paymentMethods =
       await paymentMethodRepository.listActiveWithPreferredForCustomer(customerId);
 
@@ -38,10 +35,7 @@ export class PaymentMethodService {
     paymentMethodId: number,
   ): Promise<SetPreferredPaymentMethodResult> {
     const paymentMethod = await this.getActivePaymentMethodById(paymentMethodId);
-    const customerPreferredPaymentMethod =
-      await paymentMethodRepository.getPreferredByCustomerId(customerId);
-    const alreadyPreferred = await this.applyPreferredPaymentMethodChange(
-      customerPreferredPaymentMethod?.paymentMethodId ?? null,
+    const alreadyPreferred = await paymentMethodRepository.upsertPreferredCustomerPaymentMethod(
       customerId,
       paymentMethod.paymentMethodId,
     );
@@ -53,27 +47,6 @@ export class PaymentMethodService {
       alreadyPreferred,
     };
   }
-
-  private async applyPreferredPaymentMethodChange(
-    customerPreferredPaymentMethodId: number | null,
-    customerId: number,
-    paymentMethodId: number,
-  ): Promise<boolean> {
-    if (!customerPreferredPaymentMethodId) {
-      await paymentMethodRepository.insertPreferredCustomerPaymentMethod(
-        customerId,
-        paymentMethodId,
-      );
-      return false;
-    }
-
-    if (customerPreferredPaymentMethodId === paymentMethodId) {
-      return true;
-    }
-    await paymentMethodRepository.updatePreferredCustomerPaymentMethod(customerId, paymentMethodId);
-    return false;
-  }
-
 }
 
 export const paymentMethodService = new PaymentMethodService();

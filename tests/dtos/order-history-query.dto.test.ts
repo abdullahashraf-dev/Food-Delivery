@@ -9,10 +9,10 @@ const issueMessages = (error: { issues: { message: string }[] }): string[] =>
   error.issues.map((issue) => issue.message);
 
 describe('CustomerOrderHistoryQueryDto', () => {
-  it('defaults page to 1 and limit to 10', () => {
+  it('defaults page to 1 and limit to 15', () => {
     assert.deepEqual(CustomerOrderHistoryQueryDto.parse({}), {
       page: 1,
-      limit: 10,
+      limit: 15,
     });
   });
 

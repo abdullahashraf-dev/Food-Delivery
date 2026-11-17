@@ -1,33 +1,36 @@
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Client as Guest User
+    actor Client as Customer Client
     participant API as Cart Controller
-    participant Service as Cart Service
+    participant Auth as requireCustomerAuth
+    participant Cart as Cart Service
     participant Store as Cart Repository
 
-    Client->>API: DELETE /cart/items/:itemId<br/>[Header: x-guest-cart-token]
-    API->>API: validateRequest params.itemId + headers.guestToken
+    Client->>API: DELETE /cart/items/:itemId<br/>[Header: Authorization: Bearer]
+    API->>Auth: verify access token and load active customer
 
-    alt invalid itemId or guestToken
-        API-->>Client: 400 Bad Request
-    else valid input
-        API->>Service: removeItem(guestToken, itemId)
-        Service->>Store: getCart + getCartItem in one query
-        Store-->>Service: cart + cartItem or missing
+    alt access token missing or invalid
+        Auth-->>API: 401 Unauthorized
+        API-->>Client: 401 Unauthorized
+    else account deactivated or phone not verified
+        Auth-->>API: 403 Forbidden
+        API-->>Client: 403 Forbidden
+    else valid customer
+        API->>Cart: removeItem(customerId, itemId)
+        Cart->>Store: getCartByCustomerIdWithItem(customerId, itemId)
+        Store-->>Cart: cart + line or missing
 
         alt cart not found
-            Service-->>API: 404 Cart not found
+            Cart-->>API: 404 Cart not found
             API-->>Client: 404 Cart not found
         else item not in cart
-            Service-->>API: 404 Item not in cart
+            Cart-->>API: 404 Item not in cart
             API-->>Client: 404 Item not in cart
         else item exists
-            Service->>Store: removeLine
-            Store-->>Service: OK
-            Service->>Store: findCartItems
-            Store-->>Service: lines
-            Service-->>API: cart + lines
+            Cart->>Store: removeItem(cartItemId)
+            Cart->>Store: getCartItems(cartId)
+            Cart-->>API: cart + lines
             API-->>Client: 200 OK { cart }
         end
     end

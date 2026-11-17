@@ -18,12 +18,3 @@ export const PlaceOrderDto = z
   .openapi('PlaceOrder');
 
 export type PlaceOrderDto = z.infer<typeof PlaceOrderDto>;
-
-export const CustomerIdOpenApiHeaders = z
-  .object({
-    'x-customer-id': z.string().openapi({
-      example: '1',
-      description: 'Placeholder customer id',
-    }),
-  })
-  .openapi('CustomerIdHeaders');

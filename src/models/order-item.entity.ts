@@ -8,7 +8,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { Item } from './cart/item.entity';
+import { MenuItem } from './menu-item.entity';
 import { Order } from './order.entity';
 
 @Check('quantity > 0', 'quantity must be greater than 0')
@@ -30,9 +30,9 @@ export class OrderItem {
   @Column({ name: 'item_id', type: 'int' })
   itemId: number;
 
-  @ManyToOne(() => Item, (item) => item.orderItems, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => MenuItem, (menuItem) => menuItem.orderItems, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'item_id' })
-  item: Item;
+  item: MenuItem;
 
   @Column({ type: 'int' })
   quantity: number;

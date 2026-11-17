@@ -1,13 +1,12 @@
 import { Router } from 'express';
 import { paymentMethodController } from '../controllers';
-import { registry } from '../docs/registry';
+import { CUSTOMER_BEARER_SECURITY, registry } from '../docs/registry';
 import {
-  CustomerIdOpenApiHeaders,
   ErrorResponseDto,
   ListPaymentMethodsForCustomerResponseDto,
   successResponse,
 } from '../dtos';
-import { requireCustomerHeader } from '../middlewares';
+import { requireCustomerAuth } from '../middlewares';
 
 const paymentMethodRoutes = Router();
 
@@ -17,10 +16,9 @@ registry.registerPath({
   tags: ['Payment Methods'],
   summary: 'List payment methods for a customer',
   description:
-    'Returns active payment methods for the authenticated customer, including which one is preferred. Requires the x-customer-id header. Does not return gateway config.',
-  request: {
-    headers: CustomerIdOpenApiHeaders,
-  },
+    'Returns active payment methods for the authenticated customer, including which one is preferred. Requires a customer Bearer access token. Does not return gateway config.',
+  security: CUSTOMER_BEARER_SECURITY,
+  request: {},
   responses: {
     200: {
       description: 'Active payment methods with preferred flag',
@@ -41,7 +39,7 @@ registry.registerPath({
 
 paymentMethodRoutes.get(
   '/',
-  requireCustomerHeader,
+  requireCustomerAuth,
   paymentMethodController.listPaymentMethodsForCustomer,
 );
 

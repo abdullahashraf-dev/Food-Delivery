@@ -1,72 +1,50 @@
-import { Request, Router } from 'express';
+import { Router } from 'express';
 import { cartController } from '../controllers';
-import { registry } from '../docs/registry';
+import { CUSTOMER_BEARER_SECURITY, registry } from '../docs/registry';
 import {
   AddCartItemDto,
-  AddCartItemResponseDto,
   CartResponseDto,
   ClearCartResponseDto,
   EditCartItemDto,
   EditCartItemParamsDto,
   ErrorResponseDto,
-  GuestCartHeadersDto,
-  GuestCartTokenOpenApiHeaders,
-  OptionalGuestCartHeadersDto,
-  OptionalGuestCartTokenOpenApiHeaders,
-  GUEST_CART_TOKEN_HEADER,
   successResponse,
 } from '../dtos';
-import { validateRequest } from '../middlewares';
-
-const mapGuestToken = (req: Request) => ({
-  guestToken: req.header(GUEST_CART_TOKEN_HEADER),
-});
-
-const mapOptionalGuestToken = (req: Request) => {
-  const guestToken = req.header(GUEST_CART_TOKEN_HEADER);
-  return guestToken === undefined ? {} : { guestToken };
-};
+import { requireCustomerAuth, validateRequest } from '../middlewares';
 
 const cartRoutes = Router();
+const errorContent = {
+  content: { 'application/json': { schema: ErrorResponseDto } },
+};
 
 registry.registerPath({
   method: 'get',
   path: '/cart',
   tags: ['Cart'],
   summary: 'View cart',
-  description: 'Returns the guest cart for the given token. Missing or unknown carts return 404.',
-  request: {
-    headers: GuestCartTokenOpenApiHeaders,
-  },
+  description: 'Returns the authenticated customer cart. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
   responses: {
     200: {
       description: 'Cart contents',
       content: { 'application/json': { schema: successResponse(CartResponseDto) } },
     },
-    400: {
-      description: 'Missing or invalid guest token',
-      content: { 'application/json': { schema: ErrorResponseDto } },
-    },
-    404: {
-      description: 'Cart not found',
-      content: { 'application/json': { schema: ErrorResponseDto } },
-    },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
+    404: { description: 'Cart not found', ...errorContent },
   },
 });
 
-cartRoutes.get(
-  '/',
-  validateRequest({ headers: GuestCartHeadersDto }, mapGuestToken),
-  cartController.viewCart,
-);
+cartRoutes.get('/', requireCustomerAuth, cartController.viewCart);
 
 registry.registerPath({
   method: 'post',
   path: '/cart/items',
   tags: ['Cart'],
   summary: 'Add item to cart',
+  description: 'Adds an item to the authenticated customer cart. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
-    headers: OptionalGuestCartTokenOpenApiHeaders,
     body: {
       required: true,
       content: { 'application/json': { schema: AddCartItemDto } },
@@ -75,18 +53,18 @@ registry.registerPath({
   responses: {
     200: {
       description: 'Item added',
-      content: { 'application/json': { schema: successResponse(AddCartItemResponseDto) } },
+      content: { 'application/json': { schema: successResponse(CartResponseDto) } },
     },
-    400: {
-      description: 'Invalid request',
-      content: { 'application/json': { schema: ErrorResponseDto } },
-    },
+    400: { description: 'Invalid request', ...errorContent },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
   },
 });
 
 cartRoutes.post(
   '/items',
-  validateRequest({ body: AddCartItemDto, headers: OptionalGuestCartHeadersDto }, mapOptionalGuestToken),
+  requireCustomerAuth,
+  validateRequest({ body: AddCartItemDto }),
   cartController.addItem,
 );
 
@@ -95,9 +73,9 @@ registry.registerPath({
   path: '/cart/items/{itemId}',
   tags: ['Cart'],
   summary: 'Edit cart item',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
     params: EditCartItemParamsDto,
-    headers: GuestCartTokenOpenApiHeaders,
     body: {
       required: true,
       content: { 'application/json': { schema: EditCartItemDto } },
@@ -108,27 +86,17 @@ registry.registerPath({
       description: 'Cart item updated',
       content: { 'application/json': { schema: successResponse(CartResponseDto) } },
     },
-    400: {
-      description: 'Invalid request',
-      content: { 'application/json': { schema: ErrorResponseDto } },
-    },
-    404: {
-      description: 'Cart or item not found',
-      content: { 'application/json': { schema: ErrorResponseDto } },
-    },
+    400: { description: 'Invalid request', ...errorContent },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
+    404: { description: 'Cart or item not found', ...errorContent },
   },
 });
 
 cartRoutes.patch(
   '/items/:itemId',
-  validateRequest(
-    {
-      params: EditCartItemParamsDto,
-      body: EditCartItemDto,
-      headers: GuestCartHeadersDto,
-    },
-    mapGuestToken,
-  ),
+  requireCustomerAuth,
+  validateRequest({ params: EditCartItemParamsDto, body: EditCartItemDto }),
   cartController.editItem,
 );
 
@@ -137,35 +105,26 @@ registry.registerPath({
   path: '/cart/items/{itemId}',
   tags: ['Cart'],
   summary: 'Remove cart item',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
     params: EditCartItemParamsDto,
-    headers: GuestCartTokenOpenApiHeaders,
   },
   responses: {
     200: {
       description: 'Cart item removed',
       content: { 'application/json': { schema: successResponse(CartResponseDto) } },
     },
-    400: {
-      description: 'Invalid request',
-      content: { 'application/json': { schema: ErrorResponseDto } },
-    },
-    404: {
-      description: 'Cart or item not found',
-      content: { 'application/json': { schema: ErrorResponseDto } },
-    },
+    400: { description: 'Invalid request', ...errorContent },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
+    404: { description: 'Cart or item not found', ...errorContent },
   },
 });
 
 cartRoutes.delete(
   '/items/:itemId',
-  validateRequest(
-    {
-      params: EditCartItemParamsDto,
-      headers: GuestCartHeadersDto,
-    },
-    mapGuestToken,
-  ),
+  requireCustomerAuth,
+  validateRequest({ params: EditCartItemParamsDto }),
   cartController.removeItem,
 );
 
@@ -174,25 +133,17 @@ registry.registerPath({
   path: '/cart',
   tags: ['Cart'],
   summary: 'Clear cart',
-  request: {
-    headers: OptionalGuestCartTokenOpenApiHeaders,
-  },
+  security: CUSTOMER_BEARER_SECURITY,
   responses: {
     200: {
       description: 'Cart cleared',
       content: { 'application/json': { schema: successResponse(ClearCartResponseDto) } },
     },
-    400: {
-      description: 'Invalid guest token',
-      content: { 'application/json': { schema: ErrorResponseDto } },
-    },
+    401: { description: 'Authentication required', ...errorContent },
+    403: { description: 'Account is deactivated or phone is not verified', ...errorContent },
   },
 });
 
-cartRoutes.delete(
-  '/',
-  validateRequest({ headers: OptionalGuestCartHeadersDto }, mapOptionalGuestToken),
-  cartController.clearCart,
-);
+cartRoutes.delete('/', requireCustomerAuth, cartController.clearCart);
 
 export { cartRoutes };

@@ -7,8 +7,8 @@ sequenceDiagram
     participant Addresses as Address Service
     participant Store as Address Repository
 
-    Client->>API: PUT /addresses/:addressId/default<br/>[Header: x-customer-id]
-    API->>API: requireCustomerHeader + validateRequest params
+    Client->>API: PUT /addresses/:addressId/default<br/>[Header: Authorization: Bearer]
+    API->>API: requireCustomerAuth + validateRequest params
 
     alt header missing or invalid
         API-->>Client: 401 Unauthorized

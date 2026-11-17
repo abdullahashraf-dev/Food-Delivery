@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentStatus, TransactionStatus } from '../../enums';
+import { OrderStatus, PaymentStatus } from '../../enums';
 
 export interface InsertOrderData {
   customerId: number;
@@ -19,13 +19,4 @@ export interface InsertOrderItemData {
   quantity: number;
   unitPrice: string;
   totalPrice: string;
-}
-
-export interface InsertPaymentTransactionData {
-  customerId: number;
-  paymentMethodId: number;
-  orderId: number;
-  amount: string;
-  idempotencyKey: string;
-  status: TransactionStatus;
 }

@@ -6,12 +6,12 @@ sequenceDiagram
     participant Methods as Payment Method Service
     participant Store as Payment Method Repository
 
-    Client->>API: GET /payment-methods<br/>[Header: x-customer-id]
-    API->>API: requireCustomerHeader middleware
+    Client->>API: GET /payment-methods<br/>[Header: Authorization: Bearer]
+    API->>API: requireCustomerAuth middleware
 
-    alt x-customer-id header missing or invalid
+    alt access token missing or invalid
         API-->>Client: 401 Unauthorized
-    else valid customer header
+    else valid access token
         API->>Methods: listPaymentMethodsWithPreferredOneForCustomer(customerId)
         Methods->>Store: listActiveWithPreferredForCustomer(customerId)
         Store-->>Methods: active methods with isPreferred

@@ -5,6 +5,7 @@ import { OrderStatus, PaymentStatus } from '../../enums';
 const orderStatusValues = [
   OrderStatus.PENDING,
   OrderStatus.CONFIRMED,
+  OrderStatus.PREPARING,
   OrderStatus.ON_THE_WAY,
   OrderStatus.DELIVERED,
   OrderStatus.CANCELED,

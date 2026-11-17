@@ -1,7 +1,7 @@
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
-import { OrderStatus } from '../enums';
-import { Order, OrderItem, OrderTracking, Transaction } from '../models';
+import { IN_PROGRESS_ORDER_STATUSES, OrderStatus } from '../enums';
+import { Order, OrderItem, OrderTracking } from '../models';
 import {
   FindCustomerOrdersInput,
   FindCustomerOrdersResult,
@@ -9,7 +9,6 @@ import {
   FindRestaurantOrdersResult,
   InsertOrderData,
   InsertOrderItemData,
-  InsertPaymentTransactionData,
 } from '../types/order';
 
 export class OrderRepository {
@@ -63,15 +62,6 @@ export class OrderRepository {
         orderTrackingDate: date,
       }),
     );
-  }
-
-  async insertPaymentTransaction(
-    data: InsertPaymentTransactionData,
-    manager: EntityManager,
-  ): Promise<void> {
-    const transactions = manager.getRepository(Transaction);
-
-    await transactions.save(transactions.create(data));
   }
 
   async getOrderByIdAndCustomerId(orderId: number, customerId: number): Promise<Order | null> {
@@ -129,18 +119,67 @@ export class OrderRepository {
     };
   }
 
-  async getOrdersByCustomerId(input: FindCustomerOrdersInput): Promise<FindCustomerOrdersResult> {
-    const qb = this.orders
+  async customerHasInProgressOrder(customerId: number): Promise<boolean> {
+    const inProgressOrders = await this.orders
       .createQueryBuilder('order')
-      .where('order.customerId = :customerId', { customerId: input.customerId });
+      .where('order.customerId = :customerId', { customerId })
+      .andWhere('order.status IN (:...statuses)', {
+        statuses: [...IN_PROGRESS_ORDER_STATUSES],
+      })
+      .getCount();
+
+    return inProgressOrders > 0;
+  }
+
+  async findByIdAndRestaurantId(orderId: number, restaurantId: number): Promise<Order | null> {
+    return this.orders
+      .createQueryBuilder('order')
+      .leftJoinAndSelect('order.orderItems', 'orderItem')
+      .where('order.orderId = :orderId', { orderId })
+      .andWhere('order.restaurantId = :restaurantId', { restaurantId })
+      .orderBy('orderItem.orderItemId', 'ASC')
+      .getOne();
+  }
+
+  async updateStatusById(
+    orderId: number,
+    data: { status: OrderStatus; confirmedAt?: Date },
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(Order).update(
+      { orderId },
+      {
+        status: data.status,
+        ...(data.confirmedAt ? { confirmedAt: data.confirmedAt } : {}),
+      },
+    );
+  }
+
+  async markCanceledById(
+    orderId: number,
+    data: { cancelledAt: Date; cancellationInfo: Record<string, unknown> },
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(Order).update({ orderId }, {
+      status: OrderStatus.CANCELED,
+      cancelledAt: data.cancelledAt,
+      cancellationInfo: data.cancellationInfo,
+    } as QueryDeepPartialEntity<Order>);
+  }
+
+  async getOrdersByCustomerId(input: FindCustomerOrdersInput): Promise<FindCustomerOrdersResult> {
+    const ordersQuery = this.orders
+      .createQueryBuilder('order')
+      .where('order.customerId = :customerId', { customerId: input.customerId })
+      .andWhere(`"order"."created_at" >= NOW() - INTERVAL '6 months'`);
 
     if (input.status) {
-      qb.andWhere('order.status = :status', { status: input.status });
+      ordersQuery.andWhere('order.status = :status', { status: input.status });
     }
 
-    qb.orderBy('"order"."created_at"', 'DESC').skip(input.skip).take(input.take);
+    ordersQuery.orderBy('"order"."created_at"', 'DESC').skip(input.skip).take(input.take);
 
-    const [orders, total] = await qb.getManyAndCount();
+    const [orders, total] = await ordersQuery.getManyAndCount();
 
     if (orders.length === 0) {
       return { rows: [], total };

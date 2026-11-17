@@ -1,8 +1,10 @@
 ```mermaid
 flowchart TD
-    Start([GET /orders/summary]) --> ValidateToken{Valid x-guest-cart-token?}
-    ValidateToken -- No --> Res400[Return 400 Bad Request]
-    ValidateToken -- Yes --> LoadCart[(Fetch cart by guestToken)]
+    Start([GET /orders/summary]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> LoadCart[(Fetch cart by customerId)]
 
     LoadCart --> CartFound{Cart exists?}
     CartFound -- No --> Res404[Return 404 Cart not found]

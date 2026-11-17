@@ -5,7 +5,6 @@ export const DeactivateAccountResponseDto = z
   .object({
     customerId: z.number().int().openapi({ example: 1 }),
     isActive: z.literal(false).openapi({ example: false }),
-    alreadyDeactivated: z.boolean().openapi({ example: false }),
   })
   .openapi('DeactivateAccountResponse');
 

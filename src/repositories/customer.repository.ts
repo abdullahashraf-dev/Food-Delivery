@@ -1,80 +1,46 @@
 import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
-import { IN_PROGRESS_ORDER_STATUSES } from '../enums';
-import { Cart, Customer, Order, User } from '../models';
-import {
-  DeactivateAccountOutcome,
-  DeactivateAccountPersistence,
-} from '../types/customer';
+import { Customer } from '../models';
+import { FindCustomerInput } from '../types/customer';
 
 export class CustomerRepository {
-  private get customers(): Repository<Customer> {
-    return AppDataSource.getRepository(Customer);
+  private customers(manager?: EntityManager): Repository<Customer> {
+    return (manager ?? AppDataSource.manager).getRepository(Customer);
   }
 
-  async getCustomerById(customerId: number): Promise<Customer | null> {
-    return this.customers.findOne({
-      where: { customerId },
+  async getCustomer(where: FindCustomerInput, manager?: EntityManager): Promise<Customer | null> {
+    return this.customers(manager).findOne({
+      where,
       relations: { user: true },
     });
   }
 
-  async deactivateAccount(customerId: number): Promise<DeactivateAccountPersistence> {
-    return AppDataSource.transaction((manager) =>
-      this.deactivateInTransaction(customerId, manager),
+  async insertCustomer(userId: number, manager?: EntityManager): Promise<Customer> {
+    const customers = this.customers(manager);
+
+    return customers.save(customers.create({ userId, isActive: true }));
+  }
+
+  async deleteCustomerByUserId(userId: number): Promise<void> {
+    await this.customers().delete({ userId });
+  }
+
+  async runInTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
+    return AppDataSource.manager.transaction(work);
+  }
+
+  async deactivateAccount(customerId: number, manager?: EntityManager): Promise<void> {
+    await this.customers(manager).update(
+      { customerId },
+      { isActive: false, updatedAt: new Date() },
     );
   }
 
-  private async deactivateInTransaction(
-    customerId: number,
-    manager: EntityManager,
-  ): Promise<DeactivateAccountPersistence> {
-    const customer = await manager
-      .getRepository(Customer)
-      .createQueryBuilder('customer')
-      .setLock('pessimistic_write')
-      .where('customer.customerId = :customerId', { customerId })
-      .getOne();
-
-    if (!customer) {
-      return { outcome: DeactivateAccountOutcome.MISSING };
-    }
-
-    const user = await manager
-      .getRepository(User)
-      .createQueryBuilder('user')
-      .setLock('pessimistic_write')
-      .where('user.userId = :userId', { userId: customer.userId })
-      .getOne();
-
-    if (!user) {
-      return { outcome: DeactivateAccountOutcome.MISSING };
-    }
-
-    if (!user.isActive) {
-      return { outcome: DeactivateAccountOutcome.ALREADY };
-    }
-
-    const inFlightOrders = await manager
-      .getRepository(Order)
-      .createQueryBuilder('order')
-      .where('order.customerId = :customerId', { customerId })
-      .andWhere('order.status IN (:...statuses)', {
-        statuses: [...IN_PROGRESS_ORDER_STATUSES],
-      })
-      .getCount();
-
-    if (inFlightOrders > 0) {
-      return { outcome: DeactivateAccountOutcome.BLOCKED };
-    }
-
-    await manager
-      .getRepository(User)
-      .update({ userId: user.userId }, { isActive: false, updatedAt: new Date() });
-
-    await manager.getRepository(Cart).delete({ customerId });
-
-    return { outcome: DeactivateAccountOutcome.DEACTIVATED };
+  async activateAccount(customerId: number, manager?: EntityManager): Promise<void> {
+    await this.customers(manager).update(
+      { customerId },
+      { isActive: true, updatedAt: new Date() },
+    );
   }
 }
 

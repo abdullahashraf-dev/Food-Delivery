@@ -58,26 +58,22 @@ export class PaymentMethodRepository {
     }));
   }
 
-  async getPreferredByCustomerId(customerId: number): Promise<PreferredPaymentMethod | null> {
-    return this.preferredPaymentMethods.findOne({
-      where: { customerId },
-    });
-  }
-
-  async insertPreferredCustomerPaymentMethod(
+  async upsertPreferredCustomerPaymentMethod(
     customerId: number,
     paymentMethodId: number,
-  ): Promise<PreferredPaymentMethod> {
-    return this.preferredPaymentMethods.save(
-      this.preferredPaymentMethods.create({ customerId, paymentMethodId }),
-    );
-  }
+  ): Promise<boolean> {
+    const result = await this.preferredPaymentMethods
+      .createQueryBuilder()
+      .insert()
+      .into(PreferredPaymentMethod)
+      .values({ customerId, paymentMethodId })
+      .orUpdate(['payment_method_id'], ['customer_id'], {
+        skipUpdateIfNoValuesChanged: true,
+      })
+      .returning('preferred_payment_method_id')
+      .execute();
 
-  async updatePreferredCustomerPaymentMethod(
-    customerId: number,
-    paymentMethodId: number,
-  ): Promise<void> {
-    await this.preferredPaymentMethods.update({ customerId }, { paymentMethodId });
+    return result.raw.length === 0;
   }
 }
 

@@ -1,4 +1,4 @@
-import { restaurantService } from '../../services/restaurant.service';
+import { restaurantService } from '../../services/restaurant/restaurant.service';
 import { BaseOrderHandler } from './base-order.handler';
 import { PlaceOrderContext } from './place-order-context';
 

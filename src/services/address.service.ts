@@ -56,7 +56,7 @@ export class AddressService {
     return address;
   }
 
-  async listForCustomer(customerId: number): Promise<ListAddressesResult> {
+  async getCustomerAddresses(customerId: number): Promise<ListAddressesResult> {
     const addresses = await addressRepository.listByCustomer(customerId);
 
     return {

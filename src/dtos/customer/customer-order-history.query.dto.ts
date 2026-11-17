@@ -9,6 +9,7 @@ export const CustomerOrderHistoryQueryDto = z.object({
       [
         OrderStatus.PENDING,
         OrderStatus.CONFIRMED,
+        OrderStatus.PREPARING,
         OrderStatus.ON_THE_WAY,
         OrderStatus.DELIVERED,
         OrderStatus.CANCELED,
@@ -36,11 +37,11 @@ export const CustomerOrderHistoryQueryDto = z.object({
     .number({ error: ORDER_ERRORS.INVALID_LIMIT })
     .int(ORDER_ERRORS.INVALID_LIMIT)
     .min(1, ORDER_ERRORS.INVALID_LIMIT)
-    .max(100, ORDER_ERRORS.INVALID_LIMIT)
-    .default(10)
+    .max(50, ORDER_ERRORS.INVALID_LIMIT)
+    .default(15)
     .openapi({
       description: 'Page size (default 10, max 100)',
-      example: 10,
+      example: 15,
       param: { name: 'limit', in: 'query' },
     }),
 });

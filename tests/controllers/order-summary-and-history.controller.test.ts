@@ -6,33 +6,39 @@ import { AppError, CART_ERRORS } from '../../src/errors';
 import { CartItemResponse } from '../../src/types/cart';
 import { invokeHandler } from '../helpers/invoke-handler';
 import { orderListRow } from '../helpers/order-list-row';
+import { mockFn } from '../helpers/mock-fn';
 
-const getSummary = mock.fn();
-const listForRestaurant = mock.fn();
-const listCustomerOrders = mock.fn();
+const getSummary = mockFn();
+const listForRestaurant = mockFn();
+const getCustomerOrders = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
     orderService: {
       getSummary,
-      listForRestaurant,
     },
     customerService: {
-      listCustomerOrders,
+      getCustomerOrders,
+    },
+    restaurantOrderService: {
+      listOrders: listForRestaurant,
     },
   },
 });
 
 let orderController: {
   getSummary: RequestHandler;
+};
+let restaurantController: {
   listOrders: RequestHandler;
 };
 let customerController: {
-  listCustomerOrders: RequestHandler;
+  getCustomerOrders: RequestHandler;
 };
 
 before(async () => {
   ({ orderController } = await import('../../src/controllers/order.controller.ts'));
+  ({ restaurantController } = await import('../../src/controllers/restaurant/restaurant.controller.ts'));
   ({ customerController } = await import('../../src/controllers/customer.controller.ts'));
 });
 
@@ -50,17 +56,17 @@ describe('order summary and history controllers', () => {
   beforeEach(() => {
     getSummary.mock.resetCalls();
     listForRestaurant.mock.resetCalls();
-    listCustomerOrders.mock.resetCalls();
+    getCustomerOrders.mock.resetCalls();
   });
 
   it('returns 200 with the checkout quote', async () => {
     getSummary.mock.mockImplementation(async () => [line()]);
 
     const response = await invokeHandler(orderController.getSummary, {
-      validated: { headers: { guestToken: 'guest-token' } },
+      customerId: 4,
     });
 
-    assert.deepEqual(getSummary.mock.calls[0].arguments, ['guest-token']);
+    assert.deepEqual(getSummary.mock.calls[0].arguments, [4]);
     assert.deepEqual(response, {
       statusCode: 200,
       body: {
@@ -86,7 +92,7 @@ describe('order summary and history controllers', () => {
     await assert.rejects(
       () =>
         invokeHandler(orderController.getSummary, {
-          validated: { headers: { guestToken: 'missing' } },
+          customerId: 4,
         }),
       (caught: unknown) => {
         assert.equal(caught, error);
@@ -111,11 +117,12 @@ describe('order summary and history controllers', () => {
       total: 1,
     }));
 
-    const response = await invokeHandler(orderController.listOrders, {
+    const response = await invokeHandler(restaurantController.listOrders, {
+      userId: 42,
       validated: { params: { restaurantId: 9 }, query },
     });
 
-    assert.deepEqual(listForRestaurant.mock.calls[0].arguments, [9, query]);
+    assert.deepEqual(listForRestaurant.mock.calls[0].arguments, [9, query, 42]);
     assert.equal(response.statusCode, 200);
     assert.deepEqual(response.body, {
       success: true,
@@ -143,7 +150,7 @@ describe('order summary and history controllers', () => {
 
   it('returns 200 with customer order history', async () => {
     const query = { page: 1, limit: 10 };
-    listCustomerOrders.mock.mockImplementation(async () => ({
+    getCustomerOrders.mock.mockImplementation(async () => ({
       customerId: 4,
       orders: [],
       page: 1,
@@ -151,12 +158,12 @@ describe('order summary and history controllers', () => {
       total: 0,
     }));
 
-    const response = await invokeHandler(customerController.listCustomerOrders, {
+    const response = await invokeHandler(customerController.getCustomerOrders, {
       customerId: 4,
       validated: { query },
     });
 
-    assert.deepEqual(listCustomerOrders.mock.calls[0].arguments, [4, query]);
+    assert.deepEqual(getCustomerOrders.mock.calls[0].arguments, [4, query]);
     assert.deepEqual(response, {
       statusCode: 200,
       body: {

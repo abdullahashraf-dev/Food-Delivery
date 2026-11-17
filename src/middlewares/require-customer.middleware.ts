@@ -1,42 +1,50 @@
 import { NextFunction, Request, RequestHandler, Response } from 'express';
+import { RoleName } from '../enums';
 import { AppError, AUTH_ERRORS } from '../errors';
-
-export const CUSTOMER_ID_HEADER = 'x-customer-id';
+import { customerService } from '../services/customer/customer.service';
+import { parseBearerToken, parseUserIdFromSub, verifyAccessToken } from '../shared/jwt';
+import { asyncHandler } from './async-handler.middleware';
 
 declare global {
   namespace Express {
     interface Request {
+      userId?: number;
       customerId?: number;
     }
   }
 }
 
-const parseCustomerId = (raw: string | undefined): number | null => {
-  if (!raw) {
-    return null;
+const getCustomerAccessUserId = (header: string | undefined): number => {
+  const token = parseBearerToken(header);
+
+  if (!token) {
+    throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
   }
 
-  const customerId = Number(raw);
+  try {
+    const payload = verifyAccessToken(token);
 
-  if (!Number.isInteger(customerId) || customerId < 1) {
-    return null;
+    if (payload.role !== RoleName.CUSTOMER) {
+      throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
+    }
+
+    return parseUserIdFromSub(payload.sub);
+  } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+
+    throw AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED);
   }
-
-  return customerId;
 };
 
-export const requireCustomerHeader: RequestHandler = (
-  req: Request,
-  _res: Response,
-  next: NextFunction,
-) => {
-  const customerId = parseCustomerId(req.header(CUSTOMER_ID_HEADER));
+export const requireCustomerAuth: RequestHandler = asyncHandler(
+  async (req: Request, _res: Response, next: NextFunction) => {
+    const userId = getCustomerAccessUserId(req.header('authorization'));
+    const customer = await customerService.getActiveCustomer({ userId });
 
-  if (customerId === null) {
-    next(AppError.unauthorized(AUTH_ERRORS.UNAUTHENTICATED));
-    return;
-  }
-
-  req.customerId = customerId;
-  next();
-};
+    req.userId = userId;
+    req.customerId = customer.customerId;
+    next();
+  },
+);

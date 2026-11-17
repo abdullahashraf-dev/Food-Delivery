@@ -7,12 +7,16 @@ import {
   ManyToMany,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import { Item } from './cart/item.entity';
+import { MenuItem } from './menu-item.entity';
 import { Menu } from './menu.entity';
 
+export const CATEGORY_MENU_TITLE_UNIQUE = 'UQ_category_menu_id_title';
+
 @Entity({ name: 'category' })
+@Unique(CATEGORY_MENU_TITLE_UNIQUE, ['menuId', 'title'])
 export class Category {
   @PrimaryGeneratedColumn({ name: 'category_id', type: 'int' })
   categoryId: number;
@@ -24,8 +28,8 @@ export class Category {
   @JoinColumn({ name: 'menu_id' })
   menu: Menu;
 
-  @Column({ type: 'varchar', length: 100, nullable: true })
-  title: string | null;
+  @Column({ type: 'varchar', length: 100 })
+  title: string;
 
   @Column({ name: 'is_active', type: 'boolean' })
   isActive: boolean;
@@ -36,7 +40,7 @@ export class Category {
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
   updatedAt: Date | null;
 
-  @ManyToMany(() => Item, (item) => item.categories)
+  @ManyToMany(() => MenuItem, (menuItem) => menuItem.categories)
   @JoinTable({
     name: 'category_items',
     joinColumn: {
@@ -48,5 +52,5 @@ export class Category {
       referencedColumnName: 'itemId',
     },
   })
-  items: Item[];
+  items: MenuItem[];
 }

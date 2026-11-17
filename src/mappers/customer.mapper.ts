@@ -1,10 +1,12 @@
 import {
   CustomerOrderHistoryItemDto,
   CustomerOrderHistoryResponseDto,
+  ActivateAccountResponseDto,
+  CustomerProfileResponseDto,
   DeactivateAccountResponseDto,
   SetPreferredPaymentMethodResponseDto,
 } from '../dtos';
-import { DeactivateAccountResult } from '../types/customer';
+import { ActivateAccountResult, CustomerProfile, DeactivateAccountResult } from '../types/customer';
 import { ListCustomerOrdersResult, OrderListRow } from '../types/order';
 import { SetPreferredPaymentMethodResult } from '../types/payment-method';
 
@@ -34,12 +36,25 @@ export const toCustomerOrderHistory = (
   total: input.total,
 });
 
+export const toCustomerProfile = (input: CustomerProfile): CustomerProfileResponseDto => ({
+  customerId: input.customerId,
+  fullName: input.fullName,
+  phoneNumber: input.phoneNumber,
+  email: input.email,
+  phoneVerified: input.phoneVerified,
+  isActive: input.isActive,
+});
+
+export const toActivateAccount = (input: ActivateAccountResult): ActivateAccountResponseDto => ({
+  customerId: input.customerId,
+  isActive: input.isActive,
+});
+
 export const toDeactivateAccount = (
   input: DeactivateAccountResult,
 ): DeactivateAccountResponseDto => ({
   customerId: input.customerId,
   isActive: input.isActive,
-  alreadyDeactivated: input.alreadyDeactivated,
 });
 
 export const toSetPreferredPaymentMethod = (

@@ -8,7 +8,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Cart } from './cart.entity';
-import { Item } from './item.entity';
+import { MenuItem } from '../menu-item.entity';
 import { Restaurant } from '../restaurant.entity';
 
 @Entity({ name: 'cart_item' })
@@ -35,9 +35,9 @@ export class CartItem {
   @Column({ name: 'item_id', type: 'int' })
   itemId: number;
 
-  @ManyToOne(() => Item, (item) => item.cartItems, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => MenuItem, (menuItem) => menuItem.cartItems, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'item_id' })
-  item: Item;
+  item: MenuItem;
 
   @Column({ type: 'int' })
   quantity: number;

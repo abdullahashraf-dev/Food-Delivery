@@ -1,6 +1,6 @@
 ```mermaid
 flowchart TD
-    Start(["PUT /addresses/:addressId/default"]) --> CheckAuth{Valid x-customer-id?}
+    Start(["PUT /addresses/:addressId/default"]) --> CheckAuth{Valid Bearer access token?}
     CheckAuth -- No --> Res401[401 Unauthorized]
     CheckAuth -- Yes --> Validate{Valid addressId?}
     Validate -- No --> Res400[400 Bad Request]

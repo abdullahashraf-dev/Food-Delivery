@@ -17,12 +17,18 @@ import {
 } from '../types/order';
 import { PAGINATION_DEFAULTS, toPaginationParams } from '../types/shared';
 import { cartService } from './cart.service';
-import { requireActiveCustomer } from './require-active-customer';
-import { restaurantService } from './restaurant.service';
+import { transactionService } from './transaction.service';
+
+const RESTAURANT_STATUS_TRANSITIONS = new Set<string>([
+  `${OrderStatus.PENDING}->${OrderStatus.CONFIRMED}`,
+  `${OrderStatus.CONFIRMED}->${OrderStatus.PREPARING}`,
+  `${OrderStatus.PREPARING}->${OrderStatus.ON_THE_WAY}`,
+  `${OrderStatus.ON_THE_WAY}->${OrderStatus.DELIVERED}`,
+]);
 
 export class OrderService {
-  async getSummary(guestToken: string): Promise<CartItemResponse[]> {
-    const result = await cartService.viewCart(guestToken);
+  async getSummary(customerId: number): Promise<CartItemResponse[]> {
+    const result = await cartService.viewCart(customerId);
 
     if (!result) {
       throw AppError.notFound(CART_ERRORS.CART_NOT_FOUND);
@@ -39,8 +45,6 @@ export class OrderService {
     customerId: number,
     input: PlaceOrderDto,
   ): Promise<{ order: Order; items: InsertOrderItemData[] }> {
-    await requireActiveCustomer(customerId);
-
     const chain = buildPlaceOrderChain();
     const ctx = await chain.handle({ customerId, input });
 
@@ -60,12 +64,14 @@ export class OrderService {
   }
 
   async getOrderDetails(customerId: number, orderId: number): Promise<Order> {
-    await requireActiveCustomer(customerId);
-
     return this.getOrderByIdAndCustomerId(customerId, orderId);
   }
 
-  async listCustomerOrders(
+  async CustomerhasInProgressOrder(customerId: number): Promise<boolean> {
+    return orderRepository.customerHasInProgressOrder(customerId);
+  }
+
+  async getCustomerOrders(
     customerId: number,
     query: ListCustomerOrdersQuery,
   ): Promise<ListCustomerOrdersResult> {
@@ -88,12 +94,49 @@ export class OrderService {
     };
   }
 
+  async cancelByCustomer(customerId: number, orderId: number, reason?: string): Promise<Order> {
+    const order = await this.requireCustomerOrder(customerId, orderId);
+    this.assertCustomerMayCancel(order);
+
+    return this.persistCancellation(order, 'customer', reason);
+  }
+
+  async cancelByRestaurant(restaurantId: number, orderId: number, reason?: string): Promise<Order> {
+    const order = await this.requireRestaurantOrder(restaurantId, orderId);
+    this.assertRestaurantMayCancel(order);
+
+    return this.persistCancellation(order, 'restaurant', reason);
+  }
+
+  async updateRestaurantOrderStatus(
+    restaurantId: number,
+    orderId: number,
+    status: OrderStatus,
+  ): Promise<Order> {
+    const order = await this.requireRestaurantOrder(restaurantId, orderId);
+    this.assertRestaurantStatusTransition(order.status, status);
+
+    const confirmedAt =
+      status === OrderStatus.CONFIRMED && !order.confirmedAt ? new Date() : undefined;
+
+    return orderRepository.runInTransaction(async (manager) => {
+      await orderRepository.updateStatusById(order.orderId, { status, confirmedAt }, manager);
+      await orderRepository.insertTrackingOrder(order.orderId, status, new Date(), manager);
+
+      order.status = status;
+
+      if (confirmedAt) {
+        order.confirmedAt = confirmedAt;
+      }
+
+      return order;
+    });
+  }
+
   async listForRestaurant(
     restaurantId: number,
     query: ListRestaurantOrdersQuery,
   ): Promise<ListRestaurantOrdersResult> {
-    await restaurantService.getById(restaurantId);
-
     const { rows, total } = await orderRepository.findByRestaurantId({
       restaurantId,
       status: query.status,
@@ -108,6 +151,74 @@ export class OrderService {
       limit: query.limit,
       total,
     };
+  }
+
+  private assertCustomerMayCancel(order: Order): void {
+    if (order.status !== OrderStatus.PENDING) {
+      throw AppError.conflict(ORDER_ERRORS.NOT_CANCELABLE);
+    }
+  }
+
+  private assertRestaurantMayCancel(order: Order): void {
+    if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.CONFIRMED) {
+      throw AppError.conflict(ORDER_ERRORS.NOT_CANCELABLE);
+    }
+  }
+
+  private assertRestaurantStatusTransition(current: OrderStatus, next: OrderStatus): void {
+    if (!RESTAURANT_STATUS_TRANSITIONS.has(`${current}->${next}`)) {
+      throw AppError.conflict(ORDER_ERRORS.INVALID_STATUS_TRANSITION);
+    }
+  }
+
+  private async requireCustomerOrder(customerId: number, orderId: number): Promise<Order> {
+    return this.getOrderByIdAndCustomerId(customerId, orderId);
+  }
+
+  private async requireRestaurantOrder(restaurantId: number, orderId: number): Promise<Order> {
+    const order = await orderRepository.findByIdAndRestaurantId(orderId, restaurantId);
+
+    if (!order) {
+      throw AppError.notFound(ORDER_ERRORS.NOT_FOUND);
+    }
+
+    return order;
+  }
+
+  private async persistCancellation(
+    order: Order,
+    cancelledBy: 'customer' | 'restaurant',
+    reason: string | undefined,
+  ): Promise<Order> {
+    const cancelledAt = new Date();
+    const cancellationInfo = {
+      cancelledBy,
+      reason: reason ?? null,
+    };
+
+    await orderRepository.runInTransaction(async (manager) => {
+      await orderRepository.markCanceledById(
+        order.orderId,
+        { cancelledAt, cancellationInfo },
+        manager,
+      );
+      await this.recordCancellationTracking(order.orderId, cancelledAt, manager);
+      await transactionService.cancelPendingPayments(order.orderId, manager);
+    });
+
+    order.status = OrderStatus.CANCELED;
+    order.cancelledAt = cancelledAt;
+    order.cancellationInfo = cancellationInfo;
+
+    return order;
+  }
+
+  private async recordCancellationTracking(
+    orderId: number,
+    cancelledAt: Date,
+    manager: EntityManager,
+  ): Promise<void> {
+    await orderRepository.insertTrackingOrder(orderId, OrderStatus.CANCELED, cancelledAt, manager);
   }
 
   private async getOrderByIdAndCustomerId(customerId: number, orderId: number): Promise<Order> {
@@ -164,7 +275,7 @@ export class OrderService {
       placedAt,
       manager,
     );
-    await orderRepository.insertPaymentTransaction(
+    await transactionService.insertPayment(
       {
         customerId: input.customerId,
         paymentMethodId: input.paymentMethodId,

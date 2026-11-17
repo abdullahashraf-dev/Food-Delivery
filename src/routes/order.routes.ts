@@ -1,23 +1,15 @@
-import { Request, Router } from 'express';
+import { Router } from 'express';
 import { orderController } from '../controllers';
-import { registry } from '../docs/registry';
+import { CUSTOMER_BEARER_SECURITY, registry } from '../docs/registry';
 import {
-  CustomerIdOpenApiHeaders,
   ErrorResponseDto,
-  GuestCartHeadersDto,
-  GuestCartTokenOpenApiHeaders,
-  GUEST_CART_TOKEN_HEADER,
   OrderDetailsParamsDto,
   OrderDetailsResponseDto,
   OrderSummaryResponseDto,
   PlaceOrderDto,
   successResponse,
 } from '../dtos';
-import { requireCustomerHeader, validateRequest } from '../middlewares';
-
-const mapGuestToken = (req: Request) => ({
-  guestToken: req.header(GUEST_CART_TOKEN_HEADER),
-});
+import { requireCustomerAuth, validateRequest } from '../middlewares';
 
 const orderRoutes = Router();
 
@@ -27,17 +19,19 @@ registry.registerPath({
   tags: ['Orders'],
   summary: 'Order summary',
   description:
-    'Returns a checkout quote for the guest cart. An empty cart returns 422. Does not create an order.',
-  request: {
-    headers: GuestCartTokenOpenApiHeaders,
-  },
+    'Returns a checkout quote for the authenticated customer cart. An empty cart returns 422. Does not create an order.',
+  security: CUSTOMER_BEARER_SECURITY,
   responses: {
     200: {
       description: 'Order summary',
       content: { 'application/json': { schema: successResponse(OrderSummaryResponseDto) } },
     },
-    400: {
-      description: 'Missing or invalid guest token',
+    401: {
+      description: 'Authentication required',
+      content: { 'application/json': { schema: ErrorResponseDto } },
+    },
+    403: {
+      description: 'Account is deactivated or phone is not verified',
       content: { 'application/json': { schema: ErrorResponseDto } },
     },
     404: {
@@ -51,11 +45,7 @@ registry.registerPath({
   },
 });
 
-orderRoutes.get(
-  '/summary',
-  validateRequest({ headers: GuestCartHeadersDto }, mapGuestToken),
-  orderController.getSummary,
-);
+orderRoutes.get('/summary', requireCustomerAuth, orderController.getSummary);
 
 registry.registerPath({
   method: 'post',
@@ -63,9 +53,9 @@ registry.registerPath({
   tags: ['Order'],
   summary: 'Place order',
   description:
-    'Places an order from the authenticated customer cart. Requires the x-customer-id header.',
+    'Places an order from the authenticated customer cart. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
-    headers: CustomerIdOpenApiHeaders,
     body: {
       required: true,
       content: { 'application/json': { schema: PlaceOrderDto } },
@@ -101,7 +91,7 @@ registry.registerPath({
 
 orderRoutes.post(
   '/',
-  requireCustomerHeader,
+  requireCustomerAuth,
   validateRequest({ body: PlaceOrderDto }),
   orderController.placeOrder,
 );
@@ -112,9 +102,9 @@ registry.registerPath({
   tags: ['Order'],
   summary: 'Get order details',
   description:
-    'Returns one order that belongs to the authenticated customer. Requires the x-customer-id header.',
+    'Returns one order that belongs to the authenticated customer. Requires a customer Bearer access token.',
+  security: CUSTOMER_BEARER_SECURITY,
   request: {
-    headers: CustomerIdOpenApiHeaders,
     params: OrderDetailsParamsDto,
   },
   responses: {
@@ -143,7 +133,7 @@ registry.registerPath({
 
 orderRoutes.get(
   '/:orderId',
-  requireCustomerHeader,
+  requireCustomerAuth,
   validateRequest({ params: OrderDetailsParamsDto }),
   orderController.getOrderDetails,
 );

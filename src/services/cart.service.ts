@@ -1,73 +1,70 @@
 import type { EntityManager } from 'typeorm';
 import { AppError, CART_ERRORS } from '../errors';
-import { Cart, CartItem, Item } from '../models';
+import { Cart, CartItem, MenuItem } from '../models';
 import { cartRepository } from '../repositories/cart.repository';
 import { CartItemResponse, CheckoutCartItem } from '../types/cart';
 
 export class CartService {
-  async getCartByGuestToken(guestToken: string): Promise<Cart | null> {
-    return cartRepository.findByGuestToken(guestToken);
-  }
+  async createCartForCustomer(customerId: number): Promise<Cart> {
+    const cart = await cartRepository.findByCustomerId(customerId);
 
-  async createCartForGuest(guestToken: string): Promise<Cart> {
-    return cartRepository.insertGuestCart(guestToken);
-  }
-
-  async addItem(cartId: string, itemId: string): Promise<CartItem> {
-    const numericCartId = Number(cartId);
-    const numericItemId = Number(itemId);
-    const targetItem = await this.getItemOrFail(numericItemId);
-    const existingCartItems = await cartRepository.findLinesByCartId(numericCartId);
-
-    this.assertSameRestaurant(existingCartItems, targetItem.restaurantId);
-
-    return this.addOrIncrementLine(numericCartId, targetItem, existingCartItems);
-  }
-
-  async removeItem(guestToken: string, itemId: number): Promise<{ cart: Cart; items: CartItemResponse[] }> {
-    const { cart, cartItem } = await this.getCartByGuestTokenWithItem(guestToken, itemId);
-
-    await this.updateCartItemQuantity(cartItem.cartItemId, cartItem.price, 0);
-
-    const items = await this.getCartItems(cart.cartId);
-    return { cart, items };
-  }
-
-  async clearCart(guestToken: string): Promise<{ items: any[]; subtotal: number }> {
-    const cart = await this.getCartByGuestToken(guestToken);
-    if (!cart) {
-      return { items: [], subtotal: 0 };
+    if (cart) {
+      return cart;
     }
-    await cartRepository.clearCart(cart.cartId);
-    return { items: [], subtotal: 0 };
+
+    return cartRepository.insertCustomerCart(customerId);
   }
 
-  async editItem(
-    guestToken: string,
+  async addItem(
+    customerId: number,
     itemId: number,
-    quantity: number,
+    quantity = 1,
   ): Promise<{ cart: Cart; items: CartItemResponse[] }> {
-    const { cart, cartItem } = await this.getCartByGuestTokenWithItem(guestToken, itemId);
+    const cart = await this.createCartForCustomer(customerId);
+    await this.addItemToCart(cart.cartId, itemId, quantity);
 
-    await this.updateCartItemQuantity(cartItem.cartItemId, cartItem.price, quantity);
-
-    const items = await this.getCartItems(cart.cartId);
-    return { cart, items };
+    return this.getCartView(cart);
   }
 
-  async viewCart(guestToken?: string): Promise<{ cart: Cart; items: CartItemResponse[] } | null> {
-    if (!guestToken) {
+  async viewCart(customerId: number): Promise<{ cart: Cart; items: CartItemResponse[] } | null> {
+    const cart = await cartRepository.findByCustomerId(customerId);
+
+    if (!cart) {
       return null;
     }
 
-    const cart = await cartRepository.findByGuestToken(guestToken);
+    return this.getCartView(cart);
+  }
 
-    if (!cart) {
-      throw AppError.notFound(CART_ERRORS.CART_NOT_FOUND);
+  async editItem(
+    customerId: number,
+    itemId: number,
+    quantity: number,
+  ): Promise<{ cart: Cart; items: CartItemResponse[] }> {
+    const { cart, cartItem } = await this.getCartItem(customerId, itemId);
+    await this.updateCartItemQuantity(cartItem.cartItemId, cartItem.price, quantity);
+
+    return this.getCartView(cart);
+  }
+
+  async removeItem(
+    customerId: number,
+    itemId: number,
+  ): Promise<{ cart: Cart; items: CartItemResponse[] }> {
+    const { cart, cartItem } = await this.getCartItem(customerId, itemId);
+    await this.updateCartItemQuantity(cartItem.cartItemId, cartItem.price, 0);
+
+    return this.getCartView(cart);
+  }
+
+  async clearCart(customerId: number): Promise<{ items: never[]; subtotal: number }> {
+    const cart = await cartRepository.findByCustomerId(customerId);
+
+    if (cart) {
+      await cartRepository.clearCart(cart.cartId);
     }
 
-    const items = await this.getCartItems(cart.cartId);
-    return { cart, items };
+    return { items: [], subtotal: 0 };
   }
 
   async getCartWithItemsByCustomerId(
@@ -81,54 +78,17 @@ export class CartService {
     await cartRepository.clearCart(cartId, manager);
   }
 
-  private async getItemOrFail(itemId: number): Promise<Item> {
-    const item = await cartRepository.findItemById(itemId);
-    if (!item) {
-      throw new Error('Item not found');
-    }
+  private async getCartView(cart: Cart): Promise<{ cart: Cart; items: CartItemResponse[] }> {
+    const items = await cartRepository.getCartItems(cart.cartId);
 
-    return item;
+    return { cart, items };
   }
 
-  private assertSameRestaurant(existingCartItems: CartItem[], restaurantId: number): void {
-    if (existingCartItems.length === 0) {
-      return;
-    }
-
-    if (existingCartItems[0].restaurantId !== restaurantId) {
-      throw new Error(
-        'Cannot add items from different restaurants. A cart can only contain items from one restaurant at a time.',
-      );
-    }
-  }
-
-  private async addOrIncrementLine(
-    cartId: number,
-    targetItem: Item,
-    existingCartItems: CartItem[],
-  ): Promise<CartItem> {
-    const existingCartItem = existingCartItems.find(
-      (cartItem) => Number(cartItem.itemId) === targetItem.itemId,
-    );
-
-    if (existingCartItem) {
-      existingCartItem.quantity += 1;
-      return cartRepository.saveLine(existingCartItem);
-    }
-
-    return cartRepository.insertLine({
-      cartId,
-      restaurantId: targetItem.restaurantId,
-      itemId: targetItem.itemId,
-      quantity: 1,
-    });
-  }
-
-  private async getCartByGuestTokenWithItem(
-    guestToken: string,
+  private async getCartItem(
+    customerId: number,
     itemId: number,
   ): Promise<{ cart: Cart; cartItem: CartItem }> {
-    const cart = await cartRepository.getCartByGuestTokenWithItems(guestToken, itemId);
+    const cart = await cartRepository.getCartByCustomerIdWithItem(customerId, itemId);
 
     if (!cart) {
       throw AppError.notFound(CART_ERRORS.CART_NOT_FOUND);
@@ -143,6 +103,63 @@ export class CartService {
     return { cart, cartItem };
   }
 
+  private async addItemToCart(cartId: number, itemId: number, quantity: number): Promise<CartItem> {
+    const targetItem = await this.getItem(itemId);
+    const existingCartItems = await cartRepository.findItemsByCartId(cartId);
+    this.checkItemsHaveSameRestaurant(existingCartItems, targetItem.restaurantId);
+
+    return this.addOrIncrementItem(cartId, targetItem, existingCartItems, quantity);
+  }
+
+  private async getItem(itemId: number): Promise<MenuItem> {
+    const item = await cartRepository.findItemById(itemId);
+
+    if (!item) {
+      throw new Error('Item not found');
+    }
+
+    if (!item.isAvailable) {
+      throw AppError.conflict(CART_ERRORS.ITEM_UNAVAILABLE);
+    }
+
+    return item;
+  }
+
+  private checkItemsHaveSameRestaurant(existingCartItems: CartItem[], restaurantId: number): void {
+    if (existingCartItems.length === 0) {
+      return;
+    }
+
+    if (existingCartItems[0].restaurantId !== restaurantId) {
+      throw new Error(
+        'Cannot add items from different restaurants. A cart can only contain items from one restaurant at a time.',
+      );
+    }
+  }
+
+  private async addOrIncrementItem(
+    cartId: number,
+    targetItem: MenuItem,
+    existingCartItems: CartItem[],
+    quantity: number,
+  ): Promise<CartItem> {
+    const existingCartItem = existingCartItems.find(
+      (cartItem) => Number(cartItem.itemId) === targetItem.itemId,
+    );
+
+    if (existingCartItem) {
+      existingCartItem.quantity += quantity;
+      return cartRepository.saveItem(existingCartItem);
+    }
+
+    return cartRepository.insertItem({
+      cartId,
+      restaurantId: targetItem.restaurantId,
+      itemId: targetItem.itemId,
+      quantity,
+    });
+  }
+
   private async updateCartItemQuantity(
     cartItemId: number,
     price: string,
@@ -154,10 +171,6 @@ export class CartService {
     }
 
     await cartRepository.updateItemQuantity(cartItemId, price, quantity);
-  }
-
-  private async getCartItems(cartId: number): Promise<CartItemResponse[]> {
-    return cartRepository.getCartItems(cartId);
   }
 }
 

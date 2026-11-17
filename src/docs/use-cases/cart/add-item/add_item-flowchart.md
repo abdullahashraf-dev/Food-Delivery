@@ -1,24 +1,22 @@
 ```mermaid
 flowchart TD
-    Start([POST /cart/items]) --> CheckToken{Header 'x-guest-cart-token' present?}
-    CheckToken -- No --> GenerateUUID[Generate new guestToken UUID]
-    CheckToken -- Yes --> ExtractUUID[Extract existing guestToken]
-    
-    GenerateUUID --> ValidateInput{Valid itemId, qty > 0, restaurantId?}
-    ExtractUUID --> ValidateInput
+    Start([POST /cart/items]) --> Auth{Valid customer Bearer token?}
+    Auth -- No --> Res401[Return 401 Unauthorized]
+    Auth -- Yes --> Active{Account active and phone verified?}
+    Active -- No --> Res403[Return 403 Forbidden]
+    Active -- Yes --> ValidateInput{Valid itemId?}
 
     ValidateInput -- Invalid --> Res400[Return 400 Bad Request]
-    ValidateInput -- Valid --> LoadCart[(Fetch Cart by guestToken)]
+    ValidateInput -- Valid --> LoadCart[(Get or create cart by customerId)]
 
     LoadCart --> CheckRestMatch{Cart has items from different restaurant?}
-    CheckRestMatch -- Yes --> Res409[Return 409 Conflict: Clear cart first]
-    CheckRestMatch -- No --> CheckItemInCart{Item already exists in Cart?}
+    CheckRestMatch -- Yes --> ResError[Throw restaurant conflict]
+    CheckRestMatch -- No --> CheckItemInCart{Item already in cart?}
 
-    CheckItemInCart -- Yes --> IncrQty[Increment item.quantity by qty]
-    CheckItemInCart -- No --> PushItem[Append new item object to cart.items]
+    CheckItemInCart -- Yes --> IncrQty[Increment item quantity]
+    CheckItemInCart -- No --> PushItem[Insert new cart line]
 
-    IncrQty --> PersistCart[(Save Cart & Refresh TTL)]
-    PushItem --> PersistCart
-
-    PersistCart --> Res200([Return 200 OK + Updated Cart + guestToken])
+    IncrQty --> BuildResponse[Load lines + compute subtotal]
+    PushItem --> BuildResponse
+    BuildResponse --> Res200([Return 200 OK + Updated Cart])
 ```

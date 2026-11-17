@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { OrderStatus } from '../../src/enums';
-import { AppError, CART_ERRORS, RESTAURANT_ERRORS } from '../../src/errors';
+import { AppError, CART_ERRORS } from '../../src/errors';
 import type { OrderService } from '../../src/services/order.service';
 import { CartItemResponse } from '../../src/types/cart';
 import { orderListRow } from '../helpers/order-list-row';
+import { mockFn } from '../helpers/mock-fn';
 
-const viewCart = mock.fn();
-const getOrdersByCustomerId = mock.fn();
-const findByRestaurantId = mock.fn();
-const getById = mock.fn();
+const viewCart = mockFn();
+const getOrdersByCustomerId = mockFn();
+const findByRestaurantId = mockFn();
 
 mock.module('../../src/repositories/order.repository.ts', {
   namedExports: {
@@ -24,28 +24,23 @@ mock.module('../../src/services/cart.service.ts', {
   namedExports: {
     cartService: {
       viewCart,
-      clearCartLines: mock.fn(),
+      clearCartLines: mockFn(),
     },
   },
 });
 
-mock.module('../../src/services/restaurant.service.ts', {
+mock.module('../../src/services/transaction.service.ts', {
   namedExports: {
-    restaurantService: {
-      getById,
+    transactionService: {
+      insertPayment: mockFn(),
+      cancelPendingPayments: mockFn(),
     },
-  },
-});
-
-mock.module('../../src/services/require-active-customer.ts', {
-  namedExports: {
-    requireActiveCustomer: mock.fn(),
   },
 });
 
 mock.module('../../src/handlers/place-order/index.ts', {
   namedExports: {
-    buildPlaceOrderChain: mock.fn(),
+    buildPlaceOrderChain: mockFn(),
   },
 });
 
@@ -79,23 +74,22 @@ describe('OrderService order summary and history', () => {
     viewCart.mock.resetCalls();
     getOrdersByCustomerId.mock.resetCalls();
     findByRestaurantId.mock.resetCalls();
-    getById.mock.resetCalls();
   });
 
   describe('getSummary', () => {
-    it('returns cart lines for a guest token', async () => {
+    it('returns cart lines for the authenticated customer', async () => {
       const items = [line()];
       viewCart.mock.mockImplementation(async () => ({ cart: { cartId: 1 }, items }));
 
-      assert.deepEqual(await service.getSummary('guest-token'), items);
-      assert.deepEqual(viewCart.mock.calls[0].arguments, ['guest-token']);
+      assert.deepEqual(await service.getSummary(4), items);
+      assert.deepEqual(viewCart.mock.calls[0].arguments, [4]);
     });
 
     it('returns 404 when the cart does not exist', async () => {
       viewCart.mock.mockImplementation(async () => null);
 
       await assert.rejects(
-        () => service.getSummary('missing'),
+        () => service.getSummary(4),
         assertAppError(404, CART_ERRORS.CART_NOT_FOUND),
       );
     });
@@ -104,29 +98,29 @@ describe('OrderService order summary and history', () => {
       viewCart.mock.mockImplementation(async () => ({ cart: { cartId: 1 }, items: [] }));
 
       await assert.rejects(
-        () => service.getSummary('empty'),
+        () => service.getSummary(4),
         assertAppError(422, CART_ERRORS.EMPTY_CART),
       );
     });
   });
 
-  describe('listCustomerOrders', () => {
-    it('defaults to page 1 and limit 10', async () => {
+  describe('getCustomerOrders', () => {
+    it('defaults to page 1 and limit 15', async () => {
       getOrdersByCustomerId.mock.mockImplementation(async () => ({ rows: [], total: 0 }));
 
-      const result = await service.listCustomerOrders(4, {});
+      const result = await service.getCustomerOrders(4, {});
 
       assert.deepEqual(getOrdersByCustomerId.mock.calls[0].arguments[0], {
         customerId: 4,
         status: undefined,
         skip: 0,
-        take: 10,
+        take: 15,
       });
       assert.deepEqual(result, {
         customerId: 4,
         orders: [],
         page: 1,
-        limit: 10,
+        limit: 15,
         total: 0,
       });
     });
@@ -135,7 +129,7 @@ describe('OrderService order summary and history', () => {
       const row = orderListRow();
       getOrdersByCustomerId.mock.mockImplementation(async () => ({ rows: [row], total: 11 }));
 
-      const result = await service.listCustomerOrders(4, {
+      const result = await service.getCustomerOrders(4, {
         status: OrderStatus.DELIVERED,
         page: 2,
         limit: 5,
@@ -158,8 +152,7 @@ describe('OrderService order summary and history', () => {
   });
 
   describe('listForRestaurant', () => {
-    it('returns an empty history after the restaurant is found', async () => {
-      getById.mock.mockImplementation(async () => ({ restaurantId: 3 }));
+    it('returns an empty history', async () => {
       findByRestaurantId.mock.mockImplementation(async () => ({ rows: [], total: 0 }));
 
       const result = await service.listForRestaurant(3, { page: 3, limit: 20 });
@@ -179,16 +172,5 @@ describe('OrderService order summary and history', () => {
       });
     });
 
-    it('returns 404 and skips the order query when the restaurant is missing', async () => {
-      getById.mock.mockImplementation(async () => {
-        throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
-      });
-
-      await assert.rejects(
-        () => service.listForRestaurant(99, { page: 1, limit: 20 }),
-        assertAppError(404, RESTAURANT_ERRORS.NOT_FOUND),
-      );
-      assert.equal(findByRestaurantId.mock.calls.length, 0);
-    });
   });
 });
