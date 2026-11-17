@@ -11,6 +11,7 @@ import { mockFn } from '../helpers/mock-fn';
 const getEnabledMenu = mockFn();
 const searchRestaurants = mockFn();
 const searchMenuItems = mockFn();
+const getTopRatedRestaurants = mockFn();
 
 mock.module('../../src/services/index.ts', {
   namedExports: {
@@ -18,6 +19,7 @@ mock.module('../../src/services/index.ts', {
       getEnabledMenu,
       searchRestaurants,
       searchMenuItems,
+      getTopRatedRestaurants,
     },
     restaurantService: {},
     restaurantMenuService: {},
@@ -249,5 +251,50 @@ describe('GET /restaurants/:restaurantId/menu/items/search', () => {
 
     assert.equal(response.statusCode, 404);
     assert.equal(response.body.message, RESTAURANT_ERRORS.NOT_FOUND);
+  });
+});
+
+describe('GET /restaurants/top-rated', () => {
+  beforeEach(() => {
+    getTopRatedRestaurants.mock.resetCalls();
+  });
+
+  it('returns rated restaurants without a token', async () => {
+    getTopRatedRestaurants.mock.mockImplementation(async () => ({
+      restaurants: [
+        {
+          restaurantId: 7,
+          name: 'Falafel King',
+          email: 'hello@falafel.local',
+          phone: null,
+          logoUrl: 'https://cdn.example.com/logo.png',
+          bannerUrl: 'https://cdn.example.com/banner.png',
+          geoLocation: { type: 'Point', coordinates: [35.2347, 31.9539] },
+          status: RestaurantStatus.CLOSED,
+          isActive: true,
+          averageRating: '4.80',
+          createdAt: new Date('2026-10-27T10:00:00.000Z'),
+        },
+      ],
+      page: 1,
+      limit: 15,
+      total: 1,
+    }));
+
+    const response = await send('/restaurants/top-rated');
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.restaurants[0].name, 'Falafel King');
+    assert.equal(response.body.data.restaurants[0].status, RestaurantStatus.CLOSED);
+    assert.equal(response.body.data.total, 1);
+    assert.deepEqual(getTopRatedRestaurants.mock.calls[0].arguments[0], { page: 1, limit: 15 });
+  });
+
+  it('returns 400 when the limit is above 50', async () => {
+    const response = await send('/restaurants/top-rated?limit=51');
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.message, RESTAURANT_ERRORS.INVALID_LIMIT);
+    assert.equal(getTopRatedRestaurants.mock.calls.length, 0);
   });
 });

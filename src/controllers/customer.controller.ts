@@ -7,6 +7,7 @@ import {
   toMenuDetailResponse,
   toMenuItemSearchResponse,
   toRestaurantSearchResponse,
+  toTopRatedRestaurantsResponse,
   toOrderDetailsResponse,
   toOrderItemInputs,
   toOrderRating,
@@ -77,6 +78,12 @@ export class CustomerController {
     const menu = await customerRestaurantService.getEnabledMenu(req.validated!.params.restaurantId);
 
     res.status(HttpStatus.OK).json(ok(toMenuDetailResponse(menu)));
+  });
+
+  public getTopRatedRestaurants: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const result = await customerRestaurantService.getTopRatedRestaurants(req.validated!.query);
+
+    res.status(HttpStatus.OK).json(ok(toTopRatedRestaurantsResponse(result)));
   });
 
   public searchRestaurants: RequestHandler = asyncHandler(async (req: Request, res: Response) => {

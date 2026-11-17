@@ -8,6 +8,7 @@ const getActiveRestaurantById = mockFn();
 const getEnabledMenuOfActiveRestaurant = mockFn();
 const getEnabledMenu = mockFn();
 const findActiveRestaurantsWithEnabledMenu = mockFn();
+const getTopRatedRestaurants = mockFn();
 const searchAvailableItems = mockFn();
 
 mock.module('../../src/services/restaurant/restaurant.service.ts', {
@@ -16,6 +17,7 @@ mock.module('../../src/services/restaurant/restaurant.service.ts', {
       getActiveRestaurantById,
       getEnabledMenuOfActiveRestaurant,
       findActiveRestaurantsWithEnabledMenu,
+      getTopRatedRestaurants,
     },
   },
 });
@@ -192,5 +194,25 @@ describe('CustomerRestaurantService searchMenuItems', () => {
     );
 
     assert.equal(searchAvailableItems.mock.calls.length, 0);
+  });
+});
+
+describe('CustomerRestaurantService getTopRatedRestaurants', () => {
+  beforeEach(() => {
+    getTopRatedRestaurants.mock.resetCalls();
+  });
+
+  it('returns the rated restaurants for the requested page', async () => {
+    const restaurants = [{ restaurantId: 7, name: 'Falafel King', averageRating: '4.80' }];
+    getTopRatedRestaurants.mock.mockImplementation(async () => ({ rows: restaurants, total: 16 }));
+    const sut = service;
+
+    const result = await sut.getTopRatedRestaurants({ page: 2, limit: 15 });
+
+    assert.deepEqual(getTopRatedRestaurants.mock.calls[0].arguments[0], { skip: 15, take: 15 });
+    assert.equal(result.restaurants, restaurants);
+    assert.equal(result.page, 2);
+    assert.equal(result.limit, 15);
+    assert.equal(result.total, 16);
   });
 });

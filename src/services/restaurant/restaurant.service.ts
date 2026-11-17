@@ -3,6 +3,8 @@ import { AppError, RESTAURANT_ERRORS } from '../../errors';
 import { Menu, Restaurant } from '../../models';
 import { restaurantRepository } from '../../repositories/restaurant.repository';
 import {
+  RankedRestaurantsInput,
+  RankedRestaurantsRows,
   RegisterRestaurantInput,
   SearchRestaurantsInput,
   SearchRestaurantsRows,
@@ -24,6 +26,10 @@ export class RestaurantService {
 
   async findActiveRestaurantsWithEnabledMenu(input: SearchRestaurantsInput): Promise<SearchRestaurantsRows> {
     return restaurantRepository.findActiveRestaurantsWithEnabledMenu(input);
+  }
+
+  async getTopRatedRestaurants(input: RankedRestaurantsInput): Promise<RankedRestaurantsRows> {
+    return restaurantRepository.findRestaurantsByRating(input);
   }
 
   async getActiveRestaurantById(restaurantId: number): Promise<Restaurant> {

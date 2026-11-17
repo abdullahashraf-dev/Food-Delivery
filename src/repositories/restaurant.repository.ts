@@ -3,6 +3,8 @@ import { AppDataSource } from '../database/data-source';
 import { Menu, Restaurant } from '../models';
 import {
   InsertRestaurantData,
+  RankedRestaurantsInput,
+  RankedRestaurantsRows,
   SearchRestaurantsInput,
   SearchRestaurantsRows,
   UpdateRestaurantData,
@@ -60,6 +62,20 @@ export class RestaurantRepository {
       .where('restaurant.isActive = :isActive', { isActive: true })
       .andWhere("restaurant.name ILIKE :name ESCAPE '\\'", { name: `%${escapeLike(input.name)}%` })
       .orderBy('restaurant.name', 'ASC')
+      .addOrderBy('restaurant.restaurantId', 'ASC')
+      .skip(input.skip)
+      .take(input.take)
+      .getManyAndCount();
+
+    return { rows, total };
+  }
+
+  async findRestaurantsByRating(input: RankedRestaurantsInput): Promise<RankedRestaurantsRows> {
+    const [rows, total] = await this.restaurants
+      .createQueryBuilder('restaurant')
+      .innerJoin('restaurant.menus', 'menu', 'menu.isActive = :menuIsActive', { menuIsActive: true })
+      .where('restaurant.isActive = :isActive', { isActive: true })
+      .orderBy('restaurant.averageRating', 'DESC', 'NULLS LAST')
       .addOrderBy('restaurant.restaurantId', 'ASC')
       .skip(input.skip)
       .take(input.take)
