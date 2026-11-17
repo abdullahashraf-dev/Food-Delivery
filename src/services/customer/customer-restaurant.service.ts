@@ -4,6 +4,8 @@ import {
   SearchMenuItemsResult,
   SearchRestaurantsQuery,
   SearchRestaurantsResult,
+  TopRatedRestaurantsQuery,
+  TopRatedRestaurantsResult,
 } from '../../types/customer-restaurant';
 import { toPaginationParams } from '../../types/shared';
 import { menuItemService } from '../menu-item.service';
@@ -42,6 +44,17 @@ export class CustomerRestaurantService {
 
     return {
       items: page.rows,
+      page: query.page,
+      limit: query.limit,
+      total: page.total,
+    };
+  }
+
+  async getTopRatedRestaurants(query: TopRatedRestaurantsQuery): Promise<TopRatedRestaurantsResult> {
+    const page = await restaurantService.getTopRatedRestaurants(toPaginationParams(query));
+
+    return {
+      restaurants: page.rows,
       page: query.page,
       limit: query.limit,
       total: page.total,

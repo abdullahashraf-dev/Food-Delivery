@@ -9,6 +9,8 @@ import {
   RestaurantSearchResponseDto,
   SearchMenuItemsQueryDto,
   SearchRestaurantsQueryDto,
+  TopRatedRestaurantsQueryDto,
+  TopRatedRestaurantsResponseDto,
   successResponse,
 } from '../../dtos';
 import { validateRequest } from '../../middlewares';
@@ -41,6 +43,32 @@ customerRestaurantRoutes.get(
   '/search',
   validateRequest({ query: SearchRestaurantsQueryDto }),
   customerController.searchRestaurants,
+);
+
+registry.registerPath({
+  method: 'get',
+  path: '/restaurants/top-rated',
+  tags: ['Restaurants'],
+  summary: 'List top-rated restaurants',
+  description:
+    'Returns active restaurants that have an enabled menu, highest average rating first. Restaurants with no rating come last. Status is included and does not filter the list. No token is required. page defaults to 1 and limit defaults to 15, with a maximum of 50. An empty page returns 200. An invalid page or limit returns 400.',
+  security: PUBLIC_ROUTE_SECURITY,
+  request: {
+    query: TopRatedRestaurantsQueryDto,
+  },
+  responses: {
+    200: {
+      description: 'Top-rated restaurants',
+      content: { 'application/json': { schema: successResponse(TopRatedRestaurantsResponseDto) } },
+    },
+    400: { description: 'Invalid page or limit', content: errorContent },
+  },
+});
+
+customerRestaurantRoutes.get(
+  '/top-rated',
+  validateRequest({ query: TopRatedRestaurantsQueryDto }),
+  customerController.getTopRatedRestaurants,
 );
 
 registry.registerPath({

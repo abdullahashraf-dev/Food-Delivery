@@ -34,5 +34,6 @@ export {
   toMenuResponse,
   toRestaurantResponse,
   toRestaurantSearchResponse,
+  toTopRatedRestaurantsResponse,
 } from './restaurant.mapper';
 
