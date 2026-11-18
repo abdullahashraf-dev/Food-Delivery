@@ -3,6 +3,27 @@ import { z } from 'zod';
 
 dotenv.config({ quiet: true });
 
+const FIFTEEN_MINUTES_IN_MS = 15 * 60 * 1000;
+const MAX_TRUSTED_PROXY_HOPS = 32;
+
+const positiveInt = (fallback: number) => z.coerce.number().int().positive().default(fallback);
+
+const trustProxySchema = z
+  .string()
+  .trim()
+  .default('false')
+  .superRefine((value, ctx) => {
+    if (value === 'false' || isTrustProxyHopCount(value)) {
+      return;
+    }
+
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Use false or a hop count from 1 to 32. true is not allowed.',
+    });
+  })
+  .transform((value): false | number => (value === 'false' ? false : Number(value)));
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   HOST: z.string().default('0.0.0.0'),
@@ -23,6 +44,14 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
 
   CORS_ORIGIN: z.string().default('*'),
+
+  TRUST_PROXY: trustProxySchema,
+  RATE_LIMIT_GENERAL_WINDOW_MS: positiveInt(FIFTEEN_MINUTES_IN_MS),
+  RATE_LIMIT_GENERAL_MAX: positiveInt(300),
+  RATE_LIMIT_AUTH_ACCOUNT_WINDOW_MS: positiveInt(FIFTEEN_MINUTES_IN_MS),
+  RATE_LIMIT_AUTH_ACCOUNT_MAX: positiveInt(8),
+  RATE_LIMIT_AUTH_IP_WINDOW_MS: positiveInt(FIFTEEN_MINUTES_IN_MS),
+  RATE_LIMIT_AUTH_IP_MAX: positiveInt(30),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -60,4 +89,28 @@ export const env = {
     refreshExpiresIn: value.JWT_REFRESH_EXPIRES_IN,
   },
   corsOrigin: value.CORS_ORIGIN,
+  trustProxy: value.TRUST_PROXY,
+  rateLimit: {
+    enabled: value.NODE_ENV !== 'test',
+    general: {
+      windowMs: value.RATE_LIMIT_GENERAL_WINDOW_MS,
+      max: value.RATE_LIMIT_GENERAL_MAX,
+    },
+    authAccount: {
+      windowMs: value.RATE_LIMIT_AUTH_ACCOUNT_WINDOW_MS,
+      max: value.RATE_LIMIT_AUTH_ACCOUNT_MAX,
+    },
+    authIp: {
+      windowMs: value.RATE_LIMIT_AUTH_IP_WINDOW_MS,
+      max: value.RATE_LIMIT_AUTH_IP_MAX,
+    },
+  },
 } as const;
+
+function isTrustProxyHopCount(value: string): boolean {
+  if (!/^[1-9]\d*$/.test(value)) {
+    return false;
+  }
+
+  return Number(value) <= MAX_TRUSTED_PROXY_HOPS;
+}

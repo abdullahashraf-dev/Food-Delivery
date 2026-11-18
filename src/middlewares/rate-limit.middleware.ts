@@ -1,0 +1,97 @@
+import { NextFunction, Request, RequestHandler, Response } from 'express';
+import rateLimit from 'express-rate-limit';
+import { env } from '../config';
+import { HttpStatus } from '../enums';
+import { fail } from '../shared/api-response';
+import { RateLimitOverrides, RateLimitSettings } from '../types/rate-limit';
+import {
+  authAccountRateLimitKey,
+  authIpRateLimitKey,
+  generalRateLimitKey,
+} from './rate-limit-key';
+
+const TOO_MANY_REQUESTS_MESSAGE = 'Too many requests';
+
+export const createGeneralRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
+  createLimiter(resolveSettings(env.rateLimit.general, overrides), generalRateLimitKey, skipsGeneralRateLimit);
+
+export const createAuthIpRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
+  createLimiter(resolveSettings(env.rateLimit.authIp, overrides), authIpRateLimitKey);
+
+export const createAuthAccountRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
+  createLimiter(
+    resolveSettings(env.rateLimit.authAccount, overrides),
+    (req) => authAccountRateLimitKey(req) ?? 'unkeyed',
+    (req) => authAccountRateLimitKey(req) === undefined,
+  );
+
+export const generalRateLimiter = createGeneralRateLimiter();
+export const authIpRateLimiter = createAuthIpRateLimiter();
+export const authAccountRateLimiter = createAuthAccountRateLimiter();
+export const strictAuthLimiters = [authIpRateLimiter, authAccountRateLimiter];
+
+function createLimiter(
+  settings: RateLimitSettings,
+  keyGenerator: (req: Request) => string,
+  skip?: (req: Request) => boolean,
+): RequestHandler {
+  if (!settings.enabled) {
+    return passThrough;
+  }
+
+  return rateLimit({
+    windowMs: settings.windowMs,
+    limit: settings.max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    statusCode: HttpStatus.TOO_MANY_REQUESTS,
+    message: fail(TOO_MANY_REQUESTS_MESSAGE),
+    keyGenerator: (req: Request, _res: Response) => keyGenerator(req),
+    skip: (req: Request, _res: Response) => skip?.(req) ?? false,
+  });
+}
+
+function resolveSettings(
+  defaults: { windowMs: number; max: number },
+  overrides?: RateLimitOverrides,
+): RateLimitSettings {
+  return {
+    windowMs: overrides?.windowMs ?? defaults.windowMs,
+    max: overrides?.max ?? defaults.max,
+    enabled: overrides?.enabled ?? env.rateLimit.enabled,
+  };
+}
+
+function skipsGeneralRateLimit(req: Request): boolean {
+  const originalPath = req.originalUrl.split('?')[0] ?? '';
+
+  return isUnmeteredPath(req.path) || isUnmeteredPath(stripApiPrefix(originalPath));
+}
+
+function stripApiPrefix(path: string): string {
+  const prefix = env.apiPrefix;
+
+  if (path === prefix) {
+    return '/';
+  }
+
+  if (path.startsWith(`${prefix}/`)) {
+    return path.slice(prefix.length);
+  }
+
+  return path;
+}
+
+function isUnmeteredPath(path: string): boolean {
+  return (
+    path === '/health' ||
+    path.startsWith('/health/') ||
+    path === '/docs' ||
+    path.startsWith('/docs/') ||
+    path === '/docs.json'
+  );
+}
+
+function passThrough(_req: Request, _res: Response, next: NextFunction): void {
+  next();
+}
