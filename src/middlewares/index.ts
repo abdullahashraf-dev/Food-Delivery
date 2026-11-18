@@ -1,6 +1,15 @@
 export { asyncHandler } from './async-handler.middleware';
 export { errorHandlerMiddleware } from './error-handler.middleware';
 export { notFoundMiddleware } from './not-found.middleware';
+export {
+  authAccountRateLimiter,
+  authIpRateLimiter,
+  createAuthAccountRateLimiter,
+  createAuthIpRateLimiter,
+  createGeneralRateLimiter,
+  generalRateLimiter,
+  strictAuthLimiters,
+} from './rate-limit.middleware';
 export { requireAdminAuth } from './require-admin.middleware';
 export { requireCustomerAuth } from './require-customer.middleware';
 export { requireRestaurantAdminAuth } from './require-restaurant-admin.middleware';

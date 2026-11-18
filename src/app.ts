@@ -5,11 +5,13 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config';
 import { setupSwagger } from './docs/swagger';
-import { errorHandlerMiddleware, notFoundMiddleware } from './middlewares';
+import { errorHandlerMiddleware, generalRateLimiter, notFoundMiddleware } from './middlewares';
 import { router } from './routes';
 
 export const createApp = (): Application => {
   const app = express();
+
+  app.set('trust proxy', env.trustProxy);
 
   app.use(
     helmet({
@@ -39,7 +41,7 @@ export const createApp = (): Application => {
   }
 
   setupSwagger(app);
-  app.use(env.apiPrefix, router);
+  app.use(env.apiPrefix, generalRateLimiter, router);
   app.use(notFoundMiddleware);
   app.use(errorHandlerMiddleware);
 
