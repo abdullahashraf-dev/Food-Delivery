@@ -12,6 +12,9 @@
  *
  * Exit code: 0 all green · 1 any failure · 2 cannot run (no fixture/db).
  *
+ * --json prints a machine-readable result block instead of the table
+ * (consumed by scripts/perf/breakpoint-run.mjs); exit codes are unchanged.
+ *
  * Failure loop (see README "Query performance tests"):
  *   detect (this script) -> diagnose (read the plan detail below) ->
  *   fix (index via TypeORM migration) -> verify (re-run) -> guard (CI/local).
@@ -21,6 +24,7 @@ import pg from 'pg';
 import { meta, queries } from './queries.mjs';
 
 const DB_NAME = process.env.PERF_DATABASE_NAME ?? 'food_delivery_perf';
+const JSON_OUTPUT = process.argv.includes('--json');
 
 function resolveParam(param) {
   if (param !== null && typeof param === 'object') {
@@ -125,11 +129,13 @@ async function main() {
   );
   const existingIndexes = new Set(indexRows.map((row) => row.indexname));
 
-  console.log(
-    `Query performance report — ${DB_NAME} (${orders.toLocaleString('en-US')} orders)\n` +
-      `Protocol: ${meta.warmupRuns} warmup + ${meta.measuredRuns} measured, ` +
-      'median of server Execution Time; plan shape checked on every measured run.\n',
-  );
+  if (!JSON_OUTPUT) {
+    console.log(
+      `Query performance report — ${DB_NAME} (${orders.toLocaleString('en-US')} orders)\n` +
+        `Protocol: ${meta.warmupRuns} warmup + ${meta.measuredRuns} measured, ` +
+        'median of server Execution Time; plan shape checked on every measured run.\n',
+    );
+  }
 
   const results = [];
 
@@ -175,16 +181,47 @@ async function main() {
 
   await client.end();
 
+  const isFailed = (result) =>
+    result.error !== null ||
+    result.violations.length > 0 ||
+    result.overBudget ||
+    result.medianMs === null;
+  const failed = results.filter(isFailed);
+
+  // --- machine-readable output (breakpoint-run.mjs) --------------------------
+  if (JSON_OUTPUT) {
+    console.log(
+      JSON.stringify(
+        {
+          database: DB_NAME,
+          orders,
+          protocol: { warmupRuns: meta.warmupRuns, measuredRuns: meta.measuredRuns },
+          results: results.map((result) => ({
+            id: result.query.id,
+            source: result.query.source,
+            status: isFailed(result) ? 'FAIL' : 'ok',
+            medianMs: result.medianMs,
+            budgetMs: result.query.budgetMs,
+            overBudget: result.overBudget,
+            violations: result.violations,
+            error: result.error,
+          })),
+          failed: failed.length,
+          total: results.length,
+        },
+        null,
+        2,
+      ),
+    );
+    process.exit(failed.length === 0 ? 0 : 1);
+  }
+
   // --- report ----------------------------------------------------------------
   const header = ['status', 'median', 'budget', 'plan', 'buffers', 'query'];
   const rows = results.map((result) => {
-    const failed =
-      result.error !== null ||
-      result.violations.length > 0 ||
-      result.overBudget ||
-      result.medianMs === null;
+    const failedResult = isFailed(result);
     return [
-      failed ? 'FAIL' : 'ok',
+      failedResult ? 'FAIL' : 'ok',
       result.error !== null ? 'error' : fmtMs(result.medianMs ?? NaN),
       `${result.query.budgetMs}ms`,
       result.error !== null
@@ -208,14 +245,6 @@ async function main() {
   for (const row of rows) {
     console.log(line(row));
   }
-
-  const failed = results.filter(
-    (result) =>
-      result.error !== null ||
-      result.violations.length > 0 ||
-      result.overBudget ||
-      result.medianMs === null,
-  );
 
   if (failed.length === 0) {
     console.log(`\nAll ${results.length} queries pass plan-shape and time budgets.`);

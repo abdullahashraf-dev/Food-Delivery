@@ -6,12 +6,18 @@
  * The dev database (food_delivery) is NEVER touched — this script only talks
  * to the perf database and refuses to run if migrations are missing.
  *
- * Volume (matches scripts/perf/queries.mjs `meta`):
- *   5,000 customers · 500 restaurants · 10,000 menu items
- *   100,000 orders spread over 8 months · 300,000 order items
- *   5,000 carts · 15,000 cart items
+ * Volume (matches scripts/perf/queries.mjs `meta`), multiplied by PERF_SCALE:
+ *   5,000*SCALE customers · 500 restaurants (fixed) · 10,000 menu items
+ *   100,000*SCALE orders spread over 8 months · 300,000*SCALE order items
+ *   5,000*SCALE carts · 15,000*SCALE cart items
  *
- * Usage: pnpm perf:fixture   (Docker Postgres must be up, migrations applied)
+ * PERF_SCALE (default 1, behaviour unchanged) exists for
+ * scripts/perf/breakpoint-run.mjs, which grows the fixture level by level to
+ * find where each query breaks. Restaurants stay fixed so rows-per-restaurant
+ * grows with order volume.
+ *
+ * Usage: pnpm perf:fixture          (Docker Postgres must be up, migrations applied)
+ *        PERF_SCALE=16 pnpm perf:fixture
  */
 import 'dotenv/config';
 import pg from 'pg';
@@ -19,15 +25,17 @@ const { Client } = pg;
 
 const TARGET_DB = process.env.PERF_DATABASE_NAME ?? 'food_delivery_perf';
 
+const SCALE = Math.max(1, Number(process.env.PERF_SCALE ?? 1));
+
 const VOLUMES = {
-  customers: 5000,
-  restaurantUsers: 500,
+  customers: 5000 * SCALE,
+  restaurantUsers: 500, // fixed on purpose: rows-per-restaurant grows with orders
   addressesPerCustomer: 2,
   categoriesPerMenu: 4,
-  itemsPerRestaurant: 20, // 500 * 20 = 10,000 menu_item
-  cartItemsPerCart: 3, // 5,000 * 3 = 15,000 cart_item
-  orders: 100_000,
-  orderItemsPerOrder: 3, // 100,000 * 3 = 300,000 order_item
+  itemsPerRestaurant: 20, // 500 * 20 = 10,000 menu_item (restaurants fixed)
+  cartItemsPerCart: 3, // 3 per cart
+  orders: 100_000 * SCALE,
+  orderItemsPerOrder: 3, // 3 per order
   orderSpreadDays: 240, // ~8 months
 };
 
@@ -65,12 +73,23 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`Rebuilding fixture in "${TARGET_DB}" ...`);
+  // Bulk-load session settings. Without enable_nestloop=off the planner can
+  // pick a nested loop that re-runs the generate_series hash side once per
+  // address row once orders reach 800k+ (observed at PERF_SCALE=16: 106% CPU
+  // writing ~13KB/s for 3.7h on a plan estimated to cost only ~3M rows).
+  // Every fixture join is O(n) as a hash join; the bigger work_mem keeps the
+  // row_number sorts off disk.
+  await client.query('SET enable_nestloop = off');
+  await client.query("SET work_mem = '256MB'");
+
+  console.log(`Rebuilding fixture in "${TARGET_DB}" (PERF_SCALE=${SCALE}) ...`);
   const startedAt = Date.now();
 
+  // Truncate in its own (autocommitted) transaction: Postgres defers the
+  // physical space release of TRUNCATE until commit, so a combined truncate +
+  // inserts transaction would hold the OLD data and the NEW data on disk at
+  // the same time — at PERF_SCALE > 1 that roughly doubles peak disk usage.
   try {
-    await client.query('BEGIN');
-
     // Wipe all populated tables (CASCADE catches empty dependents such as
     // order_tracking / rating / otp). user_type and role keep their migration
     // seed rows because nothing in the list references them.
@@ -81,6 +100,8 @@ async function main() {
         "address", "restaurant", "customer", "user", "payment_method"
       RESTART IDENTITY CASCADE
     `);
+
+    await client.query('BEGIN');
 
     // 1. Users: 5,000 customer owners + 500 restaurant owners.
     //    user_type ids come from migration AddAuthIdentityAndTokens:
@@ -192,7 +213,7 @@ async function main() {
               mi.price * (1 + ((c.cart_id + s) % 3))
        FROM cart c
        CROSS JOIN generate_series(1, ${VOLUMES.cartItemsPerCart}) s
-       JOIN menu_item mi ON mi.item_id = 1 + (((c.cart_id + s) * 7) % 10000)`,
+       JOIN menu_item mi ON mi.item_id = 1 + (((c.cart_id + s) * 7) % ${VOLUMES.restaurantUsers * VOLUMES.itemsPerRestaurant})`,
     );
 
     // 11. Orders: 100k over 8 months.
@@ -214,12 +235,14 @@ async function main() {
          SELECT customer_id, address_id FROM address WHERE is_default = true
        ),
        base AS (
-         SELECT g,
-                1 + ((g * 17) % 500)  AS rest_rn,
-                1 + ((g * 13) % 5000) AS cust_rn,
+         -- g::bigint widens every later g * N expression: (g * 7919)
+         -- overflows 4-byte int at 400k+ orders, (g * 240) at ~9M+.
+         SELECT g::bigint AS g,
+                1 + ((g * 17) % ${VOLUMES.restaurantUsers})  AS rest_rn,
+                1 + ((g * 13) % ${VOLUMES.customers}) AS cust_rn,
                 now()
-                  - ((g * ${VOLUMES.orderSpreadDays} / ${VOLUMES.orders}) || ' days')::interval
-                  - (((g * 7919) % 1440) || ' minutes')::interval AS created_at
+                  - ((g::bigint * ${VOLUMES.orderSpreadDays} / ${VOLUMES.orders}) || ' days')::interval
+                  - (((g::bigint * 7919) % 1440) || ' minutes')::interval AS created_at
          FROM generate_series(1, ${VOLUMES.orders}) g
        ),
        typed AS (
@@ -269,7 +292,7 @@ async function main() {
     await client.query(
       `INSERT INTO order_item (order_id, item_id, quantity, unit_price, total_price, item_name)
        SELECT o.order_id,
-              o.restaurant_id + 500 * ((o.order_id + s) % ${VOLUMES.itemsPerRestaurant}),
+              o.restaurant_id + ${VOLUMES.restaurantUsers} * ((o.order_id + s) % ${VOLUMES.itemsPerRestaurant}),
               1 + ((o.order_id + s) % 3),
               mi.price,
               mi.price * (1 + ((o.order_id + s) % 3)),
@@ -277,7 +300,7 @@ async function main() {
        FROM "order" o
        CROSS JOIN generate_series(1, ${VOLUMES.orderItemsPerOrder}) s
        JOIN menu_item mi
-         ON mi.item_id = o.restaurant_id + 500 * ((o.order_id + s) % ${VOLUMES.itemsPerRestaurant})`,
+         ON mi.item_id = o.restaurant_id + ${VOLUMES.restaurantUsers} * ((o.order_id + s) % ${VOLUMES.itemsPerRestaurant})`,
     );
 
     await client.query('COMMIT');
