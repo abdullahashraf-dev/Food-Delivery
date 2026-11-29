@@ -1,30 +1,30 @@
 import type { EntityManager } from 'typeorm';
-import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../errors';
-import { Customer, Order } from '../models';
-import { customerRepository } from '../repositories/customer.repository';
-import { normalizeEmail } from '../shared';
+import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../errors';
+import { Customer, Order } from '../../models';
+import { customerRepository } from '../../repositories/customer.repository';
+import { normalizeEmail } from '../../shared';
 import {
   AddressView,
   CreateAddressInput,
   ListAddressesResult,
   UpdateAddressInput,
-} from '../types/address';
+} from '../../types/address';
 import {
   ActivateAccountResult,
   CustomerProfile,
   DeactivateAccountResult,
   FindCustomerInput,
   UpdateCustomerProfileInput,
-} from '../types/customer';
-import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../types/order';
-import { SetPreferredPaymentMethodResult } from '../types/payment-method';
-import { OrderRatingResult, RateDeliveredOrderInput } from '../types/rating';
-import { addressService } from './address.service';
-import { orderService } from './order.service';
-import { paymentMethodService } from './payment-method.service';
-import { ratingService } from './rating.service';
-import { refreshTokenService } from './refresh-token.service';
-import { userService } from './user.service';
+} from '../../types/customer';
+import { ListCustomerOrdersQuery, ListCustomerOrdersResult } from '../../types/order';
+import { SetPreferredPaymentMethodResult } from '../../types/payment-method';
+import { OrderRatingResult, RateDeliveredOrderInput } from '../../types/rating';
+import { addressService } from '../address.service';
+import { orderService } from '../order.service';
+import { paymentMethodService } from '../payment-method.service';
+import { ratingService } from '../rating.service';
+import { refreshTokenService } from '../refresh-token.service';
+import { userService } from '../user.service';
 
 export class CustomerService {
   async getActiveCustomer(where: FindCustomerInput): Promise<Customer> {

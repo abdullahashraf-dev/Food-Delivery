@@ -13,6 +13,7 @@ const softDeleteMenuItem = mockFn();
 const getMenuItemWithCategories = mockFn();
 const enableMenuItem = mockFn();
 const disableMenuItem = mockFn();
+const searchAvailableItems = mockFn();
 const getRestaurantMenu = mockFn();
 
 mock.module('../../src/services/restaurant/restaurant.service.ts', {
@@ -41,6 +42,7 @@ mock.module('../../src/repositories/menu-item.repository.ts', {
       getMenuItemWithCategories,
       enableMenuItem,
       disableMenuItem,
+      searchAvailableItems,
     },
   },
 });
@@ -64,6 +66,7 @@ beforeEach(() => {
   getMenuItemWithCategories.mock.resetCalls();
   enableMenuItem.mock.resetCalls();
   disableMenuItem.mock.resetCalls();
+  searchAvailableItems.mock.resetCalls();
   getRestaurantMenu.mock.resetCalls();
 });
 
@@ -450,5 +453,30 @@ describe('RestaurantMenuItemService disableOwnedMenuItem', () => {
     });
 
     assert.equal(disableMenuItem.mock.calls.length, 0);
+  });
+});
+
+describe('MenuItemService searchAvailableItems', () => {
+  it('asks the repository for the available items on that menu', async () => {
+    const page = { rows: [{ itemId: 10, name: 'Falafel' }], total: 1 };
+    searchAvailableItems.mock.mockImplementation(async () => page);
+    const sut = service;
+
+    const result = await sut.searchAvailableItems({
+      restaurantId: 7,
+      menuId: 4,
+      name: 'fala',
+      skip: 0,
+      take: 15,
+    });
+
+    assert.deepEqual(searchAvailableItems.mock.calls[0].arguments[0], {
+      restaurantId: 7,
+      menuId: 4,
+      name: 'fala',
+      skip: 0,
+      take: 15,
+    });
+    assert.equal(result, page);
   });
 });

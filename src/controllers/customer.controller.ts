@@ -4,6 +4,11 @@ import {
   toCustomerOrderHistory,
   toCustomerProfile,
   toDeactivateAccount,
+  toMenuDetailResponse,
+  toMenuItemSearchResponse,
+  toRecommendedRestaurantsResponse,
+  toRestaurantSearchResponse,
+  toTopRatedRestaurantsResponse,
   toOrderDetailsResponse,
   toOrderItemInputs,
   toOrderRating,
@@ -11,7 +16,7 @@ import {
   toTrackOrderStatus,
 } from '../mappers';
 import { asyncHandler } from '../middlewares';
-import { customerService } from '../services';
+import { customerRestaurantService, customerService } from '../services';
 import { ok } from '../shared';
 
 export class CustomerController {
@@ -68,6 +73,42 @@ export class CustomerController {
     const account = await customerService.deactivateAccount(req.customerId!, req.userId!);
 
     res.status(HttpStatus.OK).json(ok(toDeactivateAccount(account)));
+  });
+
+  public viewEnabledMenu: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const menu = await customerRestaurantService.getEnabledMenu(req.validated!.params.restaurantId);
+
+    res.status(HttpStatus.OK).json(ok(toMenuDetailResponse(menu)));
+  });
+
+  public getRecommendedRestaurants: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const result = await customerRestaurantService.getRecommendedRestaurants(req.validated!.query);
+
+    res.status(HttpStatus.OK).json(ok(toRecommendedRestaurantsResponse(result)));
+  });
+
+  public getTopRatedRestaurants: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const result = await customerRestaurantService.getTopRatedRestaurants(req.validated!.query);
+
+    res.status(HttpStatus.OK).json(ok(toTopRatedRestaurantsResponse(result)));
+  });
+
+  public searchRestaurants: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const result = await customerRestaurantService.searchRestaurants(req.validated!.query);
+
+    res.status(HttpStatus.OK).json(ok(toRestaurantSearchResponse(result)));
+  });
+
+  public searchMenuItems: RequestHandler = asyncHandler(async (req: Request, res: Response) => {
+    const { params, query } = req.validated!;
+    const result = await customerRestaurantService.searchMenuItems({
+      restaurantId: params.restaurantId,
+      name: query.name,
+      page: query.page,
+      limit: query.limit,
+    });
+
+    res.status(HttpStatus.OK).json(ok(toMenuItemSearchResponse(result)));
   });
 
   public setCustomerPreferredPaymentMethod: RequestHandler = asyncHandler(

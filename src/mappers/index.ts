@@ -30,7 +30,11 @@ export {
   toCategoryResponse,
   toCreatedMenuItemResponse,
   toMenuDetailResponse,
+  toMenuItemSearchResponse,
   toMenuResponse,
+  toRecommendedRestaurantsResponse,
   toRestaurantResponse,
+  toRestaurantSearchResponse,
+  toTopRatedRestaurantsResponse,
 } from './restaurant.mapper';
 

@@ -3269,3 +3269,240 @@ sequenceDiagram
     end
 ```
 
+---
+
+## Browse
+
+A customer reads an active restaurant's enabled menu without a token. A missing or inactive restaurant is **404** `Restaurant not found`. An active restaurant with no enabled menu is **404** `Menu not found`.
+
+| Use case | Endpoint | Flowchart | Sequence |
+|---|---|---|---|
+| [View enabled menu](#view-enabled-menu) | `GET /restaurants/:restaurantId/menu` | [flowchart](./customer/view-menu/view-menu-flowchart.md) | [sequence](./customer/view-menu/view-menu-sequence-diagram.md) |
+| [Search restaurants](#search-restaurants) | `GET /restaurants/search?name=` | [flowchart](./customer/search-restaurants/search-restaurants-flowchart.md) | [sequence](./customer/search-restaurants/search-restaurants-sequence-diagram.md) |
+| [Search menu items](#search-menu-items) | `GET /restaurants/:restaurantId/menu/items/search?name=` | [flowchart](./customer/search-items/search-items-flowchart.md) | [sequence](./customer/search-items/search-items-sequence-diagram.md) |
+| [Top-rated restaurants](#top-rated-restaurants) | `GET /restaurants/top-rated` | [flowchart](./customer/top-rated-restaurants/top-rated-restaurants-flowchart.md) | [sequence](./customer/top-rated-restaurants/top-rated-restaurants-sequence-diagram.md) |
+| [Recommended restaurants](#recommended-restaurants) | `GET /restaurants/recommended?limit=` | [flowchart](./customer/recommended-restaurants/recommended-restaurants-flowchart.md) | [sequence](./customer/recommended-restaurants/recommended-restaurants-sequence-diagram.md) |
+
+---
+
+### View enabled menu
+
+`GET /restaurants/:restaurantId/menu` — return the one enabled menu for an active restaurant, grouped by category. No token is required. Unavailable items, removed items, and inactive categories are omitted. An active category with no available items is included with an empty item list. An item in more than one category appears in each of those categories. Categories and items are oldest first. An invalid id is **400**. A missing or inactive restaurant is **404** `Restaurant not found` and the menu is not loaded. An active restaurant with no enabled menu is **404** `Menu not found`.
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/menu"]) --> Validate{Valid restaurant id?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Active{Restaurant exists and is active?}
+    Active -- No --> Res404[Return 404 Restaurant not found]
+    Active -- Yes --> Menu{Enabled menu exists?}
+    Menu -- No --> Res404b[Return 404 Menu not found]
+    Menu -- Yes --> Map[Group available items by active category]
+    Map --> Res200([Return 200 OK + Menu])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Browse as Customer Restaurant Service
+    participant Restaurants as Restaurant Service
+    participant Menus as Menu Service
+    participant Store as Menu Repository
+
+    Client->>API: GET /restaurants/:restaurantId/menu
+
+    alt restaurantId is invalid
+        API-->>Client: 400 Bad Request
+    else restaurant id is valid
+        API->>Browse: getEnabledMenu(restaurantId)
+        Browse->>Restaurants: getActiveRestaurantById(restaurantId)
+
+        alt restaurant is missing or inactive
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else restaurant is active and has no enabled menu
+            Browse->>Menus: getEnabledMenu(restaurantId)
+            Menus->>Store: getEnabledMenuWithAvailableItems(restaurantId)
+            Store-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else restaurant is active and a menu is enabled
+            Browse->>Menus: getEnabledMenu(restaurantId)
+            Menus->>Store: getEnabledMenuWithAvailableItems(restaurantId)
+            Store-->>Menus: menu with active categories and available items
+            Menus-->>API: menu
+            API-->>Client: 200 OK { menu grouped by category }
+        end
+    end
+```
+
+---
+
+### Search restaurants
+
+`GET /restaurants/search?name=` — return active restaurants whose name contains the text, case-insensitive, and that have an enabled menu. No token is required. Results are ordered by name, then restaurant id. `page` defaults to **1**. `limit` defaults to **15** and cannot be higher than **50**. The body is `restaurants`, `page`, `limit`, and `total`. An empty page is **200**. A missing or blank name is **400**. An invalid page or limit is **400**.
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/search?name&page&limit"]) --> Validate{Valid name, page, and limit?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Search[(Active restaurants with an enabled menu whose name contains the text)]
+    Search --> Res200([Return 200 OK + page])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Browse as Customer Restaurant Service
+    participant Restaurants as Restaurant Service
+    participant Store as Restaurant Repository
+
+    Client->>API: GET /restaurants/search?name&page&limit
+
+    alt name is missing or blank, or page or limit is invalid
+        API-->>Client: 400 Bad Request
+    else query is valid
+        API->>Browse: searchRestaurants(name, page, limit)
+        Browse->>Restaurants: findActiveRestaurantsWithEnabledMenu(name, skip, take)
+        Restaurants->>Store: findActiveRestaurantsWithEnabledMenu(name, skip, take)
+        Store-->>Restaurants: restaurants and total
+        Restaurants-->>Browse: restaurants and total
+        Browse-->>API: page
+        API-->>Client: 200 OK { restaurants, page, limit, total }
+    end
+```
+
+---
+
+### Search menu items
+
+`GET /restaurants/:restaurantId/menu/items/search?name=` — return available items on the enabled menu whose name contains the text, case-insensitive. No token is required. Removed items are omitted. Results are ordered by name, then item id. `page` defaults to **1**. `limit` defaults to **15** and cannot be higher than **50**. The body is `items`, `page`, `limit`, and `total`. An empty page is **200**. A missing or blank name is **400**. An invalid restaurant id is **400**. A missing or inactive restaurant is **404** `Restaurant not found` and items are not searched. An active restaurant with no enabled menu is **404** `Menu not found`.
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/:restaurantId/menu/items/search?name&page&limit"]) --> Validate{Valid restaurant id, name, page, and limit?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Active{Restaurant exists and is active?}
+    Active -- No --> Res404[Return 404 Restaurant not found]
+    Active -- Yes --> Menu{Enabled menu exists?}
+    Menu -- No --> Res404b[Return 404 Menu not found]
+    Menu -- Yes --> Search[(Available items whose name contains the text)]
+    Search --> Res200([Return 200 OK + page])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Browse as Customer Restaurant Service
+    participant Restaurants as Restaurant Service
+    participant RestaurantStore as Restaurant Repository
+    participant MenuItems as Menu Item Service
+    participant ItemStore as Menu Item Repository
+
+    Client->>API: GET /restaurants/:restaurantId/menu/items/search?name&page&limit
+
+    alt restaurantId, name, page, or limit is invalid
+        API-->>Client: 400 Bad Request
+    else query is valid
+        API->>Browse: searchMenuItems(restaurantId, name, page, limit)
+        Browse->>Restaurants: getEnabledMenuOfActiveRestaurant(restaurantId)
+        Restaurants->>RestaurantStore: findActiveRestaurantWithEnabledMenu(restaurantId)
+
+        alt restaurant is missing or inactive
+            Restaurants-->>API: 404 Restaurant not found
+            API-->>Client: 404 Restaurant not found
+        else restaurant is active and has no enabled menu
+            Restaurants-->>API: 404 Menu not found
+            API-->>Client: 404 Menu not found
+        else restaurant is active and a menu is enabled
+            Restaurants-->>Browse: enabled menu
+            Browse->>MenuItems: searchAvailableItems(restaurantId, menuId, name, skip, take)
+            MenuItems->>ItemStore: searchAvailableItems(restaurantId, menuId, name, skip, take)
+            ItemStore-->>MenuItems: items and total
+            MenuItems-->>API: page
+            API-->>Client: 200 OK { items, page, limit, total }
+        end
+    end
+```
+
+---
+
+### Top-rated restaurants
+
+`GET /restaurants/top-rated` — return active restaurants that have an enabled menu, highest average rating first. Restaurants with no rating come last. No token is required. `status` is included and does not filter the list. `page` defaults to **1**. `limit` defaults to **15** and cannot be higher than **50**. The body is `restaurants`, `page`, `limit`, and `total`. An empty page is **200**. An invalid page or limit is **400**.
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/top-rated?page&limit"]) --> Validate{Valid page and limit?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Rank[(Active restaurants with an enabled menu, highest rating first)]
+    Rank --> Res200([Return 200 OK + page])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Browse as Customer Restaurant Service
+    participant Restaurants as Restaurant Service
+    participant Store as Restaurant Repository
+
+    Client->>API: GET /restaurants/top-rated?page&limit
+
+    alt page or limit is invalid
+        API-->>Client: 400 Bad Request
+    else query is valid
+        API->>Browse: getTopRatedRestaurants(page, limit)
+        Browse->>Restaurants: getTopRatedRestaurants(skip, take)
+        Restaurants->>Store: getTopRatedRestaurants(skip, take)
+        Store-->>Restaurants: restaurants and total
+        Restaurants-->>Browse: restaurants and total
+        Browse-->>API: page
+        API-->>Client: 200 OK { restaurants, page, limit, total }
+    end
+```
+
+---
+
+### Recommended restaurants
+
+`GET /restaurants/recommended?limit=` — return the first slice of the top-rated ranking. Active restaurants that have an enabled menu come first, highest average rating first. Restaurants with no rating come last. No token is required. `status` is included and does not filter the list. `limit` defaults to **10** and cannot be higher than **20**. The body is `restaurants` and `limit`. An empty list is **200**. An invalid limit is **400**.
+
+```mermaid
+flowchart TD
+    Start(["GET /restaurants/recommended?limit"]) --> Validate{Valid limit?}
+    Validate -- No --> Res400[Return 400 Bad Request]
+    Validate -- Yes --> Rank[(First slice of active restaurants with an enabled menu, highest rating first)]
+    Rank --> Res200([Return 200 OK + restaurants])
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Customer Client
+    participant API as Customer Controller
+    participant Browse as Customer Restaurant Service
+    participant Restaurants as Restaurant Service
+    participant Store as Restaurant Repository
+
+    Client->>API: GET /restaurants/recommended?limit
+
+    alt limit is invalid
+        API-->>Client: 400 Bad Request
+    else query is valid
+        API->>Browse: getRecommendedRestaurants(limit)
+        Browse->>Restaurants: getTopRatedRestaurants(skip 0, take limit)
+        Restaurants->>Store: getTopRatedRestaurants(skip 0, take limit)
+        Store-->>Restaurants: restaurants
+        Restaurants-->>Browse: restaurants
+        Browse-->>API: restaurants
+        API-->>Client: 200 OK { restaurants, limit }
+    end
+```
+

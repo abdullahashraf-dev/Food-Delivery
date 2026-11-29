@@ -1,7 +1,14 @@
 import { EntityManager } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { MenuItem } from '../models';
-import { AddMenuItemData, EditMenuItemInput } from '../types/menu-item';
+import {
+  AddMenuItemData,
+  EditMenuItemInput,
+  SearchAvailableMenuItemsInput,
+  SearchAvailableMenuItemsRows,
+} from '../types/menu-item';
+
+const escapeLike = (value: string): string => value.replace(/[\\%_]/g, (character) => `\\${character}`);
 
 export class MenuItemRepository {
   async insertMenuItem(data: AddMenuItemData): Promise<MenuItem> {
@@ -55,6 +62,22 @@ export class MenuItemRepository {
       .where('menuItem.itemId = :itemId', { itemId: input.itemId })
       .andWhere('menuItem.menuId = :menuId', { menuId: input.menuId })
       .andWhere('menuItem.restaurantId = :restaurantId', { restaurantId: input.restaurantId });
+  }
+
+  async searchAvailableItems(input: SearchAvailableMenuItemsInput): Promise<SearchAvailableMenuItemsRows> {
+    const [rows, total] = await AppDataSource.getRepository(MenuItem)
+      .createQueryBuilder('menuItem')
+      .where('menuItem.restaurantId = :restaurantId', { restaurantId: input.restaurantId })
+      .andWhere('menuItem.menuId = :menuId', { menuId: input.menuId })
+      .andWhere('menuItem.isAvailable = :isAvailable', { isAvailable: true })
+      .andWhere("menuItem.name ILIKE :name ESCAPE '\\'", { name: `%${escapeLike(input.name)}%` })
+      .orderBy('menuItem.name', 'ASC')
+      .addOrderBy('menuItem.itemId', 'ASC')
+      .skip(input.skip)
+      .take(input.take)
+      .getManyAndCount();
+
+    return { rows, total };
   }
 
   async softDeleteMenuItem(itemId: number): Promise<void> {

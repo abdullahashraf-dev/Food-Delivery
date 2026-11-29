@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, describe, it, mock } from 'node:test';
 import { RoleName, UserTypeName } from '../../src/enums';
 import { AppError, AUTH_ERRORS, CUSTOMER_ERRORS } from '../../src/errors';
-import type { CustomerAuthService } from '../../src/services/customer-auth.service';
+import type { CustomerAuthService } from '../../src/services/customer/customer-auth.service';
 import { mockFn } from '../helpers/mock-fn';
 
 const checkPhoneAndEmailAreAvailable = mockFn();
@@ -43,7 +43,7 @@ mock.module('../../src/services/user.service.ts', {
   },
 });
 
-mock.module('../../src/services/customer.service.ts', {
+mock.module('../../src/services/customer/customer.service.ts', {
   namedExports: {
     customerService: {
       getCustomerById,
@@ -110,7 +110,7 @@ mock.module('../../src/shared/index.ts', {
 let service: CustomerAuthService;
 
 before(async () => {
-  const { CustomerAuthService } = await import('../../src/services/customer-auth.service.ts');
+  const { CustomerAuthService } = await import('../../src/services/customer/customer-auth.service.ts');
   service = new CustomerAuthService();
 });
 

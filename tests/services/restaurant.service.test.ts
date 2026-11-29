@@ -12,6 +12,9 @@ const runInTransaction = mockFn();
 const insertRestaurant = mockFn();
 const updateRestaurant = mockFn();
 const setActive = mockFn();
+const findActiveRestaurantsWithEnabledMenu = mockFn();
+const findActiveRestaurantWithEnabledMenu = mockFn();
+const getTopRatedRestaurants = mockFn();
 
 const checkPhoneAndEmailAreAvailable = mockFn();
 const createUserWithTypeRestaurantAdmin = mockFn();
@@ -25,6 +28,9 @@ mock.module('../../src/repositories/restaurant.repository.ts', {
       insertRestaurant,
       updateRestaurant,
       setActive,
+      findActiveRestaurantsWithEnabledMenu,
+      findActiveRestaurantWithEnabledMenu,
+      getTopRatedRestaurants,
     },
   },
 });
@@ -88,6 +94,9 @@ beforeEach(() => {
   insertRestaurant.mock.resetCalls();
   updateRestaurant.mock.resetCalls();
   setActive.mock.resetCalls();
+  findActiveRestaurantsWithEnabledMenu.mock.resetCalls();
+  findActiveRestaurantWithEnabledMenu.mock.resetCalls();
+  getTopRatedRestaurants.mock.resetCalls();
   checkPhoneAndEmailAreAvailable.mock.resetCalls();
   createUserWithTypeRestaurantAdmin.mock.resetCalls();
 });
@@ -401,5 +410,86 @@ describe('RestaurantService disableRestaurant', () => {
     );
 
     assert.equal(setActive.mock.calls.length, 0);
+  });
+});
+
+describe('RestaurantService findActiveRestaurantsWithEnabledMenu', () => {
+  it('asks the restaurant repository for the matching page', async () => {
+    const page = { rows: [{ restaurantId: 7, name: 'Falafel King' }], total: 1 };
+    findActiveRestaurantsWithEnabledMenu.mock.mockImplementation(async () => page);
+    const sut = service;
+
+    const result = await sut.findActiveRestaurantsWithEnabledMenu({ name: 'fala', skip: 15, take: 15 });
+
+    assert.deepEqual(findActiveRestaurantsWithEnabledMenu.mock.calls[0].arguments[0], {
+      name: 'fala',
+      skip: 15,
+      take: 15,
+    });
+    assert.equal(result, page);
+  });
+});
+
+describe('RestaurantService getTopRatedRestaurants', () => {
+  it('asks the restaurant repository for the rated page', async () => {
+    const page = { rows: [{ restaurantId: 7, averageRating: '4.50' }], total: 1 };
+    getTopRatedRestaurants.mock.mockImplementation(async () => page);
+    const sut = service;
+
+    const result = await sut.getTopRatedRestaurants({ skip: 15, take: 15 });
+
+    assert.deepEqual(getTopRatedRestaurants.mock.calls[0].arguments[0], { skip: 15, take: 15 });
+    assert.equal(result, page);
+  });
+});
+
+describe('RestaurantService getEnabledMenuOfActiveRestaurant', () => {
+  it('returns the enabled menu loaded with the active restaurant', async () => {
+    const menu = { menuId: 4, restaurantId: 7, isActive: true };
+    findActiveRestaurantWithEnabledMenu.mock.mockImplementation(async () => ({
+      restaurantId: 7,
+      isActive: true,
+      menus: [menu],
+    }));
+    const sut = service;
+
+    const result = await sut.getEnabledMenuOfActiveRestaurant(7);
+
+    assert.equal(findActiveRestaurantWithEnabledMenu.mock.calls[0].arguments[0], 7);
+    assert.equal(result, menu);
+  });
+
+  it('returns not found when the restaurant is missing or inactive', async () => {
+    findActiveRestaurantWithEnabledMenu.mock.mockImplementation(async () => null);
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getEnabledMenuOfActiveRestaurant(7),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.NOT_FOUND);
+        return true;
+      },
+    );
+  });
+
+  it('returns menu not found when the active restaurant has no enabled menu', async () => {
+    findActiveRestaurantWithEnabledMenu.mock.mockImplementation(async () => ({
+      restaurantId: 7,
+      isActive: true,
+      menus: [],
+    }));
+    const sut = service;
+
+    await assert.rejects(
+      () => sut.getEnabledMenuOfActiveRestaurant(7),
+      (error: unknown) => {
+        assert.ok(error instanceof AppError);
+        assert.equal(error.statusCode, 404);
+        assert.equal(error.message, RESTAURANT_ERRORS.MENU_NOT_FOUND);
+        return true;
+      },
+    );
   });
 });

@@ -1,9 +1,13 @@
 import { RestaurantStatus } from '../../enums';
 import { AppError, RESTAURANT_ERRORS } from '../../errors';
-import { Restaurant } from '../../models';
+import { Menu, Restaurant } from '../../models';
 import { restaurantRepository } from '../../repositories/restaurant.repository';
 import {
+  RankedRestaurantsInput,
+  RankedRestaurantsRows,
   RegisterRestaurantInput,
+  SearchRestaurantsInput,
+  SearchRestaurantsRows,
   UpdateRestaurantData,
   UpdateRestaurantInput,
 } from '../../types/restaurant';
@@ -20,6 +24,14 @@ export class RestaurantService {
     return restaurant;
   }
 
+  async findActiveRestaurantsWithEnabledMenu(input: SearchRestaurantsInput): Promise<SearchRestaurantsRows> {
+    return restaurantRepository.findActiveRestaurantsWithEnabledMenu(input);
+  }
+
+  async getTopRatedRestaurants(input: RankedRestaurantsInput): Promise<RankedRestaurantsRows> {
+    return restaurantRepository.getTopRatedRestaurants(input);
+  }
+
   async getActiveRestaurantById(restaurantId: number): Promise<Restaurant> {
     const restaurant = await restaurantRepository.getActiveRestaurantById(restaurantId);
 
@@ -28,6 +40,12 @@ export class RestaurantService {
     }
 
     return restaurant;
+  }
+
+  async getEnabledMenuOfActiveRestaurant(restaurantId: number): Promise<Menu> {
+    const restaurant = await this.findActiveRestaurantWithEnabledMenu(restaurantId);
+
+    return this.enabledMenuOrFail(restaurant);
   }
 
   async getByUserId(userId: number): Promise<Restaurant> {
@@ -108,6 +126,26 @@ export class RestaurantService {
     });
 
     return restaurant;
+  }
+
+  private async findActiveRestaurantWithEnabledMenu(restaurantId: number): Promise<Restaurant> {
+    const restaurant = await restaurantRepository.findActiveRestaurantWithEnabledMenu(restaurantId);
+
+    if (!restaurant) {
+      throw AppError.notFound(RESTAURANT_ERRORS.NOT_FOUND);
+    }
+
+    return restaurant;
+  }
+
+  private enabledMenuOrFail(restaurant: Restaurant): Menu {
+    const menu = restaurant.menus?.[0];
+
+    if (!menu) {
+      throw AppError.notFound(RESTAURANT_ERRORS.MENU_NOT_FOUND);
+    }
+
+    return menu;
   }
 
   private async checkRestaurantIsOwnedByUser(restaurantId: number, userId: number): Promise<Restaurant> {

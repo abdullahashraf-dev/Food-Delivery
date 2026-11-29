@@ -1,7 +1,16 @@
 import { EntityManager, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { Menu, Restaurant } from '../models';
-import { InsertRestaurantData, UpdateRestaurantData } from '../types/restaurant';
+import {
+  InsertRestaurantData,
+  RankedRestaurantsInput,
+  RankedRestaurantsRows,
+  SearchRestaurantsInput,
+  SearchRestaurantsRows,
+  UpdateRestaurantData,
+} from '../types/restaurant';
+
+const escapeLike = (value: string): string => value.replace(/[\\%_]/g, (character) => `\\${character}`);
 
 export class RestaurantRepository {
   private get restaurants(): Repository<Restaurant> {
@@ -35,6 +44,44 @@ export class RestaurantRepository {
     return this.restaurants.findOne({
       where: { restaurantId, isActive: true },
     });
+  }
+
+  async findActiveRestaurantWithEnabledMenu(restaurantId: number): Promise<Restaurant | null> {
+    return this.restaurants
+      .createQueryBuilder('restaurant')
+      .leftJoinAndSelect('restaurant.menus', 'menu', 'menu.isActive = :menuIsActive', { menuIsActive: true })
+      .where('restaurant.restaurantId = :restaurantId', { restaurantId })
+      .andWhere('restaurant.isActive = :isActive', { isActive: true })
+      .getOne();
+  }
+
+  async findActiveRestaurantsWithEnabledMenu(input: SearchRestaurantsInput): Promise<SearchRestaurantsRows> {
+    const [rows, total] = await this.restaurants
+      .createQueryBuilder('restaurant')
+      .innerJoin('restaurant.menus', 'menu', 'menu.isActive = :menuIsActive', { menuIsActive: true })
+      .where('restaurant.isActive = :isActive', { isActive: true })
+      .andWhere("restaurant.name ILIKE :name ESCAPE '\\'", { name: `%${escapeLike(input.name)}%` })
+      .orderBy('restaurant.name', 'ASC')
+      .addOrderBy('restaurant.restaurantId', 'ASC')
+      .skip(input.skip)
+      .take(input.take)
+      .getManyAndCount();
+
+    return { rows, total };
+  }
+
+  async getTopRatedRestaurants(input: RankedRestaurantsInput): Promise<RankedRestaurantsRows> {
+    const [rows, total] = await this.restaurants
+      .createQueryBuilder('restaurant')
+      .innerJoin('restaurant.menus', 'menu', 'menu.isActive = :menuIsActive', { menuIsActive: true })
+      .where('restaurant.isActive = :isActive', { isActive: true })
+      .orderBy('restaurant.averageRating', 'DESC', 'NULLS LAST')
+      .addOrderBy('restaurant.restaurantId', 'ASC')
+      .skip(input.skip)
+      .take(input.take)
+      .getManyAndCount();
+
+    return { rows, total };
   }
 
   async runInTransaction<T>(work: (manager: EntityManager) => Promise<T>): Promise<T> {
