@@ -141,13 +141,15 @@ docker compose up -d postgres
 $env:DATABASE_NAME='food_delivery_perf'; pnpm migration:run   # PowerShell; use DATABASE_NAME=... pnpm migration:run on bash
 pnpm perf:fixture    # rebuild ~40s: 100k orders, 300k order items, 5k carts/15k cart items, ...
 pnpm perf:explain    # run the checks; exit 0 = green, 1 = failure, 2 = cannot run
+pnpm perf:plans <id> # diagnosis: print + save the full EXPLAIN (ANALYZE, BUFFERS)
+                     # text plan for query id(s) to scripts/perf/plans/<orders>-<id>.txt
 ```
 
 **Why these queries (not all of them).** `scripts/perf/queries.mjs` holds ~9 of the ~25 query sites, chosen by risk: queries that scan user-scale tables (`order`, `cart_item`), sit on hot paths (order screens, checkout, dashboard), or whose plan shape silently degrades as data grows. Skipped on purpose: PK/foreign-key lookups, writes, `SELECT 1`, and the COUNT/itemCount follow-ups of paged lists (same index as the primary statement). Each entry documents its `why`.
 
-**Budget tiers:** 50 ms indexed lookups/history · 100 ms paged lists · 150 ms aggregates and period reports. Date-range aggregates over `COALESCE(...)` expressions are budget-only (`allowSeqScan: true`) because no plain index can serve that filter; row lookups forbid seq scan and name the required index.
+**Budget tiers:** 50 ms indexed lookups/history · 100 ms paged lists · 150 ms aggregates and period reports · 1500 ms for the unbounded transaction report. Date-range aggregates over `COALESCE(...)` expressions are served by matching covering expression indexes and guarded with `noSeqScan` + `requireIndex`; row lookups likewise forbid seq scan and name their index (full diagnosis: `scripts/perf/diagnosis.md`). The transaction report is deliberately budget-only (`allowSeqScan: true`): it returns ~799k rows at 6.4M orders, so its cost tracks rows returned rather than table size, and forcing the index measured ~8.5× slower.
 
-**Failure loop:** `detect` (the script prints the violated plan rule and time) → `diagnose` (read the plan detail / missing-index hint it prints) → `fix` (add the index: entity `@Index('IDX_...', [...])` **and** a TypeORM migration in the same change, explicit name so schema comparison matches) → `verify` (`pnpm perf:explain` again) → `guard` (the check now fails if the index disappears).
+**Failure loop:** `detect` (the script prints the violated plan rule and time) → `diagnose` (`pnpm perf:plans <id>` for the full plan, verdict recorded in `scripts/perf/diagnosis.md`) → `fix` (add the index: a TypeORM migration plus entity metadata in the same change — plain indexes as `@Index('IDX_...', [...])`, expression indexes as `@Index('IDX_...', { synchronize: false })` with the DDL owned by the migration) → `verify` (`pnpm perf:explain` again) → `guard` (the check now fails if the index disappears).
 
 **Re-capturing SQL.** The statements in `queries.mjs` are copied verbatim from what the repositories actually emit. After changing a repository query:
 

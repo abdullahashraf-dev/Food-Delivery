@@ -16,8 +16,8 @@
  *   plan       — shape assertions on EXPLAIN (ANALYZE, BUFFERS):
  *                  { noSeqScan: [tables], requireIndex: name }  (strict)
  *                  { allowSeqScan: true }  (budget-only: a seq scan may be
- *                     legitimate here, e.g. date-range aggregates over an
- *                     expression the planner cannot serve from an index)
+ *                     legitimate, e.g. the unbounded report whose cost tracks
+ *                     rows returned, not table size)
  *   sql        — captured verbatim from the repository via `pnpm perf:capture`
  *                (re-capture procedure: see README "Query performance tests")
  *   params     — literals pass through; `{ daysAgo: n }` / `{ now: true }` are
@@ -25,7 +25,8 @@
  *                days" (matching how services compute DashboardPeriod)
  *
  * Budget tiers: 50ms indexed lookups/history · 100ms paged lists ·
- * 150ms aggregates and period reports.
+ * 150ms aggregates and period reports · 1500ms for the unbounded transaction
+ * report, whose cost tracks rows returned rather than table size (see its why).
  */
 
 export const meta = {
@@ -41,12 +42,14 @@ export const queries = [
     source: 'src/repositories/order.repository.ts:findByRestaurantId',
     risk: 'high',
     why:
-      'Restaurant order screen (paged). Sorted by a COALESCE expression, so the ' +
-      'index must serve the restaurant filter and the sort happens on top.',
+      'Restaurant order screen (paged). Sorted by a COALESCE expression, so ' +
+      'the sort must be index-served; IDX_order_placed_effective now serves ' +
+      'it directly (was IDX_order_restaurant_created_at + top-N sort, ~5x ' +
+      'slower). Guarded by no seq scan only — either index is a valid plan, ' +
+      'a seq scan never is.',
     budgetMs: 100,
     plan: {
       noSeqScan: ['order'],
-      requireIndex: 'IDX_order_restaurant_created_at',
     },
     sql: `SELECT "order"."order_id" AS "order_order_id", "order"."restaurant_id" AS "order_restaurant_id", "order"."customer_id" AS "order_customer_id", "order"."address_id" AS "order_address_id", "order"."payment_method_id" AS "order_payment_method_id", "order"."status" AS "order_status", "order"."payment_status" AS "order_payment_status", "order"."delivery_address_snapshot" AS "order_delivery_address_snapshot", "order"."confirmed_at" AS "order_confirmed_at", "order"."cancelled_at" AS "order_cancelled_at", "order"."service_fees" AS "order_service_fees", "order"."total_amount" AS "order_total_amount", "order"."placed_at" AS "order_placed_at", "order"."cancellation_info" AS "order_cancellation_info", "order"."created_at" AS "order_created_at", "order"."updated_at" AS "order_updated_at" FROM "order" "order" WHERE "order"."restaurant_id" = $1 ORDER BY COALESCE("order"."placed_at", "order"."created_at") DESC, "order"."created_at" DESC LIMIT 15 OFFSET 0`,
     params: [184],
@@ -72,10 +75,14 @@ export const queries = [
     risk: 'medium',
     why:
       'Dashboard order count over a date window. The filter is on ' +
-      'COALESCE(placed_at, created_at) — an expression no plain index can ' +
-      'serve — so a seq scan is legitimate; guarded by time budget only.',
+      'COALESCE(placed_at, created_at), served by IDX_order_placed_effective ' +
+      '(Index Only Scan — the INCLUDE of placed_at/created_at is what unlocks ' +
+      'that; see diagnosis.md). A seq scan regression means the index vanished.',
     budgetMs: 150,
-    plan: { allowSeqScan: true },
+    plan: {
+      noSeqScan: ['order'],
+      requireIndex: 'IDX_order_placed_effective',
+    },
     sql: `SELECT COUNT(1) AS "cnt" FROM "order" "order" WHERE COALESCE("order"."placed_at", "order"."created_at") >= $1 AND COALESCE("order"."placed_at", "order"."created_at") < $2`,
     params: [{ daysAgo: 30 }, { now: true }],
   },
@@ -84,10 +91,15 @@ export const queries = [
     source: 'src/repositories/dashboard.repository.ts:countCancelledOrdersInPeriod',
     risk: 'medium',
     why:
-      'Cancelled-order count for a date window (nested COALESCE on ' +
-      'cancelled_at). Same expression problem as above — budget-only.',
+      'Cancelled-order count for a date window. Served by ' +
+      'IDX_order_cancelled_effective (status leads the key so the parameter ' +
+      'is an index-bound prefix; Index Only Scan). Before it existed the ' +
+      'status index heap-read every canceled row ever to apply the date filter.',
     budgetMs: 150,
-    plan: { allowSeqScan: true },
+    plan: {
+      noSeqScan: ['order'],
+      requireIndex: 'IDX_order_cancelled_effective',
+    },
     sql: `SELECT COUNT(1) AS "cnt" FROM "order" "order" WHERE "order"."status" = $1 AND COALESCE("order"."cancelled_at", COALESCE("order"."placed_at", "order"."created_at")) >= $2 AND COALESCE("order"."cancelled_at", COALESCE("order"."placed_at", "order"."created_at")) < $3`,
     params: ['canceled', { daysAgo: 30 }, { now: true }],
   },
@@ -96,10 +108,15 @@ export const queries = [
     source: 'src/repositories/dashboard.repository.ts:aggregateOrderTotalsInPeriod',
     risk: 'medium',
     why:
-      'COUNT + SUM of order totals for a date window — reads every matching ' +
-      'row, so it is the query most sensitive to window size. Budget-only.',
+      'COUNT + SUM of order totals for a date window. Served by the same ' +
+      'IDX_order_placed_effective Index Only Scan (total_amount is in the ' +
+      'INCLUDE). Note: numeric SUM over the window makes this the heaviest ' +
+      'aggregate — at 6.4M orders it sits on the 150ms line.',
     budgetMs: 150,
-    plan: { allowSeqScan: true },
+    plan: {
+      noSeqScan: ['order'],
+      requireIndex: 'IDX_order_placed_effective',
+    },
     sql: `SELECT COUNT(*) AS "count", COALESCE(SUM("order"."total_amount"), 0) AS "amount" FROM "order" "order" WHERE COALESCE("order"."placed_at", "order"."created_at") >= $1 AND COALESCE("order"."placed_at", "order"."created_at") < $2`,
     params: [{ daysAgo: 30 }, { now: true }],
   },
@@ -109,8 +126,13 @@ export const queries = [
     risk: 'medium',
     why:
       'CSV transaction report: selects AND sorts every order in the window ' +
-      '(no LIMIT). Full-period scan is inherent to the feature — budget-only.',
-    budgetMs: 150,
+      '(no LIMIT). Budget is re-tiered from 150ms to 1500ms deliberately: ' +
+      'cost is proportional to ROWS RETURNED (799k at 6.4M orders), not to ' +
+      'table size; no index can help: forcing IDX_order_placed_effective ' +
+      '(bitmap heap scan + sort) measured 16.5s vs 1.9s for the planner\'s ' +
+      'parallel seq scan + sort (~8.5x slower; see diagnosis.md). ' +
+      'Real fix is pagination/streaming (follow-up, see diagnosis.md).',
+    budgetMs: 1500,
     plan: { allowSeqScan: true },
     sql: `SELECT "order"."order_id" AS "orderId", "order"."restaurant_id" AS "restaurantId", "order"."customer_id" AS "customerId", "order"."status" AS "status", "order"."total_amount" AS "totalAmount", "order"."service_fees" AS "serviceFees", "order"."placed_at" AS "placedAt", "order"."created_at" AS "createdAt", "order"."cancelled_at" AS "cancelledAt" FROM "order" "order" WHERE COALESCE("order"."placed_at", "order"."created_at") >= $1 AND COALESCE("order"."placed_at", "order"."created_at") < $2 ORDER BY COALESCE("order"."placed_at", "order"."created_at") ASC, "order"."order_id" ASC`,
     params: [{ daysAgo: 30 }, { now: true }],

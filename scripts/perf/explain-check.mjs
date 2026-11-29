@@ -12,15 +12,42 @@
  *
  * Exit code: 0 all green · 1 any failure · 2 cannot run (no fixture/db).
  *
+ * --json prints a machine-readable result block instead of the table
+ * (consumed by scripts/perf/breakpoint-run.mjs); exit codes are unchanged.
+ *
+ * --plans [id ...] captures the DIAGNOSIS artifact instead: for each query id
+ * (default: every query) it runs one warmup + one EXPLAIN (ANALYZE, BUFFERS),
+ * prints the text plan and writes it to scripts/perf/plans/<orders>-<id>.txt.
+ * Used by the diagnose step of the loop below; see scripts/perf/diagnosis.md.
+ *
  * Failure loop (see README "Query performance tests"):
- *   detect (this script) -> diagnose (read the plan detail below) ->
+ *   detect (this script) -> diagnose (--plans, record in diagnosis.md) ->
  *   fix (index via TypeORM migration) -> verify (re-run) -> guard (CI/local).
  */
 import 'dotenv/config';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { meta, queries } from './queries.mjs';
 
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const PLANS_DIR = path.join(HERE, 'plans');
 const DB_NAME = process.env.PERF_DATABASE_NAME ?? 'food_delivery_perf';
+const JSON_OUTPUT = process.argv.includes('--json');
+
+/** Query ids requested by `--plans [id ...]`, or null when the flag is absent. */
+function plansRequest() {
+  const index = process.argv.indexOf('--plans');
+  if (index === -1) return null;
+  const ids = [];
+  for (const arg of process.argv.slice(index + 1)) {
+    if (arg.startsWith('--')) break;
+    ids.push(arg);
+  }
+  return ids.length > 0 ? ids : queries.map((query) => query.id);
+}
+const PLANS_IDS = plansRequest();
 
 function resolveParam(param) {
   if (param !== null && typeof param === 'object') {
@@ -80,6 +107,66 @@ function fmtMs(value) {
   return `${value.toFixed(1)}ms`;
 }
 
+/**
+ * Diagnosis mode: one warmup + one EXPLAIN (ANALYZE, BUFFERS) per requested
+ * query, printed in full and saved under scripts/perf/plans/ as the evidence
+ * artifact referenced by scripts/perf/diagnosis.md.
+ * Returns the number of queries that could not be captured (exit 1 signal).
+ */
+async function capturePlans(client, ids, orders) {
+  let failed = 0;
+  const selected = [];
+
+  for (const id of ids) {
+    const query = queries.find((candidate) => candidate.id === id);
+    if (query === undefined) {
+      console.error(`Unknown query id "${id}".`);
+      failed += 1;
+      continue;
+    }
+    selected.push(query);
+  }
+  if (failed > 0) {
+    console.error(`Valid ids:\n  ${queries.map((q) => q.id).join('\n  ')}`);
+  }
+
+  mkdirSync(PLANS_DIR, { recursive: true });
+
+  for (const query of selected) {
+    const params = query.params.map(resolveParam);
+    let rows = null;
+
+    try {
+      await client.query(`EXPLAIN (ANALYZE, BUFFERS) ${query.sql}`, params); // warmup
+      const capture = await client.query(`EXPLAIN (ANALYZE, BUFFERS) ${query.sql}`, params);
+      rows = capture.rows;
+    } catch (queryError) {
+      console.error(`[${query.id}] EXPLAIN failed: ${queryError.message}`);
+      failed += 1;
+      continue;
+    }
+
+    const plan = rows.map((row) => row['QUERY PLAN']).join('\n');
+    const fileName = `${orders}-${query.id}.txt`;
+    const document = [
+      `${query.id} — EXPLAIN (ANALYZE, BUFFERS)`,
+      `source:     ${query.source}`,
+      `budget:     ${query.budgetMs}ms`,
+      `why:        ${query.why}`,
+      `captured:   ${new Date().toISOString()}`,
+      `database:   ${DB_NAME} (${orders.toLocaleString('en-US')} orders)`,
+      '',
+      plan,
+      '',
+    ].join('\n');
+
+    writeFileSync(path.join(PLANS_DIR, fileName), document, 'utf8');
+    console.log(`\n${'-'.repeat(72)}\n${document}saved: scripts/perf/plans/${fileName}`);
+  }
+
+  return failed;
+}
+
 async function main() {
   const client = new pg.Client({
     host: process.env.DATABASE_HOST ?? 'localhost',
@@ -119,17 +206,35 @@ async function main() {
   // Fresh statistics so the planner sees current volume (cheap, ~1s).
   await client.query('ANALYZE');
 
+  // --- diagnosis mode: capture text plans as the diagnose-step artifact -----
+  if (PLANS_IDS !== null) {
+    console.log(
+      `Plan capture — ${DB_NAME} (${orders.toLocaleString('en-US')} orders), ` +
+        `${PLANS_IDS.length} quer${PLANS_IDS.length === 1 ? 'y' : 'ies'} requested.\n`,
+    );
+    const failed = await capturePlans(client, PLANS_IDS, orders);
+    await client.end();
+    if (failed > 0) {
+      console.error(`\n${failed} quer${failed === 1 ? 'y' : 'ies'} could not be captured.`);
+      process.exit(1);
+    }
+    console.log('\nPlan capture complete.');
+    process.exit(0);
+  }
+
   // Index-existence hints used in the diagnosis section below.
   const { rows: indexRows } = await client.query(
     `SELECT indexname FROM pg_indexes WHERE schemaname = 'public'`,
   );
   const existingIndexes = new Set(indexRows.map((row) => row.indexname));
 
-  console.log(
-    `Query performance report — ${DB_NAME} (${orders.toLocaleString('en-US')} orders)\n` +
-      `Protocol: ${meta.warmupRuns} warmup + ${meta.measuredRuns} measured, ` +
-      'median of server Execution Time; plan shape checked on every measured run.\n',
-  );
+  if (!JSON_OUTPUT) {
+    console.log(
+      `Query performance report — ${DB_NAME} (${orders.toLocaleString('en-US')} orders)\n` +
+        `Protocol: ${meta.warmupRuns} warmup + ${meta.measuredRuns} measured, ` +
+        'median of server Execution Time; plan shape checked on every measured run.\n',
+    );
+  }
 
   const results = [];
 
@@ -175,16 +280,47 @@ async function main() {
 
   await client.end();
 
+  const isFailed = (result) =>
+    result.error !== null ||
+    result.violations.length > 0 ||
+    result.overBudget ||
+    result.medianMs === null;
+  const failed = results.filter(isFailed);
+
+  // --- machine-readable output (breakpoint-run.mjs) --------------------------
+  if (JSON_OUTPUT) {
+    console.log(
+      JSON.stringify(
+        {
+          database: DB_NAME,
+          orders,
+          protocol: { warmupRuns: meta.warmupRuns, measuredRuns: meta.measuredRuns },
+          results: results.map((result) => ({
+            id: result.query.id,
+            source: result.query.source,
+            status: isFailed(result) ? 'FAIL' : 'ok',
+            medianMs: result.medianMs,
+            budgetMs: result.query.budgetMs,
+            overBudget: result.overBudget,
+            violations: result.violations,
+            error: result.error,
+          })),
+          failed: failed.length,
+          total: results.length,
+        },
+        null,
+        2,
+      ),
+    );
+    process.exit(failed.length === 0 ? 0 : 1);
+  }
+
   // --- report ----------------------------------------------------------------
   const header = ['status', 'median', 'budget', 'plan', 'buffers', 'query'];
   const rows = results.map((result) => {
-    const failed =
-      result.error !== null ||
-      result.violations.length > 0 ||
-      result.overBudget ||
-      result.medianMs === null;
+    const failedResult = isFailed(result);
     return [
-      failed ? 'FAIL' : 'ok',
+      failedResult ? 'FAIL' : 'ok',
       result.error !== null ? 'error' : fmtMs(result.medianMs ?? NaN),
       `${result.query.budgetMs}ms`,
       result.error !== null
@@ -208,14 +344,6 @@ async function main() {
   for (const row of rows) {
     console.log(line(row));
   }
-
-  const failed = results.filter(
-    (result) =>
-      result.error !== null ||
-      result.violations.length > 0 ||
-      result.overBudget ||
-      result.medianMs === null,
-  );
 
   if (failed.length === 0) {
     console.log(`\nAll ${results.length} queries pass plan-shape and time budgets.`);

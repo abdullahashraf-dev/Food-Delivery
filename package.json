@@ -21,6 +21,7 @@
     "perf:fixture": "node scripts/perf/fixture.mjs",
     "perf:capture": "tsx scripts/perf/capture-sql.ts",
     "perf:explain": "node scripts/perf/explain-check.mjs",
+    "perf:plans": "node scripts/perf/explain-check.mjs --plans",
     "prepare": "husky"
   },
   "packageManager": "pnpm@10.30.2",
