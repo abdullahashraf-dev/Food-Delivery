@@ -12,7 +12,6 @@ import {
 import {
   authAccountRateLimitKey,
   authDeviceRateLimitKey,
-  authIpRateLimitKey,
   generalRateLimitKey,
   networkIpRateLimitKey,
 } from './rate-limit-key';
@@ -26,13 +25,6 @@ export const createGeneralRateLimiter = (overrides?: RateLimitOverrides): Reques
     skipsGeneralRateLimit,
   );
 
-export const createGeneralIpRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
-  createLimiter(
-    resolveSettings(env.rateLimit.generalIp, overrides),
-    networkIpRateLimitKey,
-    skipsGeneralRateLimit,
-  );
-
 export const createGeneralRateLimiters = (
   overrides?: GeneralRateLimitOverrides,
 ): RequestHandler[] => [
@@ -42,9 +34,6 @@ export const createGeneralRateLimiters = (
 
 export const createAuthDeviceRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
   createLimiter(resolveSettings(env.rateLimit.authDevice, overrides), authDeviceRateLimitKey);
-
-export const createAuthIpRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
-  createLimiter(resolveSettings(env.rateLimit.authIp, overrides), authIpRateLimitKey);
 
 export const createAuthAccountRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
   createLimiter(
@@ -61,17 +50,20 @@ export const createStrictAuthLimiters = (
   createAuthIpRateLimiter(overrides?.ip),
 ];
 
-export const generalRateLimiter = createGeneralRateLimiter();
-export const generalIpRateLimiter = createGeneralIpRateLimiter();
-export const generalRateLimiters = [generalRateLimiter, generalIpRateLimiter];
-export const authDeviceRateLimiter = createAuthDeviceRateLimiter();
-export const authIpRateLimiter = createAuthIpRateLimiter();
-export const authAccountRateLimiter = createAuthAccountRateLimiter();
-export const strictAuthLimiters = [
-  authDeviceRateLimiter,
-  authAccountRateLimiter,
-  authIpRateLimiter,
-];
+export const generalRateLimiters = createGeneralRateLimiters();
+export const strictAuthLimiters = createStrictAuthLimiters();
+
+function createGeneralIpRateLimiter(overrides?: RateLimitOverrides): RequestHandler {
+  return createLimiter(
+    resolveSettings(env.rateLimit.generalIp, overrides),
+    networkIpRateLimitKey,
+    skipsGeneralRateLimit,
+  );
+}
+
+function createAuthIpRateLimiter(overrides?: RateLimitOverrides): RequestHandler {
+  return createLimiter(resolveSettings(env.rateLimit.authIp, overrides), networkIpRateLimitKey);
+}
 
 function createLimiter(
   settings: RateLimitSettings,
@@ -126,12 +118,13 @@ function stripApiPrefix(path: string): string {
 }
 
 function isUnmeteredPath(path: string): boolean {
+  if (path === '/health' || path.startsWith('/health/')) {
+    return true;
+  }
+
   return (
-    path === '/health' ||
-    path.startsWith('/health/') ||
-    path === '/docs' ||
-    path.startsWith('/docs/') ||
-    path === '/docs.json'
+    !env.isProduction &&
+    (path === '/docs' || path.startsWith('/docs/') || path === '/docs.json')
   );
 }
 
