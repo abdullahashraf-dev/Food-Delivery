@@ -9,3 +9,14 @@ export type RateLimitSettings = {
   max: number;
   enabled: boolean;
 };
+
+export type GeneralRateLimitOverrides = {
+  device?: RateLimitOverrides;
+  ip?: RateLimitOverrides;
+};
+
+export type StrictAuthRateLimitOverrides = {
+  device?: RateLimitOverrides;
+  account?: RateLimitOverrides;
+  ip?: RateLimitOverrides;
+};

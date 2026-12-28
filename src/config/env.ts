@@ -1,3 +1,4 @@
+import { createHmac } from 'crypto';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
@@ -40,6 +41,7 @@ const envSchema = z.object({
 
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
+  DEVICE_ID_SECRET: z.string().min(32).optional(),
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
 
@@ -48,10 +50,14 @@ const envSchema = z.object({
   TRUST_PROXY: trustProxySchema,
   RATE_LIMIT_GENERAL_WINDOW_MS: positiveInt(FIFTEEN_MINUTES_IN_MS),
   RATE_LIMIT_GENERAL_MAX: positiveInt(300),
+  RATE_LIMIT_GENERAL_IP_WINDOW_MS: positiveInt(FIFTEEN_MINUTES_IN_MS),
+  RATE_LIMIT_GENERAL_IP_MAX: positiveInt(1500),
+  RATE_LIMIT_AUTH_DEVICE_WINDOW_MS: positiveInt(FIFTEEN_MINUTES_IN_MS),
+  RATE_LIMIT_AUTH_DEVICE_MAX: positiveInt(20),
   RATE_LIMIT_AUTH_ACCOUNT_WINDOW_MS: positiveInt(FIFTEEN_MINUTES_IN_MS),
   RATE_LIMIT_AUTH_ACCOUNT_MAX: positiveInt(8),
   RATE_LIMIT_AUTH_IP_WINDOW_MS: positiveInt(FIFTEEN_MINUTES_IN_MS),
-  RATE_LIMIT_AUTH_IP_MAX: positiveInt(30),
+  RATE_LIMIT_AUTH_IP_MAX: positiveInt(200),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -90,11 +96,22 @@ export const env = {
   },
   corsOrigin: value.CORS_ORIGIN,
   trustProxy: value.TRUST_PROXY,
+  deviceIdSecret:
+    value.DEVICE_ID_SECRET ??
+    createHmac('sha256', value.JWT_REFRESH_SECRET).update('device-id-cookie').digest('hex'),
   rateLimit: {
     enabled: value.NODE_ENV !== 'test',
     general: {
       windowMs: value.RATE_LIMIT_GENERAL_WINDOW_MS,
       max: value.RATE_LIMIT_GENERAL_MAX,
+    },
+    generalIp: {
+      windowMs: value.RATE_LIMIT_GENERAL_IP_WINDOW_MS,
+      max: value.RATE_LIMIT_GENERAL_IP_MAX,
+    },
+    authDevice: {
+      windowMs: value.RATE_LIMIT_AUTH_DEVICE_WINDOW_MS,
+      max: value.RATE_LIMIT_AUTH_DEVICE_MAX,
     },
     authAccount: {
       windowMs: value.RATE_LIMIT_AUTH_ACCOUNT_WINDOW_MS,

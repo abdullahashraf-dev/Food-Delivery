@@ -1,11 +1,17 @@
 import './docs/extend-zod';
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { Application } from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import { env } from './config';
 import { setupSwagger } from './docs/swagger';
-import { errorHandlerMiddleware, generalRateLimiter, notFoundMiddleware } from './middlewares';
+import {
+  deviceIdentityMiddleware,
+  errorHandlerMiddleware,
+  generalRateLimiters,
+  notFoundMiddleware,
+} from './middlewares';
 import { router } from './routes';
 
 export const createApp = (): Application => {
@@ -35,13 +41,14 @@ export const createApp = (): Application => {
   );
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
+  app.use(cookieParser(env.deviceIdSecret));
 
   if (!env.isProduction) {
     app.use(morgan('dev'));
   }
 
   setupSwagger(app);
-  app.use(env.apiPrefix, generalRateLimiter, router);
+  app.use(env.apiPrefix, deviceIdentityMiddleware, ...generalRateLimiters, router);
   app.use(notFoundMiddleware);
   app.use(errorHandlerMiddleware);
 
