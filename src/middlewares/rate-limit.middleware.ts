@@ -3,17 +3,45 @@ import rateLimit from 'express-rate-limit';
 import { env } from '../config';
 import { HttpStatus } from '../enums';
 import { fail } from '../shared/api-response';
-import { RateLimitOverrides, RateLimitSettings } from '../types/rate-limit';
+import {
+  GeneralRateLimitOverrides,
+  RateLimitOverrides,
+  RateLimitSettings,
+  StrictAuthRateLimitOverrides,
+} from '../types/rate-limit';
 import {
   authAccountRateLimitKey,
+  authDeviceRateLimitKey,
   authIpRateLimitKey,
   generalRateLimitKey,
+  networkIpRateLimitKey,
 } from './rate-limit-key';
 
 const TOO_MANY_REQUESTS_MESSAGE = 'Too many requests';
 
 export const createGeneralRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
-  createLimiter(resolveSettings(env.rateLimit.general, overrides), generalRateLimitKey, skipsGeneralRateLimit);
+  createLimiter(
+    resolveSettings(env.rateLimit.general, overrides),
+    generalRateLimitKey,
+    skipsGeneralRateLimit,
+  );
+
+export const createGeneralIpRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
+  createLimiter(
+    resolveSettings(env.rateLimit.generalIp, overrides),
+    networkIpRateLimitKey,
+    skipsGeneralRateLimit,
+  );
+
+export const createGeneralRateLimiters = (
+  overrides?: GeneralRateLimitOverrides,
+): RequestHandler[] => [
+  createGeneralRateLimiter(overrides?.device),
+  createGeneralIpRateLimiter(overrides?.ip),
+];
+
+export const createAuthDeviceRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
+  createLimiter(resolveSettings(env.rateLimit.authDevice, overrides), authDeviceRateLimitKey);
 
 export const createAuthIpRateLimiter = (overrides?: RateLimitOverrides): RequestHandler =>
   createLimiter(resolveSettings(env.rateLimit.authIp, overrides), authIpRateLimitKey);
@@ -25,15 +53,30 @@ export const createAuthAccountRateLimiter = (overrides?: RateLimitOverrides): Re
     (req) => authAccountRateLimitKey(req) === undefined,
   );
 
+export const createStrictAuthLimiters = (
+  overrides?: StrictAuthRateLimitOverrides,
+): RequestHandler[] => [
+  createAuthDeviceRateLimiter(overrides?.device),
+  createAuthAccountRateLimiter(overrides?.account),
+  createAuthIpRateLimiter(overrides?.ip),
+];
+
 export const generalRateLimiter = createGeneralRateLimiter();
+export const generalIpRateLimiter = createGeneralIpRateLimiter();
+export const generalRateLimiters = [generalRateLimiter, generalIpRateLimiter];
+export const authDeviceRateLimiter = createAuthDeviceRateLimiter();
 export const authIpRateLimiter = createAuthIpRateLimiter();
 export const authAccountRateLimiter = createAuthAccountRateLimiter();
-export const strictAuthLimiters = [authIpRateLimiter, authAccountRateLimiter];
+export const strictAuthLimiters = [
+  authDeviceRateLimiter,
+  authAccountRateLimiter,
+  authIpRateLimiter,
+];
 
 function createLimiter(
   settings: RateLimitSettings,
-  keyGenerator: (req: Request) => string,
-  skip?: (req: Request) => boolean,
+  keyGenerator: (req: Request, res: Response) => string,
+  skip?: (req: Request, res: Response) => boolean,
 ): RequestHandler {
   if (!settings.enabled) {
     return passThrough;
@@ -46,8 +89,8 @@ function createLimiter(
     legacyHeaders: false,
     statusCode: HttpStatus.TOO_MANY_REQUESTS,
     message: fail(TOO_MANY_REQUESTS_MESSAGE),
-    keyGenerator: (req: Request, _res: Response) => keyGenerator(req),
-    skip: (req: Request, _res: Response) => skip?.(req) ?? false,
+    keyGenerator: (req: Request, res: Response) => keyGenerator(req, res),
+    skip: (req: Request, res: Response) => skip?.(req, res) ?? false,
   });
 }
 

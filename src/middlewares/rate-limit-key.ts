@@ -1,21 +1,38 @@
-import { Request } from 'express';
+import { Request, Response } from 'express';
 import { hashRefreshToken, parseBearerToken, parseUserIdFromSub, verifyAccessToken } from '../shared/jwt';
 import { readClientIp } from './client-ip';
+import { buildDeviceFingerprint } from './device-fingerprint';
+import { readVerifiedDeviceId } from './device-identity.middleware';
 
 const PHONE_NUMBER_MAX_LENGTH = 30;
 const REFRESH_TOKEN_MAX_LENGTH = 4096;
 
-export const generalRateLimitKey = (req: Request): string => {
+export const deviceRateLimitKey = (req: Request, res?: Response): string => {
+  const verifiedDeviceId = readVerifiedDeviceId(req, res);
+
+  if (verifiedDeviceId) {
+    return `device:${verifiedDeviceId}`;
+  }
+
+  return buildDeviceFingerprint(req);
+};
+
+export const generalRateLimitKey = (req: Request, res?: Response): string => {
   const userId = readAccessUserId(req);
 
   if (userId !== undefined) {
     return `user:${userId}`;
   }
 
-  return `ip:${readClientIp(req)}`;
+  return deviceRateLimitKey(req, res);
 };
 
-export const authIpRateLimitKey = (req: Request): string => `ip:${readClientIp(req)}`;
+export const authDeviceRateLimitKey = (req: Request, res?: Response): string =>
+  deviceRateLimitKey(req, res);
+
+export const networkIpRateLimitKey = (req: Request): string => `ip:${readClientIp(req)}`;
+
+export const authIpRateLimitKey = networkIpRateLimitKey;
 
 export const authAccountRateLimitKey = (req: Request): string | undefined => {
   const account = readAccountIdentifier(req.body);
