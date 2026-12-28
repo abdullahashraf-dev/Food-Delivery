@@ -3,18 +3,8 @@ export { deviceIdentityMiddleware } from './device-identity.middleware';
 export { errorHandlerMiddleware } from './error-handler.middleware';
 export { notFoundMiddleware } from './not-found.middleware';
 export {
-  authAccountRateLimiter,
-  authDeviceRateLimiter,
-  authIpRateLimiter,
-  createAuthAccountRateLimiter,
-  createAuthDeviceRateLimiter,
-  createAuthIpRateLimiter,
-  createGeneralIpRateLimiter,
-  createGeneralRateLimiter,
   createGeneralRateLimiters,
   createStrictAuthLimiters,
-  generalIpRateLimiter,
-  generalRateLimiter,
   generalRateLimiters,
   strictAuthLimiters,
 } from './rate-limit.middleware';

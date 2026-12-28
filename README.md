@@ -9,7 +9,7 @@ Express + TypeScript API for a food delivery app. Layered MVC: routes → contro
 - Node.js 20+, Express, TypeScript
 - pnpm
 - PostgreSQL + PostGIS + TypeORM
-- Joi for environment validation (fails fast on boot)
+- Zod for environment and request validation (fails fast on boot)
 - Docker Compose for the API and PostGIS
 
 PostGIS is required because `restaurant.geoLocation` is a `geography` column. Address locations stay JSON and do not need PostGIS.
@@ -20,19 +20,21 @@ PostGIS is required because `restaurant.geoLocation` is a `geography` column. Ad
 src/
   app.ts              Express app (middleware + routes)
   server.ts           Process entry: env → database → listen
-  config/             Joi-validated env
+  config/             Zod-validated env
   controllers/
   database/
     data-source.ts    TypeORM DataSource
     migrations/       Schema migrations
-    seeds/            Dev seed (restaurants, items, cart customer)
+    seeds/            Dev seed (roles, admin, customers, restaurants, items)
   docs/
     openapi.ts        OpenAPI spec
-    swagger.ts        Swagger UI setup
-    use-cases/        Cart and order flowcharts + sequence diagrams (Mermaid)
+    swagger.ts        Swagger UI setup (non-production only)
+    use-cases/        API flowcharts + sequence diagrams (Mermaid)
   dtos/
   enums/
   errors/
+  handlers/
+  mappers/
   middlewares/
   models/             TypeORM entities
   repositories/
@@ -54,9 +56,11 @@ docker compose up --build
 Published on the host:
 
 - API: [http://localhost:3000](http://localhost:3000)
-- Swagger UI: [http://localhost:3000/api/v1/docs](http://localhost:3000/api/v1/docs)
-- OpenAPI JSON: [http://localhost:3000/api/v1/docs.json](http://localhost:3000/api/v1/docs.json)
+- Swagger UI (non-production only): [http://localhost:3000/api/v1/docs](http://localhost:3000/api/v1/docs)
+- OpenAPI JSON (non-production only): [http://localhost:3000/api/v1/docs.json](http://localhost:3000/api/v1/docs.json)
 - Postgres/PostGIS: `localhost:5433` (host `5432` is often already taken)
+
+Swagger UI and OpenAPI JSON are only mounted when `NODE_ENV` is not `production`. In `production`, `/api/v1/docs` and `/api/v1/docs.json` return `404`.
 
 The API container talks to Postgres on the Compose network (`postgres:5432`). Your laptop is not on that network; use the published host port instead.
 
@@ -82,9 +86,10 @@ pnpm seed               # upsert roles, customer, restaurants, menu items
 pnpm lint               # oxlint
 pnpm lint:arch          # layer boundaries + types must live in src/types/<module>
 pnpm typecheck          # tsc --noEmit
+pnpm test               # unit and integration tests
 ```
 
-Pre-commit (Husky) runs `pnpm lint`, `pnpm lint:arch`, and `pnpm typecheck`. After `pnpm install` on a clone, the hook is installed automatically.
+Pre-commit (Husky) runs `pnpm lint`, `pnpm lint:arch`, `pnpm typecheck`, and `pnpm test`. After `pnpm install` on a clone, the hook is installed automatically.
 
 `pnpm lint:arch` fails if a service talks to TypeORM/`AppDataSource`, imports another module’s repository, a controller/route skips down to the database, or a named type/interface is declared in a repository or service.
 
@@ -92,7 +97,8 @@ Seed is idempotent. It creates:
 
 | What | Value |
 |---|---|
-| Customer | `customer@food.local` / password `password` |
+| Platform Admin | `+970599000000` (`admin@food.local`) / password `password` |
+| Customer | `customer@food.local` (`+970599000001`) / password `password` |
 | Cart | empty cart for that user (`total_items=0`) |
 | Smash Burger | burgers, sides, drinks |
 | Napoli Pizza | pizzas, sides, drinks |
@@ -130,6 +136,14 @@ Health checks:
 
 The process **exits on startup** if `.env` is missing or invalid. Customer routes authenticate with a Bearer access token.
 
+## Rate limiting
+
+All routes under `API_PREFIX` use rate limiting (disabled when `NODE_ENV=test`), returning `429 Too Many Requests` with `{ "success": false, "message": "Too many requests" }` and standard `RateLimit-*` / `Retry-After` headers when exceeded:
+
+- **General limits:** Scoped per authenticated user (`user:<id>`) or, for guests, per signed `fd_did` HttpOnly device cookie (falling back to a passive IP + device fingerprint), plus a per-IP network safety net. `/health` (and `/docs` / `/docs.json` in non-production) bypass the general limiter.
+- **Credential limits:** Auth endpoints (customer, restaurant, and platform admin login, OTP, password reset, refresh, logout, and registration) add stricter per-device, per-account+IP, and per-IP limits.
+- **Configuration:** Controlled via `TRUST_PROXY`, `DEVICE_ID_SECRET`, and `RATE_LIMIT_*` variables in `.env.example`.
+
 ## Query performance tests
 
 Opt-in checks that run the risky repository queries against a **real Postgres** with production-like data volume and assert two things per query: the **plan shape** (no seq scan on guarded tables, required index present) and a **time budget** (median of 5 measured runs, after 2 discarded warmups). Not part of `pnpm test`/CI — CI has no Postgres.
@@ -161,9 +175,9 @@ then copy the new statement(s) into `queries.mjs` by hand (keep the budget/plan 
 
 ## Use cases
 
-Guest cart, order, checkout quote, and restaurant order history flows. Diagrams are Mermaid and render on GitHub.
+Customer authentication, profile, cart, checkout, order, payment method, address, restaurant management, and restaurant browsing flows. Diagrams are Mermaid and render on GitHub.
 
-- [Use cases](src/docs/use-cases/README.md)
+- [Full use-cases guide](src/docs/use-cases/README.md)
 
 **Cart** (`Authorization: Bearer`)
 

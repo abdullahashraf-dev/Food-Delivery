@@ -7,7 +7,7 @@ import { readVerifiedDeviceId } from './device-identity.middleware';
 const PHONE_NUMBER_MAX_LENGTH = 30;
 const REFRESH_TOKEN_MAX_LENGTH = 4096;
 
-export const deviceRateLimitKey = (req: Request, res?: Response): string => {
+function deviceRateLimitKey(req: Request, res?: Response): string {
   const verifiedDeviceId = readVerifiedDeviceId(req, res);
 
   if (verifiedDeviceId) {
@@ -15,7 +15,7 @@ export const deviceRateLimitKey = (req: Request, res?: Response): string => {
   }
 
   return buildDeviceFingerprint(req);
-};
+}
 
 export const generalRateLimitKey = (req: Request, res?: Response): string => {
   const userId = readAccessUserId(req);
@@ -31,8 +31,6 @@ export const authDeviceRateLimitKey = (req: Request, res?: Response): string =>
   deviceRateLimitKey(req, res);
 
 export const networkIpRateLimitKey = (req: Request): string => `ip:${readClientIp(req)}`;
-
-export const authIpRateLimitKey = networkIpRateLimitKey;
 
 export const authAccountRateLimitKey = (req: Request): string | undefined => {
   const account = readAccountIdentifier(req.body);

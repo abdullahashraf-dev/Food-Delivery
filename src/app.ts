@@ -45,9 +45,9 @@ export const createApp = (): Application => {
 
   if (!env.isProduction) {
     app.use(morgan('dev'));
+    setupSwagger(app);
   }
 
-  setupSwagger(app);
   app.use(env.apiPrefix, deviceIdentityMiddleware, ...generalRateLimiters, router);
   app.use(notFoundMiddleware);
   app.use(errorHandlerMiddleware);
